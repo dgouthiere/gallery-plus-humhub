@@ -15,6 +15,8 @@ class Module extends ContentContainerModule
 {
     public const DEFAULT_COVER_MAX_SIZE_MB = 10;
 
+    public const DEFAULT_MAX_IMAGES = 50;
+
     public function getConfigUrl()
     {
         return Url::to(['/gallery_plus/config']);
@@ -25,6 +27,26 @@ class Module extends ContentContainerModule
         $value = (int)$this->settings->get('coverMaxSizeMb', self::DEFAULT_COVER_MAX_SIZE_MB);
 
         return $value > 0 ? $value : self::DEFAULT_COVER_MAX_SIZE_MB;
+    }
+
+    public function getMaxImagesPerGallerySetting(): int
+    {
+        $value = (int)$this->settings->get('maxImagesPerGallery', self::DEFAULT_MAX_IMAGES);
+
+        return $value > 0 ? $value : self::DEFAULT_MAX_IMAGES;
+    }
+
+    public function isGalleryImagesUnlimited(): bool
+    {
+        return (bool)$this->settings->get('unlimitedGalleryImages', false);
+    }
+
+    /**
+     * @return int Maximum number of images per gallery, 0 for unlimited.
+     */
+    public function getMaxImagesPerGallery(): int
+    {
+        return $this->isGalleryImagesUnlimited() ? 0 : $this->getMaxImagesPerGallerySetting();
     }
 
     public function getCoverMaxSizeBytes(): int

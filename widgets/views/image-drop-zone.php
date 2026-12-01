@@ -16,6 +16,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $placeholder string */
 /* @var $help string */
 /* @var $existingRemoveSelector string|null */
+/* @var $existingRemoveName string|null */
 /* @var $options array<string, mixed> */
 
 $maxSizeLabel = null;
@@ -56,6 +57,10 @@ $attributes = array_merge([
 
 if ($existingRemoveSelector !== null && $existingRemoveSelector !== '') {
     $attributes['data-gp-existing-remove'] = $existingRemoveSelector;
+}
+
+if ($existingRemoveName !== null && $existingRemoveName !== '') {
+    $attributes['data-gp-existing-remove-name'] = $existingRemoveName;
 }
 
 if ($maxSize !== null && $maxSize > 0) {
@@ -108,21 +113,21 @@ if ($multiple) {
         ]) ?>
     </div>
 
-    <?php if ($help !== '' || $maxFiles > 1): ?>
-        <div class="gp-dropzone__footer">
+    <div class="gp-dropzone__footer">
+        <div class="gp-dropzone__footer-main">
             <?php if ($help !== ''): ?>
                 <div class="gp-dropzone__help"><?= $help ?></div>
             <?php endif; ?>
 
-            <?php if ($maxFiles > 1): ?>
-                <div class="gp-dropzone__meta">
-                    <span class="gp-dropzone__count" data-gp-dropzone-count></span>
-                </div>
-            <?php endif; ?>
+            <div class="gp-dropzone__error" data-gp-dropzone-error></div>
         </div>
-    <?php endif; ?>
 
-    <div class="gp-dropzone__error" data-gp-dropzone-error></div>
+        <?php if ($maxFiles !== 1): ?>
+            <div class="gp-dropzone__meta">
+                <span class="gp-dropzone__count" data-gp-dropzone-count></span>
+            </div>
+        <?php endif; ?>
+    </div>
 
     <template data-gp-dropzone-template>
         <?= ImageGrid::renderItem([

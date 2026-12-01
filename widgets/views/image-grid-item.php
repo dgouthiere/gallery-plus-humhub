@@ -33,6 +33,7 @@ $attributes = array_merge($options, [
 
 if ($item['existing']) {
     $attributes['data-gp-existing'] = '1';
+    $attributes['data-gp-draggable'] = 'false';
 }
 
 if (!$draggable) {

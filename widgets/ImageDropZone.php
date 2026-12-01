@@ -23,6 +23,7 @@ class ImageDropZone extends Widget
 
     public int $minFiles = 0;
 
+    /** @var int Maximum number of files, 0 for unlimited */
     public int $maxFiles = 1;
 
     public string $accept = 'image/*';
@@ -48,6 +49,12 @@ class ImageDropZone extends Widget
      */
     public ?string $existingRemoveSelector = null;
 
+    /**
+     * @var string|null Name of a hidden input appended for each removed existing
+     * item, e.g. Gallery[removeImages][].
+     */
+    public ?string $existingRemoveName = null;
+
     /** @var array<string, mixed> Extra wrapper attributes */
     public array $options = [];
 
@@ -55,15 +62,15 @@ class ImageDropZone extends Widget
     {
         parent::init();
 
-        if ($this->maxFiles < 1) {
-            $this->maxFiles = 1;
+        if ($this->maxFiles < 0) {
+            $this->maxFiles = 0;
         }
 
         if ($this->minFiles < 0) {
             $this->minFiles = 0;
         }
 
-        if ($this->minFiles > $this->maxFiles) {
+        if ($this->maxFiles > 0 && $this->minFiles > $this->maxFiles) {
             $this->minFiles = $this->maxFiles;
         }
 
@@ -84,7 +91,7 @@ class ImageDropZone extends Widget
             'name' => $this->name,
             'minFiles' => $this->minFiles,
             'maxFiles' => $this->maxFiles,
-            'multiple' => $this->maxFiles > 1,
+            'multiple' => $this->maxFiles !== 1,
             'accept' => $this->accept,
             'maxSize' => $this->maxSize,
             'existingItems' => array_map([ImageGrid::class, 'normalizeItem'], $this->existingItems),
@@ -93,6 +100,7 @@ class ImageDropZone extends Widget
             'placeholder' => $this->placeholder,
             'help' => $this->help,
             'existingRemoveSelector' => $this->existingRemoveSelector,
+            'existingRemoveName' => $this->existingRemoveName,
             'options' => $this->options,
         ]);
     }

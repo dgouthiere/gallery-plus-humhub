@@ -16,7 +16,7 @@ use humhub\widgets\form\ActiveForm;
         <p class="text-body-secondary">
             <?= Yii::t(
                 'GalleryPlusModule.base',
-                'Define the maximum size allowed when uploading a gallery cover image. The limit is expressed in decimal megabytes (1 Mo = 1 000 000 bytes).',
+                'Define the maximum size allowed when uploading gallery images, including cover and gallery images. The limit is expressed in decimal megabytes (1 Mo = 1 000 000 bytes).',
             ) ?>
         </p>
 
@@ -30,6 +30,36 @@ use humhub\widgets\form\ActiveForm;
         </p>
 
         <?php $form = ActiveForm::begin(); ?>
+
+        <h4><?= Yii::t('GalleryPlusModule.base', 'Photos par galerie') ?></h4>
+
+        <?= $form->field($model, 'maxImagesPerGallery')->input('number', [
+            'min' => 1,
+            'max' => 1000,
+            'step' => 1,
+        ]) ?>
+
+        <?= $form->field($model, 'unlimitedGalleryImages')->checkbox() ?>
+
+        <div class="form-text mb-3">
+            <?= Yii::t(
+                'GalleryPlusModule.base',
+                'Lorsque l’option Illimité est cochée, le nombre maximum de photos par galerie n’est pas limité.',
+            ) ?>
+        </div>
+
+        <?php $phpFileLimit = (int)ini_get('max_file_uploads'); ?>
+        <?php if ($phpFileLimit > 0): ?>
+            <div class="form-text mb-3">
+                <?= Yii::t(
+                    'GalleryPlusModule.base',
+                    'La limite PHP actuelle autorise {count} fichiers par requête.',
+                    ['count' => $phpFileLimit],
+                ) ?>
+            </div>
+        <?php endif; ?>
+
+        <h4><?= Yii::t('GalleryPlusModule.base', 'Poids des images') ?></h4>
 
         <?= $form->field($model, 'coverMaxSizeMb')->input('number', [
             'min' => 1,

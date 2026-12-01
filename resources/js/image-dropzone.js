@@ -38,6 +38,7 @@
         var errorBox = zone.querySelector('[data-gp-dropzone-error]');
         var countBox = zone.querySelector('[data-gp-dropzone-count]');
         var existingRemoveSelector = zone.getAttribute('data-gp-existing-remove') || '';
+        var existingRemoveName = zone.getAttribute('data-gp-existing-remove-name') || '';
         var max = parseInt(zone.getAttribute('data-gp-max') || '1', 10);
         var accept = zone.getAttribute('data-gp-accept') || 'image/*';
         var maxSize = parseInt(zone.getAttribute('data-gp-max-size') || '0', 10);
@@ -105,6 +106,31 @@
             }
         }
 
+        function addExistingRemoveInput(item) {
+            var id = item.getAttribute('data-gp-item-id') || '';
+
+            if (id === '') {
+                return;
+            }
+
+            var exists = Array.prototype.some.call(
+                zone.querySelectorAll('input[type="hidden"]'),
+                function (input) {
+                    return input.name === existingRemoveName && input.value === id;
+                }
+            );
+
+            if (exists) {
+                return;
+            }
+
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = existingRemoveName;
+            input.value = id;
+            zone.appendChild(input);
+        }
+
         function setExistingHidden(hidden) {
             Array.prototype.forEach.call(rows.querySelectorAll('[data-gp-existing]'), function (item) {
                 item.classList.toggle('d-none', hidden);
@@ -129,11 +155,11 @@
         }
 
         function updateAddTile() {
-            if (max <= 1) {
+            if (max === 1) {
                 return;
             }
 
-            if (total() < max) {
+            if (max <= 0 || total() < max) {
                 if (!addTile) {
                     addTile = document.createElement('button');
                     addTile.type = 'button';
@@ -159,14 +185,16 @@
             var hasItems = count > 0;
 
             area.classList.toggle('has-items', hasItems);
-            zone.classList.toggle('is-full', count >= max);
+            zone.classList.toggle('is-full', max > 0 && count >= max);
 
             if (placeholder) {
                 placeholder.hidden = hasItems;
             }
 
             if (countBox) {
-                countBox.textContent = count + ' / ' + max;
+                countBox.textContent = max > 0
+                    ? count + ' / ' + max
+                    : count + ' / \u221e';
             }
 
             updateAddTile();
@@ -272,7 +300,11 @@
         }
 
         function removeExisting(item) {
-            setExistingRemoved(true);
+            if (existingRemoveName) {
+                addExistingRemoveInput(item);
+            } else {
+                setExistingRemoved(true);
+            }
 
             if (item.parentNode) {
                 item.parentNode.removeChild(item);
@@ -322,16 +354,16 @@
                 setExistingRemoved(false);
                 createPreview(accepted[0]);
             } else {
-                var room = max - total();
+                var room = max > 0 ? max - total() : Infinity;
 
-                if (room <= 0) {
+                if (max > 0 && room <= 0) {
                     setError(message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max));
                     return;
                 }
 
-                accepted.slice(0, room).forEach(createPreview);
+                (max > 0 ? accepted.slice(0, room) : accepted).forEach(createPreview);
 
-                if (accepted.length > room) {
+                if (max > 0 && accepted.length > room) {
                     setError(message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max));
                 }
             }

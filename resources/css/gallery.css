@@ -455,6 +455,14 @@ body.gp-grid-is-dragging * {
     font-size: 0.85rem;
 }
 
+.gp-dropzone__footer-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
 .gp-dropzone__meta {
     display: flex;
     align-items: center;
@@ -468,9 +476,11 @@ body.gp-grid-is-dragging * {
 }
 
 .gp-dropzone__error {
-    margin-top: 0.35rem;
+    min-width: 0;
+    margin: 0;
     color: #dc3545;
     font-size: 0.85rem;
+    line-height: 1.3;
 }
 
 /* -------------------------------------------------------------------------
@@ -481,6 +491,10 @@ body.gp-grid-is-dragging * {
     max-width: 760px;
     background: #fff;
     padding: 20px;
+}
+
+.gallery-plus-form__top {
+    margin-bottom: 12px;
 }
 
 .gallery-plus-submit-overlay {
@@ -505,10 +519,73 @@ body.gp-grid-is-dragging * {
     font-weight: 600;
 }
 
+.gallery-plus-view {
+    container-type: inline-size;
+    background: #fff;
+    padding: 20px;
+}
+
+.gallery-plus-view__hero {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 24px;
+}
+
 .gallery-plus-view__cover {
+    flex: 0 0 auto;
+    max-width: 50%;
+    height: clamp(165px, calc((100cqw - 48px) / 4), 450px);
+    aspect-ratio: var(--gallery-cover-ratio, 1);
+    overflow: hidden;
+    background: #f4f4f4;
+}
+
+.gallery-plus-view__cover img {
     display: block;
-    max-width: 100%;
-    height: auto;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.gallery-plus-view__cover-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #adb5bd;
+    font-size: 0.9rem;
+}
+
+.gallery-plus-view__info {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+
+.gallery-plus-view__info h2 {
+    margin-top: 0;
+}
+
+.gallery-plus-view__description {
+    color: #6c757d;
+    white-space: pre-line;
+}
+
+.gallery-plus-view__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.gallery-plus-view__images {
+    margin-top: 8px;
+}
+
+.gallery-plus-view__images .gp-grid__overlay {
+    display: none;
 }
 
 .gallery-plus-sentinel {
@@ -536,5 +613,20 @@ body.gp-grid-is-dragging * {
 
     .gallery-plus__header {
         flex-direction: column;
+    }
+
+    .gallery-plus-view {
+        padding: 12px;
+    }
+
+    .gallery-plus-view__hero {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .gallery-plus-view__cover {
+        flex-basis: auto;
+        width: auto;
+        max-width: 100%;
     }
 }

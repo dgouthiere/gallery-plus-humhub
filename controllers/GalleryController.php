@@ -6,6 +6,7 @@ use humhub\modules\content\components\ContentContainerController;
 use humhub\modules\file\models\File;
 use humhub\modules\file\models\FileUpload;
 use humhub\modules\gallery_plus\models\Gallery;
+use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GallerySearch;
 use humhub\modules\gallery_plus\widgets\GalleryGrid;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
@@ -110,10 +111,12 @@ class GalleryController extends ContentContainerController
 
         if ($model->load(Yii::$app->request->post())) {
             $model->coverUpload = UploadedFile::getInstance($model, 'coverUpload');
+            $model->imageUploads = UploadedFile::getInstances($model, 'imageUploads');
 
             try {
                 if ($model->validate() && $model->save()) {
                     $this->saveCover($model);
+                    $this->saveImages($model, $model->imageUploads);
                     Yii::$app->session->remove(self::CREATE_TOKEN_KEY);
 
                     return $this->redirect($space->createUrl('/gallery_plus/gallery'));
@@ -151,10 +154,13 @@ class GalleryController extends ContentContainerController
 
         if ($model->load(Yii::$app->request->post())) {
             $model->coverUpload = UploadedFile::getInstance($model, 'coverUpload');
+            $model->imageUploads = UploadedFile::getInstances($model, 'imageUploads');
 
             try {
                 if ($model->validate() && $model->save()) {
                     $this->saveCover($model, $oldCoverId);
+                    $this->removeImages($model);
+                    $this->saveImages($model, $model->imageUploads);
 
                     return $this->redirect($space->createUrl('/gallery_plus/gallery'));
                 }
@@ -260,7 +266,53 @@ class GalleryController extends ContentContainerController
         return $content;
     }
 
+    public function actionImage($id, $w = null)
+    {
+        $image = GalleryImage::findOne((int)$id);
+        if ($image === null) {
+            throw new HttpException(404);
+        }
+
+        $gallery = $image->gallery;
+        $space = $gallery !== null ? $gallery->getSpace() : null;
+
+        if ($gallery === null
+            || $space === null
+            || (int)$space->id !== (int)$this->contentContainer->id
+            || !$gallery->canView()) {
+            throw new HttpException(404);
+        }
+
+        $file = $image->file;
+        if ($file === null) {
+            throw new HttpException(404);
+        }
+
+        $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
+        [$content, $mimeType] = $width !== null
+            ? $this->getImageVariant($file, $width, 'images')
+            : [$file->getStore()->getContent(), $file->mime_type ?: 'application/octet-stream'];
+
+        $response = Yii::$app->response;
+        $response->format = Response::FORMAT_RAW;
+        $response->headers->set('Content-Type', $mimeType);
+        $response->headers->set('Content-Length', (string)strlen($content));
+        $response->headers->set(
+            'Cache-Control',
+            (int)$gallery->visibility === Gallery::VISIBILITY_PUBLIC
+                ? 'public, max-age=86400'
+                : 'private, max-age=3600',
+        );
+
+        return $content;
+    }
+
     private function getCoverVariant(File $file, int $width): array
+    {
+        return $this->getImageVariant($file, $width, 'covers');
+    }
+
+    private function getImageVariant(File $file, int $width, string $cacheDirName): array
     {
         $original = $file->getStore()->getContent();
         $fallbackMime = $file->mime_type ?: 'application/octet-stream';
@@ -269,7 +321,7 @@ class GalleryController extends ContentContainerController
             return [$original, $fallbackMime];
         }
 
-        $cacheDir = Yii::getAlias('@runtime') . '/gallery_plus/covers';
+        $cacheDir = Yii::getAlias('@runtime') . '/gallery_plus/' . $cacheDirName;
         if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0775, true) && !is_dir($cacheDir)) {
             return [$original, $fallbackMime];
         }
@@ -352,6 +404,71 @@ class GalleryController extends ContentContainerController
         }
 
         return $space->getPermissionManager()->can(new CreateGallery());
+    }
+
+    private function saveImages(Gallery $gallery, array $uploads): void
+    {
+        if (empty($uploads)) {
+            return;
+        }
+
+        $maxSort = GalleryImage::find()
+            ->where(['gallery_id' => $gallery->id])
+            ->max('sort_order');
+        $position = $maxSort === null ? 0 : ((int)$maxSort + 1);
+
+        foreach ($uploads as $upload) {
+            $image = new GalleryImage([
+                'gallery_id' => $gallery->id,
+                'sort_order' => $position,
+            ]);
+
+            if (!$image->save()) {
+                Yii::error($image->getErrors(), 'gallery_plus');
+                continue;
+            }
+
+            $file = new FileUpload();
+            $file->setUploadedFile($upload);
+            $file->object_model = GalleryImage::class;
+            $file->object_id = $image->id;
+
+            if (!$file->save()) {
+                Yii::error($file->getErrors(), 'gallery_plus');
+                $image->delete();
+                continue;
+            }
+
+            if (!$file->getStore()->has()) {
+                $file->setStoredFile($upload);
+            }
+
+            $dimensions = @getimagesizefromstring($file->getStore()->getContent());
+
+            $image->updateAttributes([
+                'file_id' => $file->id,
+                'width' => $dimensions[0] ?? null,
+                'height' => $dimensions[1] ?? null,
+            ]);
+
+            $position++;
+        }
+    }
+
+    private function removeImages(Gallery $gallery): void
+    {
+        $ids = array_map('intval', (array)$gallery->removeImages);
+        if (empty($ids)) {
+            return;
+        }
+
+        $images = GalleryImage::find()
+            ->where(['gallery_id' => $gallery->id, 'id' => $ids])
+            ->all();
+
+        foreach ($images as $image) {
+            $image->delete();
+        }
     }
 
     protected function nextSortOrder(Space $space): int

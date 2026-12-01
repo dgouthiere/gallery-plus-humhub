@@ -12,9 +12,17 @@ class ConfigController extends Controller
     {
         $module = $this->module;
         $model = new Settings();
+        $model->maxImagesPerGallery = $module->getMaxImagesPerGallerySetting();
+        $model->unlimitedGalleryImages = $module->isGalleryImagesUnlimited();
         $model->coverMaxSizeMb = $module->getCoverMaxSizeMb();
 
         if ($model->load(Yii::$app->request->post()) && $model->validate()) {
+            $module->settings->set('unlimitedGalleryImages', (bool)$model->unlimitedGalleryImages);
+
+            if (!$model->unlimitedGalleryImages) {
+                $module->settings->set('maxImagesPerGallery', (int)$model->maxImagesPerGallery);
+            }
+
             $module->settings->set('coverMaxSizeMb', (int)$model->coverMaxSizeMb);
             $this->view->saved();
 

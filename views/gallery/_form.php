@@ -10,7 +10,28 @@ use humhub\widgets\form\ActiveForm;
 /* @var $createToken string|null */
 
 $galleryModule = Yii::$app->getModule('gallery_plus');
-$coverMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
+$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
+
+$existingImageItems = [];
+
+if (!$model->isNewRecord) {
+    foreach ($model->images as $image) {
+        $file = $image->file;
+
+        if ($file === null) {
+            continue;
+        }
+
+        $existingImageItems[] = [
+            'id' => (string)$image->id,
+            'title' => $file->file_name,
+            'imageUrl' => $image->getThumbUrl(600),
+            'ratio' => $image->getRatio(),
+            'alt' => $file->file_name,
+            'existing' => true,
+        ];
+    }
+}
 
 $existingCoverItems = [];
 
@@ -53,7 +74,7 @@ if (!$model->isNewRecord && $model->coverFile !== null) {
         'minFiles' => 0,
         'maxFiles' => 1,
         'accept' => 'image/*',
-        'maxSize' => $coverMaxSize,
+        'maxSize' => $imageMaxSize,
         'existingItems' => $existingCoverItems,
         'existingRemoveSelector' => '#gallery-plus-remove-cover',
         'draggable' => false,
@@ -68,6 +89,38 @@ if (!$model->isNewRecord && $model->coverFile !== null) {
     ]) ?>
 
     <?= Html::error($model, 'coverUpload', ['class' => 'invalid-feedback d-block']) ?>
+</div>
+
+<div class="mb-3 field-gallery-images">
+    <label class="form-label" for="gallery-plus-images-input">
+        <?= Yii::t('GalleryPlusModule.base', 'Images de la galerie') ?>
+    </label>
+
+    <?= ImageDropZone::widget([
+        'name' => 'Gallery[imageUploads][]',
+        'inputId' => 'gallery-plus-images-input',
+        'minFiles' => 0,
+        'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0,
+        'accept' => 'image/*',
+        'maxSize' => $imageMaxSize,
+        'placeholder' => Yii::t(
+            'GalleryPlusModule.base',
+            'Glissez des images ici ou cliquez pour choisir des fichiers.',
+        ),
+        'existingItems' => $existingImageItems,
+        'existingRemoveName' => 'Gallery[removeImages][]',
+        'draggable' => true,
+        'menu' => [
+            [
+                'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
+                'icon' => 'fa-trash',
+                'action' => 'remove',
+                'danger' => true,
+            ],
+        ],
+    ]) ?>
+
+    <?= Html::error($model, 'imageUploads', ['class' => 'invalid-feedback d-block']) ?>
 </div>
 
 <?= $form->field($model, 'visibility')->dropDownList($model->getVisibilityOptions()) ?>

@@ -43,7 +43,13 @@ class Gallery extends ContentActiveRecord
     /** @var \yii\web\UploadedFile|null */
     public $coverUpload;
 
+    /** @var \yii\web\UploadedFile[] */
+    public $imageUploads = [];
+
     public $removeCover = false;
+
+    /** @var int[] */
+    public $removeImages = [];
 
     protected $createPermission = CreateGallery::class;
     protected $managePermission = ManageAllGalleries::class;
@@ -59,6 +65,21 @@ class Gallery extends ContentActiveRecord
         $coverMaxSize = $module instanceof Module
             ? $module->getCoverMaxSizeBytes()
             : Module::DEFAULT_COVER_MAX_SIZE_MB * 1000 * 1000;
+        $maxImages = $module instanceof Module
+            ? $module->getMaxImagesPerGallery()
+            : Module::DEFAULT_MAX_IMAGES;
+
+        $imageUploadRule = [
+            ['imageUploads'],
+            'file',
+            'skipOnEmpty' => true,
+            'extensions' => 'png, jpg, jpeg, webp, gif',
+            'maxSize' => $coverMaxSize,
+        ];
+
+        if ($maxImages > 0) {
+            $imageUploadRule['maxFiles'] = $maxImages;
+        }
 
         return [
             [['title'], 'trim'],
@@ -69,8 +90,45 @@ class Gallery extends ContentActiveRecord
             [['visibility'], 'integer'],
             [['visibility'], 'in', 'range' => array_keys(self::getVisibilityOptions())],
             [['removeCover'], 'boolean'],
+            [['removeImages'], 'safe'],
             [['coverUpload'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, webp, gif', 'maxSize' => $coverMaxSize],
+            $imageUploadRule,
+            [['imageUploads'], 'validateImageCount', 'skipOnEmpty' => false],
         ];
+    }
+
+    public function validateImageCount($attribute, $params)
+    {
+        $module = Yii::$app->getModule('gallery_plus');
+        $max = $module instanceof Module ? $module->getMaxImagesPerGallery() : Module::DEFAULT_MAX_IMAGES;
+
+        if ($max <= 0) {
+            return;
+        }
+
+        $existing = $this->isNewRecord
+            ? 0
+            : (int)GalleryImage::find()->where(['gallery_id' => $this->id])->count();
+
+        $removed = 0;
+
+        if (!$this->isNewRecord && !empty($this->removeImages)) {
+            $removed = (int)GalleryImage::find()->where([
+                'gallery_id' => $this->id,
+                'id' => array_map('intval', (array)$this->removeImages),
+            ])->count();
+        }
+
+        $new = count((array)$this->imageUploads);
+
+        if (($existing - $removed + $new) > $max) {
+            $this->addError(
+                $attribute,
+                Yii::t('GalleryPlusModule.base', 'Cette galerie ne peut pas contenir plus de {max} photos.', [
+                    'max' => $max,
+                ]),
+            );
+        }
     }
 
     public function attributeLabels()
@@ -79,6 +137,7 @@ class Gallery extends ContentActiveRecord
             'title' => Yii::t('GalleryPlusModule.base', 'Titre'),
             'description' => Yii::t('GalleryPlusModule.base', 'Description'),
             'coverUpload' => Yii::t('GalleryPlusModule.base', 'Image de couverture'),
+            'imageUploads' => Yii::t('GalleryPlusModule.base', 'Images de la galerie'),
             'visibility' => Yii::t('GalleryPlusModule.base', 'Visibilité'),
         ];
     }
@@ -86,6 +145,12 @@ class Gallery extends ContentActiveRecord
     public function getCoverFile()
     {
         return $this->hasOne(File::class, ['id' => 'cover_file_id']);
+    }
+
+    public function getImages()
+    {
+        return $this->hasMany(GalleryImage::class, ['gallery_id' => 'id'])
+            ->orderBy(['sort_order' => SORT_ASC, 'id' => SORT_ASC]);
     }
 
     public function getCreator()
@@ -152,6 +217,10 @@ class Gallery extends ContentActiveRecord
 
     public function afterDelete()
     {
+        foreach (GalleryImage::find()->where(['gallery_id' => $this->id])->all() as $image) {
+            $image->delete();
+        }
+
         if (!empty($this->cover_file_id)) {
             $file = File::findOne(['id' => $this->cover_file_id]);
             if ($file !== null) {
