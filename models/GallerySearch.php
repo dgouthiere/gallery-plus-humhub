@@ -3,6 +3,7 @@
 namespace humhub\modules\gallery_plus\models;
 
 use humhub\modules\content\models\Content;
+use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
 use humhub\modules\user\models\User;
 use DateTimeImmutable;
@@ -14,11 +15,15 @@ class GallerySearch extends Model
     public $dateFrom;
     public $dateTo;
 
+    /** @var array<int, int|string> Selected visibility statuses */
+    public $statuses = [];
+
     public function rules()
     {
         return [
             [['keyword'], 'string', 'max' => 255],
             [['dateFrom', 'dateTo'], 'safe'],
+            [['statuses'], 'safe'],
         ];
     }
 
@@ -26,19 +31,40 @@ class GallerySearch extends Model
     {
         return $this->keyword !== null && $this->keyword !== ''
             || $this->dateFrom !== null && $this->dateFrom !== ''
-            || $this->dateTo !== null && $this->dateTo !== '';
+            || $this->dateTo !== null && $this->dateTo !== ''
+            || !empty($this->normalizedStatuses());
     }
 
     public function buildQuery(Space $space, ?User $user = null)
     {
         $query = Gallery::find()->contentContainer($space);
-        $isAdmin = $user !== null && $space->isAdmin($user);
+        $isModerator = $user !== null && (
+            $space->isAdmin($user)
+            || $space->getPermissionManager($user)->can(new ManageAllGalleries())
+        );
 
-        if ($isAdmin) {
+        if ($isModerator) {
             $query->andWhere(['!=', 'content.state', Content::STATE_DELETED]);
         } else {
             $query->readable();
-            $query->andWhere(['!=', 'gallery_plus_gallery.visibility', Gallery::VISIBILITY_SPACE_OWNER]);
+
+            if ($user !== null) {
+                $query->andWhere([
+                    'or',
+                    ['gallery_plus_gallery.created_by' => $user->id],
+                    ['gallery_plus_gallery.visibility' => [
+                        Gallery::VISIBILITY_MEMBERS,
+                        Gallery::VISIBILITY_PUBLIC,
+                    ]],
+                ]);
+            } else {
+                $query->andWhere(['gallery_plus_gallery.visibility' => Gallery::VISIBILITY_PUBLIC]);
+            }
+        }
+
+        $statuses = $this->normalizedStatuses();
+        if (!empty($statuses)) {
+            $query->andWhere(['gallery_plus_gallery.visibility' => $statuses]);
         }
 
         if ($this->keyword !== null && trim($this->keyword) !== '') {
@@ -74,6 +100,17 @@ class GallerySearch extends Model
         }
 
         return $query;
+    }
+
+    /**
+     * @return int[]
+     */
+    private function normalizedStatuses(): array
+    {
+        $allowed = array_map('intval', array_keys(Gallery::getVisibilityOptions()));
+        $statuses = array_map('intval', (array)$this->statuses);
+
+        return array_values(array_intersect($statuses, $allowed));
     }
 
     private function parseDate(?string $value, bool $endOfDay): ?DateTimeImmutable

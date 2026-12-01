@@ -5,6 +5,7 @@ namespace humhub\modules\gallery_plus\models;
 use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
@@ -20,7 +21,6 @@ use Yii;
  * @property int|null $cover_width
  * @property int|null $cover_height
  * @property int $visibility
- * @property int $is_published
  * @property int $sort_order
  * @property string|null $created_at
  * @property string|null $updated_at
@@ -31,13 +31,14 @@ use Yii;
  */
 class Gallery extends ContentActiveRecord
 {
-    public const VISIBILITY_SPACE_OWNER = 0;
+    public const VISIBILITY_DRAFT = 0;
     public const VISIBILITY_MEMBERS = 1;
     public const VISIBILITY_PUBLIC = 2;
 
     public $autoAddToWall = false;
     public $autoFollow = false;
     public $silentContentCreation = true;
+    protected $streamChannel = null;
 
     /** @var \yii\web\UploadedFile|null */
     public $coverUpload;
@@ -54,6 +55,11 @@ class Gallery extends ContentActiveRecord
 
     public function rules()
     {
+        $module = Yii::$app->getModule('gallery_plus');
+        $coverMaxSize = $module instanceof Module
+            ? $module->getCoverMaxSizeBytes()
+            : Module::DEFAULT_COVER_MAX_SIZE_MB * 1000 * 1000;
+
         return [
             [['title'], 'trim'],
             [['title'], 'required'],
@@ -62,9 +68,8 @@ class Gallery extends ContentActiveRecord
             [['cover_file_id', 'cover_width', 'cover_height', 'sort_order'], 'integer'],
             [['visibility'], 'integer'],
             [['visibility'], 'in', 'range' => array_keys(self::getVisibilityOptions())],
-            [['is_published'], 'boolean'],
             [['removeCover'], 'boolean'],
-            [['coverUpload'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, webp, gif', 'maxSize' => 10 * 1024 * 1024],
+            [['coverUpload'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, webp, gif', 'maxSize' => $coverMaxSize],
         ];
     }
 
@@ -74,7 +79,6 @@ class Gallery extends ContentActiveRecord
             'title' => Yii::t('GalleryPlusModule.base', 'Titre'),
             'description' => Yii::t('GalleryPlusModule.base', 'Description'),
             'coverUpload' => Yii::t('GalleryPlusModule.base', 'Image de couverture'),
-            'is_published' => Yii::t('GalleryPlusModule.base', 'Publié'),
             'visibility' => Yii::t('GalleryPlusModule.base', 'Visibilité'),
         ];
     }
@@ -107,15 +111,24 @@ class Gallery extends ContentActiveRecord
     public static function getVisibilityOptions(): array
     {
         return [
-            self::VISIBILITY_SPACE_OWNER => Yii::t('GalleryPlusModule.base', 'Non visible'),
-            self::VISIBILITY_MEMBERS => Yii::t('GalleryPlusModule.base', 'Membres de l\'espace'),
-            self::VISIBILITY_PUBLIC => Yii::t('GalleryPlusModule.base', 'Public externe'),
+            self::VISIBILITY_DRAFT => Yii::t('GalleryPlusModule.base', 'Brouillon (créateur et administrateurs)'),
+            self::VISIBILITY_MEMBERS => Yii::t('GalleryPlusModule.base', 'Visible par les membres de l’espace'),
+            self::VISIBILITY_PUBLIC => Yii::t('GalleryPlusModule.base', 'Visible par le public externe'),
+        ];
+    }
+
+    public static function getVisibilityShortOptions(): array
+    {
+        return [
+            self::VISIBILITY_DRAFT => Yii::t('GalleryPlusModule.base', 'Brouillon'),
+            self::VISIBILITY_MEMBERS => Yii::t('GalleryPlusModule.base', 'Membres'),
+            self::VISIBILITY_PUBLIC => Yii::t('GalleryPlusModule.base', 'Public'),
         ];
     }
 
     public function getVisibilityLabel(): string
     {
-        return self::getVisibilityOptions()[(int)$this->visibility] ?? '';
+        return self::getVisibilityShortOptions()[(int)$this->visibility] ?? '';
     }
 
     public function beforeSave($insert)
@@ -128,9 +141,9 @@ class Gallery extends ContentActiveRecord
         $this->updated_at = date('Y-m-d H:i:s');
         $this->updated_by = Yii::$app->user->id;
 
-        $this->content->state = $this->is_published
-            ? Content::STATE_PUBLISHED
-            : Content::STATE_DRAFT;
+        $this->content->state = (int)$this->visibility === self::VISIBILITY_DRAFT
+            ? Content::STATE_DRAFT
+            : Content::STATE_PUBLISHED;
 
         $this->content->visibility = $this->getContentVisibility();
 
@@ -151,14 +164,9 @@ class Gallery extends ContentActiveRecord
 
     public function getContentVisibility(): int
     {
-        switch ((int)$this->visibility) {
-            case self::VISIBILITY_SPACE_OWNER:
-                return Content::VISIBILITY_OWNER;
-            case self::VISIBILITY_PUBLIC:
-                return Content::VISIBILITY_PUBLIC;
-            default:
-                return Content::VISIBILITY_PRIVATE;
-        }
+        return (int)$this->visibility === self::VISIBILITY_PUBLIC
+            ? Content::VISIBILITY_PUBLIC
+            : Content::VISIBILITY_PRIVATE;
     }
 
     public function canView($user = null): bool
@@ -166,11 +174,7 @@ class Gallery extends ContentActiveRecord
         $user = UserHelper::getUserByParam($user);
         $space = $this->getSpace();
 
-        if ((int)$this->visibility === self::VISIBILITY_SPACE_OWNER) {
-            return $space !== null && $user !== null && $space->isAdmin($user);
-        }
-
-        if (!$this->is_published) {
+        if ((int)$this->visibility === self::VISIBILITY_DRAFT) {
             if ($space === null || $user === null) {
                 return false;
             }
@@ -227,10 +231,15 @@ class Gallery extends ContentActiveRecord
 
     public function getCoverUrl(): string
     {
+        return $this->getCoverThumbUrl();
+    }
+
+    public function getCoverThumbUrl(int $width = 1200): string
+    {
         $space = $this->getSpace();
 
         return $space !== null
-            ? $space->createUrl('/gallery_plus/gallery/cover', ['id' => $this->id])
+            ? $space->createUrl('/gallery_plus/gallery/cover', ['id' => $this->id, 'w' => $width])
             : '';
     }
 

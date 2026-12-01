@@ -8,9 +8,43 @@ use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
 use Yii;
+use yii\helpers\StringHelper;
+use yii\helpers\Url;
 
 class Module extends ContentContainerModule
 {
+    public const DEFAULT_COVER_MAX_SIZE_MB = 10;
+
+    public function getConfigUrl()
+    {
+        return Url::to(['/gallery_plus/config']);
+    }
+
+    public function getCoverMaxSizeMb(): int
+    {
+        $value = (int)$this->settings->get('coverMaxSizeMb', self::DEFAULT_COVER_MAX_SIZE_MB);
+
+        return $value > 0 ? $value : self::DEFAULT_COVER_MAX_SIZE_MB;
+    }
+
+    public function getCoverMaxSizeBytes(): int
+    {
+        $limit = $this->getCoverMaxSizeMb() * 1000 * 1000;
+
+        $uploadLimit = StringHelper::convertIniSizeToBytes((string)ini_get('upload_max_filesize'));
+        $postLimit = StringHelper::convertIniSizeToBytes((string)ini_get('post_max_size'));
+
+        if ($uploadLimit > 0) {
+            $limit = min($limit, $uploadLimit);
+        }
+
+        if ($postLimit > 0) {
+            $limit = min($limit, $postLimit);
+        }
+
+        return (int)$limit;
+    }
+
     public function getContentContainerTypes()
     {
         return [Space::class];

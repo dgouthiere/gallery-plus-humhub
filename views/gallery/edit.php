@@ -1,7 +1,11 @@
 <?php
 
+use humhub\modules\gallery_plus\assets\GalleryAsset;
+
 /* @var $model \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
+
+GalleryAsset::register($this);
 ?>
 
 <div class="gallery-plus-form">

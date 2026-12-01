@@ -7,6 +7,7 @@ use humhub\modules\file\models\File;
 use humhub\modules\file\models\FileUpload;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GallerySearch;
+use humhub\modules\gallery_plus\widgets\GalleryGrid;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\space\models\Space;
 use Yii;
@@ -66,9 +67,11 @@ class GalleryController extends ContentContainerController
             array_pop($galleries);
         }
 
+        $isOwner = $user !== null && $space->isSpaceOwner($user->id);
         $html = '';
+
         foreach ($galleries as $gallery) {
-            $html .= $this->renderPartial('_card', $this->cardParams($gallery, $space, $search->hasFilters()));
+            $html .= GalleryGrid::renderGalleryItem($gallery, $space, $isOwner, $search->hasFilters());
         }
 
         return [
@@ -86,8 +89,7 @@ class GalleryController extends ContentContainerController
 
         $space = $this->contentContainer;
         $model = new Gallery($space, [
-            'visibility' => Gallery::VISIBILITY_MEMBERS,
-            'is_published' => 1,
+            'visibility' => Gallery::VISIBILITY_DRAFT,
             'sort_order' => $this->nextSortOrder($space),
         ]);
 
@@ -226,7 +228,7 @@ class GalleryController extends ContentContainerController
         return ['success' => true];
     }
 
-    public function actionCover($id)
+    public function actionCover($id, $w = null)
     {
         $gallery = $this->findGallery((int)$id);
 
@@ -239,10 +241,14 @@ class GalleryController extends ContentContainerController
             throw new HttpException(404);
         }
 
-        $content = $file->getStore()->getContent();
+        $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
+        [$content, $mimeType] = $width !== null
+            ? $this->getCoverVariant($file, $width)
+            : [$file->getStore()->getContent(), $file->mime_type ?: 'application/octet-stream'];
+
         $response = Yii::$app->response;
         $response->format = Response::FORMAT_RAW;
-        $response->headers->set('Content-Type', $file->mime_type ?: 'application/octet-stream');
+        $response->headers->set('Content-Type', $mimeType);
         $response->headers->set('Content-Length', (string)strlen($content));
         $response->headers->set(
             'Cache-Control',
@@ -252,6 +258,57 @@ class GalleryController extends ContentContainerController
         );
 
         return $content;
+    }
+
+    private function getCoverVariant(File $file, int $width): array
+    {
+        $original = $file->getStore()->getContent();
+        $fallbackMime = $file->mime_type ?: 'application/octet-stream';
+
+        if (!function_exists('imagecreatefromstring')) {
+            return [$original, $fallbackMime];
+        }
+
+        $cacheDir = Yii::getAlias('@runtime') . '/gallery_plus/covers';
+        if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0775, true) && !is_dir($cacheDir)) {
+            return [$original, $fallbackMime];
+        }
+
+        $hash = $file->getHash(8) ?: md5($original);
+        $cacheFile = $cacheDir . '/' . $file->id . '_' . $width . '_' . $hash . '.jpg';
+
+        if (is_file($cacheFile) && filesize($cacheFile) > 0) {
+            $cached = @file_get_contents($cacheFile);
+            if ($cached !== false) {
+                return [$cached, 'image/jpeg'];
+            }
+        }
+
+        $image = @imagecreatefromstring($original);
+        if ($image === false) {
+            return [$original, $fallbackMime];
+        }
+
+        $scaled = @imagescale($image, $width, -1, IMG_BILINEAR_FIXED);
+        if ($scaled === false) {
+            imagedestroy($image);
+            return [$original, $fallbackMime];
+        }
+
+        ob_start();
+        imagejpeg($scaled, null, 85);
+        $thumbnail = ob_get_clean();
+
+        imagedestroy($scaled);
+        imagedestroy($image);
+
+        if ($thumbnail === false || $thumbnail === '') {
+            return [$original, $fallbackMime];
+        }
+
+        @file_put_contents($cacheFile, $thumbnail);
+
+        return [$thumbnail, 'image/jpeg'];
     }
 
     public function actionView($id)
@@ -367,15 +424,5 @@ class GalleryController extends ContentContainerController
         }
     }
 
-    protected function cardParams(Gallery $gallery, Space $space, bool $filtered): array
-    {
-        return [
-            'gallery' => $gallery,
-            'space' => $space,
-            'isOwner' => !Yii::$app->user->isGuest && $space->isSpaceOwner(),
-            'filtered' => $filtered,
-            'canEdit' => $gallery->canEdit(),
-            'canDelete' => $gallery->canDelete(),
-        ];
-    }
+
 }

@@ -1,0 +1,528 @@
+(function (window, document) {
+    'use strict';
+
+    var GalleryPlus = window.GalleryPlus = window.GalleryPlus || {};
+
+    function fileNameFromUrl(url, mimeType) {
+        try {
+            var parsed = new URL(url, window.location.href);
+            var baseName = decodeURIComponent(parsed.pathname.split('/').pop() || '');
+
+            if (baseName !== '') {
+                if (baseName.indexOf('.') === -1) {
+                    var extension = (mimeType || 'image/jpeg').split('/')[1] || 'jpg';
+                    baseName += '.' + extension.replace(/[^a-z0-9]/gi, '');
+                }
+                return baseName;
+            }
+        } catch (exception) {
+            // Ignore invalid URL and use a fallback name.
+        }
+
+        var fallback = (mimeType || 'image/jpeg').split('/')[1] || 'jpg';
+        return 'image.' + fallback.replace(/[^a-z0-9]/gi, '');
+    }
+
+    function init(zone) {
+        if (!zone || zone.getAttribute('data-gp-initialized') === '1') {
+            return;
+        }
+        zone.setAttribute('data-gp-initialized', '1');
+
+        var input = zone.querySelector('[data-gp-dropzone-input]');
+        var area = zone.querySelector('[data-gp-dropzone-zone]');
+        var placeholder = zone.querySelector('[data-gp-dropzone-placeholder]');
+        var grid = zone.querySelector('[data-gp-dropzone-grid]');
+        var rows = grid ? grid.querySelector('[data-gp-grid-rows]') : null;
+        var template = zone.querySelector('[data-gp-dropzone-template]');
+        var errorBox = zone.querySelector('[data-gp-dropzone-error]');
+        var countBox = zone.querySelector('[data-gp-dropzone-count]');
+        var existingRemoveSelector = zone.getAttribute('data-gp-existing-remove') || '';
+        var max = parseInt(zone.getAttribute('data-gp-max') || '1', 10);
+        var accept = zone.getAttribute('data-gp-accept') || 'image/*';
+        var maxSize = parseInt(zone.getAttribute('data-gp-max-size') || '0', 10);
+        var maxSizeLabel = zone.getAttribute('data-gp-max-size-label') || '';
+        var addLabel = zone.getAttribute('data-gp-add-label') || 'Ajouter';
+        var addTile = null;
+        var previewSeq = 0;
+
+        if (!input || !area || !grid || !rows || !template || !template.content) {
+            return;
+        }
+
+        if (GalleryPlus.ImageGrid) {
+            GalleryPlus.ImageGrid.init(grid);
+        }
+
+        function message(name, fallback) {
+            return zone.getAttribute('data-gp-msg-' + name) || fallback;
+        }
+
+        function setError(text) {
+            if (errorBox) {
+                errorBox.textContent = text || '';
+            }
+        }
+
+        function clearError() {
+            setError('');
+        }
+
+        function existingItems() {
+            return Array.prototype.slice.call(rows.querySelectorAll('[data-gp-existing]')).filter(function (item) {
+                return !item.classList.contains('d-none');
+            });
+        }
+
+        function previewItems() {
+            return Array.prototype.slice.call(rows.querySelectorAll('[data-gp-preview]'));
+        }
+
+        function total() {
+            return existingItems().length + previewItems().length;
+        }
+
+        function findRemoveInput() {
+            if (!existingRemoveSelector) {
+                return null;
+            }
+
+            var form = zone.closest('form');
+            return (form || document).querySelector(existingRemoveSelector);
+        }
+
+        function setExistingRemoved(removed) {
+            var field = findRemoveInput();
+
+            if (!field) {
+                return;
+            }
+
+            if (field.type === 'checkbox') {
+                field.checked = removed;
+            } else {
+                field.value = removed ? '1' : '0';
+            }
+        }
+
+        function setExistingHidden(hidden) {
+            Array.prototype.forEach.call(rows.querySelectorAll('[data-gp-existing]'), function (item) {
+                item.classList.toggle('d-none', hidden);
+            });
+        }
+
+        function syncInput() {
+            try {
+                var transfer = new DataTransfer();
+
+                previewItems().forEach(function (item) {
+                    if (item._gpFile) {
+                        transfer.items.add(item._gpFile);
+                    }
+                });
+
+                input.files = transfer.files;
+            } catch (exception) {
+                console.error(exception);
+                setError(message('prepare', 'Impossible de préparer cette image pour l’envoi.'));
+            }
+        }
+
+        function updateAddTile() {
+            if (max <= 1) {
+                return;
+            }
+
+            if (total() < max) {
+                if (!addTile) {
+                    addTile = document.createElement('button');
+                    addTile.type = 'button';
+                    addTile.className = 'gp-dropzone__add';
+                    addTile.setAttribute('data-gp-dropzone-add', '1');
+                    addTile.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i><span></span>';
+                    addTile.querySelector('span').textContent = addLabel;
+                    addTile.addEventListener('click', function (event) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openPicker();
+                    });
+                }
+
+                rows.appendChild(addTile);
+            } else if (addTile && addTile.parentNode) {
+                addTile.parentNode.removeChild(addTile);
+            }
+        }
+
+        function render() {
+            var count = total();
+            var hasItems = count > 0;
+
+            area.classList.toggle('has-items', hasItems);
+            zone.classList.toggle('is-full', count >= max);
+
+            if (placeholder) {
+                placeholder.hidden = hasItems;
+            }
+
+            if (countBox) {
+                countBox.textContent = count + ' / ' + max;
+            }
+
+            updateAddTile();
+        }
+
+        function openPicker() {
+            clearError();
+            input.click();
+        }
+
+        function isAccepted(file) {
+            if (!file) {
+                return false;
+            }
+
+            if (accept === '' || accept === '*/*') {
+                return true;
+            }
+
+            var type = (file.type || '').toLowerCase();
+            var name = (file.name || '').toLowerCase();
+
+            return accept.split(',').some(function (part) {
+                part = part.trim().toLowerCase();
+
+                if (part === '') {
+                    return false;
+                }
+
+                if (part.indexOf('image/') === 0) {
+                    return type.indexOf('image/') === 0;
+                }
+
+                if (part.charAt(0) === '.') {
+                    return name.slice(-part.length) === part;
+                }
+
+                return type === part;
+            });
+        }
+
+        function createPreview(file) {
+            var fragment = template.content.cloneNode(true);
+            var item = fragment.querySelector('[data-gp-item]');
+
+            if (!item) {
+                return null;
+            }
+
+            previewSeq += 1;
+            item.setAttribute('data-gp-preview', '1');
+            item.setAttribute('data-gp-item-id', 'preview-' + previewSeq);
+            item.removeAttribute('data-gp-existing');
+            item._gpFile = file;
+
+            var title = item.querySelector('[data-gp-title]');
+            if (title) {
+                title.textContent = file.name;
+            }
+
+            var image = item.querySelector('.gp-grid__image');
+
+            if (image) {
+                image.onload = function () {
+                    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+                        item.style.setProperty(
+                            '--gp-ratio',
+                            (image.naturalWidth / image.naturalHeight).toFixed(4)
+                        );
+                    }
+                };
+
+                // Data URLs work with the default HumHub Content Security Policy.
+                var reader = new FileReader();
+                reader.onload = function (event) {
+                    image.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            rows.appendChild(fragment);
+
+            return item;
+        }
+
+        function removePreview(item) {
+            if (item.parentNode) {
+                item.parentNode.removeChild(item);
+            }
+
+            if (GalleryPlus.ImageGrid) {
+                GalleryPlus.ImageGrid.syncEmptyState(grid);
+            }
+
+            if (max === 1 && previewItems().length === 0) {
+                setExistingHidden(false);
+                setExistingRemoved(false);
+            }
+        }
+
+        function clearPreviews() {
+            previewItems().forEach(removePreview);
+        }
+
+        function removeExisting(item) {
+            setExistingRemoved(true);
+
+            if (item.parentNode) {
+                item.parentNode.removeChild(item);
+            }
+
+            if (GalleryPlus.ImageGrid) {
+                GalleryPlus.ImageGrid.syncEmptyState(grid);
+            }
+        }
+
+        function addFiles(list) {
+            var incoming = Array.prototype.slice.call(list || []);
+
+            if (!incoming.length) {
+                return;
+            }
+
+            clearError();
+
+            var accepted = [];
+
+            incoming.forEach(function (file) {
+                if (maxSize > 0 && file.size > maxSize) {
+                    setError(
+                        message('size', 'Ce fichier dépasse la limite de {size} Mo.')
+                            .replace('{size}', maxSizeLabel)
+                    );
+                    return;
+                }
+
+                if (isAccepted(file)) {
+                    accepted.push(file);
+                } else {
+                    setError(message('invalid', 'Le fichier sélectionné n’est pas une image.'));
+                }
+            });
+
+            if (!accepted.length) {
+                syncInput();
+                render();
+                return;
+            }
+
+            if (max === 1) {
+                clearPreviews();
+                setExistingHidden(true);
+                setExistingRemoved(false);
+                createPreview(accepted[0]);
+            } else {
+                var room = max - total();
+
+                if (room <= 0) {
+                    setError(message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max));
+                    return;
+                }
+
+                accepted.slice(0, room).forEach(createPreview);
+
+                if (accepted.length > room) {
+                    setError(message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max));
+                }
+            }
+
+            syncInput();
+            render();
+        }
+
+        function importFromUrl(rawUrl) {
+            var url = (rawUrl || '').trim();
+
+            if (url === '') {
+                return;
+            }
+
+            clearError();
+
+            if (url.indexOf('file:') === 0) {
+                setError(message('local', 'Cette image est un fichier local. Enregistrez-la puis glissez le fichier dans la zone.'));
+                return;
+            }
+
+            if (!/^(https?:|data:|blob:)/i.test(url)) {
+                setError(message('scheme', 'Le lien glissé ne pointe pas vers une image importable.'));
+                return;
+            }
+
+            fetch(url, { mode: 'cors', credentials: 'omit' })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status);
+                    }
+
+                    var contentType = response.headers.get('content-type') || '';
+                    if (contentType.indexOf('image/') !== 0) {
+                        throw new Error('Not an image');
+                    }
+
+                    return response.blob();
+                })
+                .then(function (blob) {
+                    var file = new File(
+                        [blob],
+                        fileNameFromUrl(url, blob.type),
+                        { type: blob.type || 'image/jpeg' }
+                    );
+                    addFiles([file]);
+                })
+                .catch(function (error) {
+                    console.error(error);
+                    setError(message('import', 'Impossible d’importer cette image depuis son adresse. Enregistrez-la sur votre disque puis glissez le fichier.'));
+                });
+        }
+
+        input.addEventListener('change', function () {
+            addFiles(input.files);
+        });
+
+        area.addEventListener('click', function (event) {
+            if (event.target.closest('.dropdown, [data-gp-action], [data-gp-dropzone-add]')) {
+                return;
+            }
+
+            if (max > 1 && total() >= max) {
+                return;
+            }
+
+            event.preventDefault();
+            openPicker();
+        });
+
+        area.addEventListener('keydown', function (event) {
+            if (event.target.closest('.dropdown')) {
+                return;
+            }
+
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openPicker();
+            }
+        });
+
+        ['dragenter', 'dragover'].forEach(function (eventName) {
+            area.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                area.classList.add('is-dragover');
+            });
+        });
+
+        area.addEventListener('dragleave', function (event) {
+            if (event.relatedTarget && area.contains(event.relatedTarget)) {
+                return;
+            }
+
+            area.classList.remove('is-dragover');
+        });
+
+        area.addEventListener('dragend', function () {
+            area.classList.remove('is-dragover');
+        });
+
+        area.addEventListener('drop', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            area.classList.remove('is-dragover');
+
+            var dataTransfer = event.dataTransfer;
+
+            if (!dataTransfer) {
+                return;
+            }
+
+            if (dataTransfer.files && dataTransfer.files.length) {
+                addFiles(dataTransfer.files);
+                return;
+            }
+
+            var url = dataTransfer.getData('text/uri-list')
+                || dataTransfer.getData('text/plain')
+                || '';
+
+            if (!url) {
+                var html = dataTransfer.getData('text/html');
+
+                if (html) {
+                    try {
+                        var doc = new DOMParser().parseFromString(html, 'text/html');
+                        var image = doc.querySelector('img');
+
+                        if (image) {
+                            url = image.getAttribute('src') || '';
+                        }
+                    } catch (exception) {
+                        console.error(exception);
+                    }
+                }
+            }
+
+            if (url) {
+                var lines = url.split(/\r?\n/).filter(function (line) {
+                    return line !== '' && line.charAt(0) !== '#';
+                });
+
+                importFromUrl(lines[0] || url);
+                return;
+            }
+
+            setError(message('none', 'Aucune image détectée dans le glisser-déposer.'));
+        });
+
+        zone.addEventListener('gp:grid:action', function (event) {
+            if (!event.detail || event.detail.action !== 'remove') {
+                return;
+            }
+
+            var item = event.detail.item;
+
+            if (!item) {
+                return;
+            }
+
+            if (item.hasAttribute('data-gp-existing')) {
+                removeExisting(item);
+            } else if (item.hasAttribute('data-gp-preview')) {
+                removePreview(item);
+            }
+
+            syncInput();
+            render();
+        });
+
+        grid.addEventListener('gp:grid:order', function () {
+            syncInput();
+        });
+
+        render();
+    }
+
+    function initAll(root) {
+        var scope = root || document;
+
+        if (scope.matches && scope.matches('[data-gp-dropzone]')) {
+            init(scope);
+        }
+
+        scope.querySelectorAll('[data-gp-dropzone]').forEach(init);
+    }
+
+    GalleryPlus.ImageDropZone = {
+        init: init,
+        initAll: initAll
+    };
+}(window, document));

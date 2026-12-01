@@ -1,0 +1,99 @@
+<?php
+
+namespace humhub\modules\gallery_plus\widgets;
+
+use Yii;
+use yii\base\Widget;
+
+/**
+ * Configurable image drop zone.
+ *
+ * The selected previews are rendered with the ImageGrid component, so they
+ * use exactly the same tiles as the gallery list. The zone accepts between
+ * `minFiles` and `maxFiles` images and submits them through a regular file
+ * input.
+ */
+class ImageDropZone extends Widget
+{
+    /** @var string File input name, e.g. Gallery[coverUpload] or images[] */
+    public string $name = 'images';
+
+    /** @var string|null Explicit input id (useful for a <label for="...">) */
+    public ?string $inputId = null;
+
+    public int $minFiles = 0;
+
+    public int $maxFiles = 1;
+
+    public string $accept = 'image/*';
+
+    /** @var int|null Maximum file size in bytes */
+    public ?int $maxSize = null;
+
+    /** @var array<int, array<string, mixed>> Already stored grid items */
+    public array $existingItems = [];
+
+    /** @var array<int, array<string, mixed>> Context menu options for every item */
+    public array $menu = [];
+
+    public bool $draggable = true;
+
+    public string $placeholder = '';
+
+    public string $help = '';
+
+    /**
+     * @var string|null Selector of the input to set when an existing item is
+     * removed (for example the hidden removeCover input).
+     */
+    public ?string $existingRemoveSelector = null;
+
+    /** @var array<string, mixed> Extra wrapper attributes */
+    public array $options = [];
+
+    public function init()
+    {
+        parent::init();
+
+        if ($this->maxFiles < 1) {
+            $this->maxFiles = 1;
+        }
+
+        if ($this->minFiles < 0) {
+            $this->minFiles = 0;
+        }
+
+        if ($this->minFiles > $this->maxFiles) {
+            $this->minFiles = $this->maxFiles;
+        }
+
+        if ($this->placeholder === '') {
+            $this->placeholder = Yii::t(
+                'GalleryPlusModule.base',
+                'Glissez une image ici ou cliquez pour choisir un fichier.',
+            );
+        }
+    }
+
+    public function run(): string
+    {
+        $inputId = $this->inputId ?? ($this->getId() . '-input');
+
+        return $this->render('image-drop-zone', [
+            'inputId' => $inputId,
+            'name' => $this->name,
+            'minFiles' => $this->minFiles,
+            'maxFiles' => $this->maxFiles,
+            'multiple' => $this->maxFiles > 1,
+            'accept' => $this->accept,
+            'maxSize' => $this->maxSize,
+            'existingItems' => array_map([ImageGrid::class, 'normalizeItem'], $this->existingItems),
+            'menu' => $this->menu,
+            'draggable' => $this->draggable,
+            'placeholder' => $this->placeholder,
+            'help' => $this->help,
+            'existingRemoveSelector' => $this->existingRemoveSelector,
+            'options' => $this->options,
+        ]);
+    }
+}
