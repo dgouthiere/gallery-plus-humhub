@@ -1,0 +1,16 @@
+{
+    "id": "gallery_plus",
+    "name": "GalleryPlus",
+    "description": "Galeries d'images pour les espaces HumHub.",
+    "version": "0.1.0",
+    "humhub": {
+        "minVersion": "1.19.0",
+        "maxVersion": "1.19"
+    },
+    "homepage": "https://github.com/dgouthiere/custom-gallery-humhub",
+    "authors": [
+        {
+            "name": "dgouthiere"
+        }
+    ]
+}

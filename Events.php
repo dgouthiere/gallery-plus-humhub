@@ -1,0 +1,26 @@
+<?php
+
+namespace humhub\modules\gallery_plus;
+
+use humhub\helpers\ControllerHelper;
+use humhub\modules\ui\menu\MenuLink;
+use Yii;
+
+class Events
+{
+    public static function onSpaceMenuInit($event)
+    {
+        $menu = $event->sender;
+
+        if ($menu->space === null || !$menu->space->moduleManager->isEnabled('gallery_plus')) {
+            return;
+        }
+
+        $menu->addEntry(new MenuLink([
+            'label' => Yii::t('GalleryPlusModule.base', 'Galeries'),
+            'url' => $menu->space->createUrl('/gallery_plus/gallery'),
+            'icon' => 'picture-o',
+            'isActive' => ControllerHelper::isActivePath('gallery_plus'),
+        ]));
+    }
+}

@@ -1,0 +1,330 @@
+.gallery-plus {
+    background: #fff;
+    padding: 20px;
+}
+
+.gallery-plus__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.gallery-plus__title {
+    margin: 0 0 4px;
+}
+
+.gallery-plus__subtitle {
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+.gallery-plus__filters {
+    margin-bottom: 20px;
+}
+
+.gallery-plus-list {
+    --gallery-card-h: 220px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    background: #fff;
+}
+
+.gallery-plus-card,
+.gallery-plus-new {
+    position: relative;
+    flex: 0 0 auto;
+    height: var(--gallery-card-h);
+    width: calc(var(--gallery-card-h) * var(--gallery-ratio, 1));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.gallery-plus-new {
+    width: var(--gallery-card-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: #f4f4f4;
+    color: #6c757d;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+.gallery-plus-new:hover {
+    background: #ececec;
+    color: #495057;
+    text-decoration: none;
+}
+
+.gallery-plus-card__link {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #f4f4f4;
+}
+
+.gallery-plus-card__link--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #adb5bd;
+    font-size: 0.85rem;
+}
+
+.gallery-plus-card__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.2s ease;
+}
+
+.gallery-plus-card:hover .gallery-plus-card__image {
+    transform: scale(1.015);
+}
+
+.gallery-plus-card__overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.15));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+}
+
+.gallery-plus-card:hover .gallery-plus-card__overlay,
+.gallery-plus-card:focus-within .gallery-plus-card__overlay,
+.gallery-plus-card:has(.dropdown-menu.show) .gallery-plus-card__overlay {
+    opacity: 1;
+}
+
+.gallery-plus-card__toggle,
+.gallery-plus-card__drag,
+.gallery-plus-card__menu {
+    pointer-events: auto;
+}
+
+.gallery-plus-card__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.gallery-plus-card__title {
+    min-width: 0;
+    overflow: hidden;
+    color: #fff;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    white-space: nowrap;
+}
+
+.gallery-plus-card__toggle {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 18px;
+    line-height: 28px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.gallery-plus-card__toggle:hover,
+.gallery-plus-card__toggle:focus-visible {
+    background: rgba(0, 0, 0, 0.6);
+    outline: none;
+}
+
+.gallery-plus-card__menu {
+    min-width: 260px;
+    padding: 12px;
+}
+
+.gallery-plus-card__meta {
+    color: #495057;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.gallery-plus-card__meta-title {
+    margin-bottom: 4px;
+    color: #212529;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gallery-plus-card__drag {
+    align-self: flex-start;
+    padding: 2px 4px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #fff;
+    cursor: grab;
+    font-size: 12px;
+    letter-spacing: -2px;
+    line-height: 1;
+    user-select: none;
+}
+
+.gallery-plus-card__drag:active {
+    cursor: grabbing;
+}
+
+.gallery-plus-card.is-dragging {
+    opacity: 0.45;
+}
+
+.gallery-plus-card.is-drag-over {
+    outline: 2px dashed #6c757d;
+    outline-offset: 2px;
+}
+
+.gallery-plus-sentinel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 20px 0;
+}
+
+.gallery-plus-empty {
+    width: 100%;
+    padding: 40px 0;
+    color: #6c757d;
+    text-align: center;
+}
+
+.gallery-plus-form {
+    max-width: 760px;
+    background: #fff;
+    padding: 20px;
+}
+
+.gallery-plus-form__cover {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+}
+
+.gallery-plus-cover-upload {
+    position: relative;
+}
+
+.gallery-plus-cover-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+}
+
+.gallery-plus-cover-dropzone {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 180px;
+    padding: 16px;
+    overflow: hidden;
+    border: 1px dashed #ced4da;
+    background: #fafafa;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.gallery-plus-cover-dropzone:hover,
+.gallery-plus-cover-dropzone:focus,
+.gallery-plus-cover-dropzone.is-dragover {
+    border-color: #8a8a8a;
+    background: #f1f1f1;
+    outline: none;
+}
+
+.gallery-plus-cover-preview {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 260px;
+}
+
+.gallery-plus-cover-placeholder {
+    color: #6c757d;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.gallery-plus-cover-filename {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 8px 10px;
+    overflow: hidden;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.65), rgba(0, 0, 0, 0));
+    color: #fff;
+    font-size: 0.85rem;
+    opacity: 0;
+    pointer-events: none;
+    text-align: left;
+    text-overflow: ellipsis;
+    transition: opacity 0.15s ease;
+    white-space: nowrap;
+}
+
+.gallery-plus-cover-dropzone:hover .gallery-plus-cover-filename,
+.gallery-plus-cover-dropzone:focus .gallery-plus-cover-filename,
+.gallery-plus-cover-dropzone:focus-within .gallery-plus-cover-filename {
+    opacity: 1;
+}
+
+.gallery-plus-view__cover {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+@media (hover: none) {
+    .gallery-plus-card__overlay {
+        opacity: 1;
+    }
+}
+
+@media (max-width: 767px) {
+    .gallery-plus {
+        padding: 12px;
+    }
+
+    .gallery-plus__header {
+        flex-direction: column;
+    }
+
+    .gallery-plus-list {
+        --gallery-card-h: 120px;
+        gap: 10px;
+    }
+}
