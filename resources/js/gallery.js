@@ -69,46 +69,112 @@
             }
             form.dataset.gallerySubmitInitialized = '1';
 
-            form.addEventListener('submit', function (event) {
-                if (event.defaultPrevented) {
+            var lockForm = function (disableButtons) {
+                if (form.dataset.galleryLocked !== '1') {
+                    form.dataset.galleryLocked = '1';
+                    form.setAttribute('aria-busy', 'true');
+
+                    var submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
+                    var loadingLabel = submitButton && submitButton.dataset.loadingLabel
+                        ? submitButton.dataset.loadingLabel
+                        : 'Traitement...';
+
+                    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+                        var label = button.dataset.loadingLabel || '…';
+
+                        if (button.dataset.galleryOriginalLabel === undefined) {
+                            button.dataset.galleryOriginalLabel = button.tagName === 'BUTTON'
+                                ? button.innerHTML
+                                : button.value;
+                        }
+
+                        if (button.tagName === 'BUTTON') {
+                            button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + label;
+                        } else {
+                            button.value = label;
+                        }
+                    });
+
+                    if (!document.querySelector('.gallery-plus-submit-overlay')) {
+                        var overlay = document.createElement('div');
+                        overlay.className = 'gallery-plus-submit-overlay';
+                        overlay.innerHTML = '<div class="gallery-plus-submit-overlay__box">'
+                            + '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
+                            + '<span></span>'
+                            + '</div>';
+                        overlay.querySelector('span:last-child').textContent = loadingLabel;
+                        document.body.appendChild(overlay);
+                    }
+                }
+
+                if (disableButtons) {
+                    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+                        button.disabled = true;
+                    });
+                }
+            };
+
+            var unlockForm = function () {
+                if (form.dataset.galleryLocked !== '1') {
                     return;
                 }
 
+                delete form.dataset.galleryLocked;
+                form.removeAttribute('aria-busy');
+
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+                    button.disabled = false;
+
+                    if (button.dataset.galleryOriginalLabel !== undefined) {
+                        if (button.tagName === 'BUTTON') {
+                            button.innerHTML = button.dataset.galleryOriginalLabel;
+                        } else {
+                            button.value = button.dataset.galleryOriginalLabel;
+                        }
+
+                        delete button.dataset.galleryOriginalLabel;
+                    }
+                });
+
+                var overlay = document.querySelector('.gallery-plus-submit-overlay');
+                if (overlay && overlay.parentNode) {
+                    overlay.parentNode.removeChild(overlay);
+                }
+            };
+
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+                button.addEventListener('click', function (event) {
+                    if (form.dataset.gallerySubmitting === '1' || form.dataset.galleryLocked === '1') {
+                        event.preventDefault();
+                        return;
+                    }
+
+                    if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                        return;
+                    }
+
+                    lockForm(false);
+                });
+            });
+
+            form.addEventListener('submit', function (event) {
                 if (form.dataset.gallerySubmitting === '1') {
                     event.preventDefault();
                     return;
                 }
 
                 form.dataset.gallerySubmitting = '1';
+                lockForm(true);
+            });
 
-                var submitButton = form.querySelector('button[type="submit"], input[type="submit"]');
-                var loadingLabel = submitButton && submitButton.dataset.loadingLabel
-                    ? submitButton.dataset.loadingLabel
-                    : 'Traitement...';
-
-                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
-                    var label = button.dataset.loadingLabel || '…';
-
-                    button.disabled = true;
-
-                    if (button.tagName === 'BUTTON') {
-                        button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>' + label;
-                    } else {
-                        button.value = label;
+            if (window.jQuery) {
+                window.jQuery(form).on('afterValidate', function (event, messages, errorAttributes) {
+                    if (errorAttributes && errorAttributes.length) {
+                        delete form.dataset.gallerySubmitting;
+                        unlockForm();
                     }
                 });
-
-                if (!document.querySelector('.gallery-plus-submit-overlay')) {
-                    var overlay = document.createElement('div');
-                    overlay.className = 'gallery-plus-submit-overlay';
-                    overlay.innerHTML = '<div class="gallery-plus-submit-overlay__box">'
-                        + '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
-                        + '<span></span>'
-                        + '</div>';
-                    overlay.querySelector('span:last-child').textContent = loadingLabel;
-                    document.body.appendChild(overlay);
-                }
-            });
+            }
         });
     }
 

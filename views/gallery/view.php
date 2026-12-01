@@ -12,6 +12,9 @@ GalleryAsset::register($this);
 
 $hasCover = $gallery->coverFile !== null;
 $coverRatio = number_format($gallery->getCoverRatio(), 4, '.', '');
+$coverViewerUrl = $hasCover ? $gallery->getCoverThumbUrl(1600) : '';
+$coverViewerThumb = $coverViewerUrl;
+$coverViewerFullUrl = $hasCover ? $gallery->getCoverFullUrl() : '';
 
 $imageItems = [];
 
@@ -26,6 +29,8 @@ foreach ($gallery->images as $image) {
         'id' => (string)$image->id,
         'title' => $file->file_name,
         'imageUrl' => $image->getThumbUrl(800),
+        'viewerUrl' => $image->getThumbUrl(1600),
+        'viewerFullUrl' => $image->getFullUrl(),
         'ratio' => $image->getRatio(),
         'alt' => $file->file_name,
     ];
@@ -91,12 +96,21 @@ foreach ($gallery->images as $image) {
 
     <div class="gallery-plus-view__hero">
         <div
-            class="gallery-plus-view__cover"
+            class="gallery-plus-view__cover<?= $hasCover ? ' gallery-plus-view__cover--viewable' : '' ?>"
             style="--gallery-cover-ratio: <?= $coverRatio ?>;"
+            <?php if ($hasCover): ?>
+                data-gp-viewer-cover
+                data-gp-viewer-url="<?= Html::encode($coverViewerUrl) ?>"
+                data-gp-viewer-full-url="<?= Html::encode($coverViewerFullUrl) ?>"
+                data-gp-viewer-thumb="<?= Html::encode($coverViewerThumb) ?>"
+                data-gp-viewer-ratio="<?= Html::encode($coverRatio) ?>"
+                data-gp-viewer-alt="<?= Html::encode($gallery->title) ?>"
+                title="<?= Yii::t('GalleryPlusModule.base', 'Voir la photo') ?>"
+            <?php endif; ?>
         >
             <?php if ($hasCover): ?>
                 <img
-                    src="<?= Html::encode($gallery->getCoverUrl()) ?>"
+                    src="<?= Html::encode($coverViewerUrl) ?>"
                     alt="<?= Html::encode($gallery->title) ?>"
                 >
             <?php else: ?>
@@ -119,6 +133,7 @@ foreach ($gallery->images as $image) {
         <?= ImageGrid::widget([
             'items' => $imageItems,
             'draggable' => false,
+            'viewer' => true,
             'emptyText' => Yii::t('GalleryPlusModule.base', 'Aucune image dans cette galerie.'),
         ]) ?>
     </div>

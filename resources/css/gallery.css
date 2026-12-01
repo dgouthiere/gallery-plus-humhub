@@ -202,7 +202,7 @@
 }
 
 .gp-grid__item:hover .gp-grid__image {
-    transform: scale(1.015);
+    transform: scale(1.05);
 }
 
 .gp-grid__overlay {
@@ -335,6 +335,10 @@
     display: block;
 }
 
+.gp-grid__item--viewable {
+    cursor: pointer;
+}
+
 .gp-grid__item--draggable {
     cursor: grab;
 }
@@ -445,6 +449,12 @@ body.gp-grid-is-dragging * {
     font-size: 1.4rem;
 }
 
+.gp-dropzone__add-hint {
+    color: #8a8a8a;
+    font-size: 0.75rem;
+    line-height: 1.2;
+}
+
 .gp-dropzone__footer {
     display: flex;
     align-items: center;
@@ -541,11 +551,20 @@ body.gp-grid-is-dragging * {
     background: #f4f4f4;
 }
 
+.gallery-plus-view__cover--viewable {
+    cursor: pointer;
+}
+
 .gallery-plus-view__cover img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: contain;
+    transition: transform 0.2s ease;
+}
+
+.gallery-plus-view__cover:hover img {
+    transform: scale(1.05);
 }
 
 .gallery-plus-view__cover-empty {
@@ -594,6 +613,158 @@ body.gp-grid-is-dragging * {
     justify-content: center;
     width: 100%;
     padding: 20px 0;
+}
+
+/* -------------------------------------------------------------------------
+ * Image viewer
+ * ---------------------------------------------------------------------- */
+
+body.gp-viewer-open {
+    overflow: hidden;
+}
+
+.gp-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    background: rgba(0, 0, 0, 0.92);
+    user-select: none;
+}
+
+.gp-viewer__stage {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.gp-viewer__thumbs {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    overflow-x: auto;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.gp-viewer__thumb {
+    flex: 0 0 auto;
+    width: auto;
+    height: 56px;
+    aspect-ratio: var(--gp-thumb-ratio, 1);
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #111;
+    opacity: 0.65;
+    box-shadow: 0 0 0 2px transparent;
+    cursor: pointer;
+}
+
+.gp-viewer__thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.gp-viewer__thumb:hover,
+.gp-viewer__thumb:focus-visible {
+    opacity: 1;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.gp-viewer__thumb.is-active {
+    opacity: 1;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.gp-viewer__image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: calc(100% - 160px);
+    max-height: calc(100% - 80px);
+    transform-origin: center center;
+    will-change: transform;
+}
+
+.gp-viewer.is-pannable .gp-viewer__image {
+    cursor: grab;
+}
+
+.gp-viewer.is-grabbing .gp-viewer__image {
+    cursor: grabbing;
+}
+
+.gp-viewer__close {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+}
+
+.gp-viewer__close:hover,
+.gp-viewer__close:focus-visible {
+    background: rgba(255, 255, 255, 0.28);
+    outline: none;
+}
+
+.gp-viewer__nav {
+    position: absolute;
+    top: calc(50% - 38px);
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 22px;
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.gp-viewer__nav:hover,
+.gp-viewer__nav:focus-visible {
+    background: rgba(255, 255, 255, 0.28);
+    outline: none;
+}
+
+.gp-viewer__nav--prev {
+    left: 16px;
+}
+
+.gp-viewer__nav--next {
+    right: 16px;
+}
+
+.gp-viewer__nav[hidden] {
+    display: none;
 }
 
 /* -------------------------------------------------------------------------

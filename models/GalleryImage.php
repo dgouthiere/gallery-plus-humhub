@@ -84,4 +84,14 @@ class GalleryImage extends ActiveRecord
             ? $space->createUrl('/gallery_plus/gallery/image', ['id' => $this->id, 'w' => $width])
             : '';
     }
+
+    public function getFullUrl(): string
+    {
+        $gallery = $this->gallery;
+        $space = $gallery !== null ? $gallery->getSpace() : null;
+
+        return $space !== null
+            ? $space->createUrl('/gallery_plus/gallery/image', ['id' => $this->id])
+            : '';
+    }
 }

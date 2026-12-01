@@ -26,6 +26,8 @@ if (!$model->isNewRecord) {
             'id' => (string)$image->id,
             'title' => $file->file_name,
             'imageUrl' => $image->getThumbUrl(600),
+            'viewerUrl' => $image->getThumbUrl(1600),
+            'viewerFullUrl' => $image->getFullUrl(),
             'ratio' => $image->getRatio(),
             'alt' => $file->file_name,
             'existing' => true,
@@ -40,6 +42,8 @@ if (!$model->isNewRecord && $model->coverFile !== null) {
         'id' => 'cover-' . $model->coverFile->id,
         'title' => $model->coverFile->file_name,
         'imageUrl' => $model->getCoverThumbUrl(800),
+        'viewerUrl' => $model->getCoverThumbUrl(1600),
+        'viewerFullUrl' => $model->getCoverFullUrl(),
         'ratio' => $model->getCoverRatio(),
         'alt' => $model->coverFile->file_name,
         'existing' => true,
@@ -78,6 +82,7 @@ if (!$model->isNewRecord && $model->coverFile !== null) {
         'existingItems' => $existingCoverItems,
         'existingRemoveSelector' => '#gallery-plus-remove-cover',
         'draggable' => false,
+        'viewer' => true,
         'menu' => [
             [
                 'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
@@ -109,7 +114,9 @@ if (!$model->isNewRecord && $model->coverFile !== null) {
         ),
         'existingItems' => $existingImageItems,
         'existingRemoveName' => 'Gallery[removeImages][]',
+        'orderName' => 'Gallery[imageOrder]',
         'draggable' => true,
+        'viewer' => true,
         'menu' => [
             [
                 'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),

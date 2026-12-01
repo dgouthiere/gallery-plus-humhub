@@ -39,6 +39,9 @@ class ImageDropZone extends Widget
 
     public bool $draggable = true;
 
+    /** @var bool Open dropped images in the viewer */
+    public bool $viewer = false;
+
     public string $placeholder = '';
 
     public string $help = '';
@@ -54,6 +57,12 @@ class ImageDropZone extends Widget
      * item, e.g. Gallery[removeImages][].
      */
     public ?string $existingRemoveName = null;
+
+    /**
+     * @var string|null Name of a hidden input receiving the image order as a
+     * comma-separated list of existing:<id> and new:<index> tokens.
+     */
+    public ?string $orderName = null;
 
     /** @var array<string, mixed> Extra wrapper attributes */
     public array $options = [];
@@ -97,10 +106,12 @@ class ImageDropZone extends Widget
             'existingItems' => array_map([ImageGrid::class, 'normalizeItem'], $this->existingItems),
             'menu' => $this->menu,
             'draggable' => $this->draggable,
+            'viewer' => $this->viewer,
             'placeholder' => $this->placeholder,
             'help' => $this->help,
             'existingRemoveSelector' => $this->existingRemoveSelector,
             'existingRemoveName' => $this->existingRemoveName,
+            'orderName' => $this->orderName,
             'options' => $this->options,
         ]);
     }

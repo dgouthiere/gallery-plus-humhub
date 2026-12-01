@@ -19,7 +19,7 @@
 
     function isExcludedTarget(target) {
         return !!target.closest(
-            '.gp-grid__toggle, .dropdown-menu, form, [data-gp-action], [data-gp-no-drag]'
+            '.gp-grid__toggle, .dropdown-menu, [data-gp-action], [data-gp-no-drag]'
         );
     }
 
@@ -262,6 +262,10 @@
 
         initActions(grid);
         syncEmptyState(grid);
+
+        if (grid.getAttribute('data-gp-viewer') === '1' && GalleryPlus.ImageViewer) {
+            GalleryPlus.ImageViewer.init(grid);
+        }
 
         if (grid.getAttribute('data-gp-draggable') === '1') {
             initDrag(grid);

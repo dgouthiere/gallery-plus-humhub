@@ -51,6 +51,9 @@ class Gallery extends ContentActiveRecord
     /** @var int[] */
     public $removeImages = [];
 
+    /** @var string|array Ordered existing:<id> / new:<index> image tokens */
+    public $imageOrder = [];
+
     protected $createPermission = CreateGallery::class;
     protected $managePermission = ManageAllGalleries::class;
 
@@ -91,6 +94,7 @@ class Gallery extends ContentActiveRecord
             [['visibility'], 'in', 'range' => array_keys(self::getVisibilityOptions())],
             [['removeCover'], 'boolean'],
             [['removeImages'], 'safe'],
+            [['imageOrder'], 'safe'],
             [['coverUpload'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, webp, gif', 'maxSize' => $coverMaxSize],
             $imageUploadRule,
             [['imageUploads'], 'validateImageCount', 'skipOnEmpty' => false],
@@ -309,6 +313,15 @@ class Gallery extends ContentActiveRecord
 
         return $space !== null
             ? $space->createUrl('/gallery_plus/gallery/cover', ['id' => $this->id, 'w' => $width])
+            : '';
+    }
+
+    public function getCoverFullUrl(): string
+    {
+        $space = $this->getSpace();
+
+        return $space !== null
+            ? $space->createUrl('/gallery_plus/gallery/cover', ['id' => $this->id])
             : '';
     }
 

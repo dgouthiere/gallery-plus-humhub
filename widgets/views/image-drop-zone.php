@@ -13,10 +13,12 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $existingItems array<int, array<string, mixed>> */
 /* @var $menu array<int, array<string, mixed>> */
 /* @var $draggable bool */
+/* @var $viewer bool */
 /* @var $placeholder string */
 /* @var $help string */
 /* @var $existingRemoveSelector string|null */
 /* @var $existingRemoveName string|null */
+/* @var $orderName string|null */
 /* @var $options array<string, mixed> */
 
 $maxSizeLabel = null;
@@ -44,6 +46,7 @@ $attributes = array_merge([
     'data-gp-max' => (string)$maxFiles,
     'data-gp-accept' => $accept,
     'data-gp-draggable' => $draggable ? '1' : '0',
+    'data-gp-viewer' => $viewer ? '1' : '0',
     'data-gp-add-label' => Yii::t('GalleryPlusModule.base', 'Ajouter des images'),
     'data-gp-msg-invalid' => Yii::t('GalleryPlusModule.base', 'Le fichier sélectionné n’est pas une image.'),
     'data-gp-msg-max' => Yii::t('GalleryPlusModule.base', 'Vous pouvez ajouter au maximum {max} image(s).'),
@@ -53,6 +56,7 @@ $attributes = array_merge([
     'data-gp-msg-local' => Yii::t('GalleryPlusModule.base', 'Cette image est un fichier local. Enregistrez-la puis glissez le fichier dans la zone.'),
     'data-gp-msg-scheme' => Yii::t('GalleryPlusModule.base', 'Le lien glissé ne pointe pas vers une image importable.'),
     'data-gp-msg-importing' => Yii::t('GalleryPlusModule.base', 'Import de l’image…'),
+    'data-gp-msg-viewer' => Yii::t('GalleryPlusModule.base', 'Voir la photo'),
 ], $options);
 
 if ($existingRemoveSelector !== null && $existingRemoveSelector !== '') {
@@ -66,6 +70,11 @@ if ($existingRemoveName !== null && $existingRemoveName !== '') {
 if ($maxSize !== null && $maxSize > 0) {
     $attributes['data-gp-max-size'] = (string)$maxSize;
     $attributes['data-gp-max-size-label'] = (string)$maxSizeLabel;
+    $attributes['data-gp-max-hint'] = Yii::t(
+        'GalleryPlusModule.base',
+        '(Max {size} Mo)',
+        ['size' => $maxSizeLabel],
+    );
     $attributes['data-gp-msg-size'] = Yii::t(
         'GalleryPlusModule.base',
         'Ce fichier dépasse la limite de {size} Mo.',
@@ -96,6 +105,10 @@ if ($multiple) {
 <div<?= Html::renderTagAttributes($attributes) ?>>
     <?= Html::tag('input', '', $inputAttributes) ?>
 
+    <?php if ($orderName !== null && $orderName !== ''): ?>
+        <?= Html::hiddenInput($orderName, '', ['data-gp-order-input' => '1']) ?>
+    <?php endif; ?>
+
     <div class="gp-dropzone__zone<?= $hasItems ? ' has-items' : '' ?>" data-gp-dropzone-zone tabindex="0">
         <div class="gp-dropzone__placeholder" data-gp-dropzone-placeholder>
             <i class="fa fa-picture-o" aria-hidden="true"></i>
@@ -105,6 +118,7 @@ if ($multiple) {
         <?= ImageGrid::widget([
             'items' => $existingItems,
             'draggable' => $draggable,
+            'viewer' => $viewer,
             'showEmpty' => false,
             'options' => [
                 'class' => 'gp-grid--dropzone',

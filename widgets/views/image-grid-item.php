@@ -5,12 +5,19 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $item array<string, mixed> */
 /* @var $draggable bool */
+/* @var $viewer bool */
 
 $options = is_array($item['options']) ? $item['options'] : [];
+
+$hasImage = $item['imageUrl'] !== null && $item['imageUrl'] !== '';
+$alt = $item['alt'] !== '' ? $item['alt'] : $item['title'];
 
 $classes = ['gp-grid__item'];
 if ($draggable) {
     $classes[] = 'gp-grid__item--draggable';
+}
+if ($viewer && $hasImage) {
+    $classes[] = 'gp-grid__item--viewable';
 }
 if (!empty($options['class'])) {
     $classes[] = $options['class'];
@@ -33,7 +40,6 @@ $attributes = array_merge($options, [
 
 if ($item['existing']) {
     $attributes['data-gp-existing'] = '1';
-    $attributes['data-gp-draggable'] = 'false';
 }
 
 if (!$draggable) {
@@ -47,8 +53,15 @@ foreach ($item['data'] as $name => $value) {
     }
 }
 
-$hasImage = $item['imageUrl'] !== null && $item['imageUrl'] !== '';
-$alt = $item['alt'] !== '' ? $item['alt'] : $item['title'];
+if ($viewer && $hasImage) {
+    $attributes['data-gp-viewer-open'] = '1';
+    $attributes['data-gp-viewer-url'] = (string)($item['viewerUrl'] ?: $item['imageUrl']);
+    $attributes['data-gp-viewer-full-url'] = (string)($item['viewerFullUrl'] ?: $item['viewerUrl'] ?: $item['imageUrl']);
+    $attributes['data-gp-viewer-thumb'] = (string)($item['viewerThumb'] ?: $item['imageUrl']);
+    $attributes['data-gp-viewer-ratio'] = (string)$item['ratio'];
+    $attributes['data-gp-viewer-alt'] = $alt;
+    $attributes['title'] = Yii::t('GalleryPlusModule.base', 'Voir la photo');
+}
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>
     <?php if ($hasImage || $item['template']): ?>

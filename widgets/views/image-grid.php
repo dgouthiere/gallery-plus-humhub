@@ -5,6 +5,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $items array<int, array<string, mixed>> */
 /* @var $draggable bool */
+/* @var $viewer bool */
 /* @var $reorderUrl string|null */
 /* @var $reorderParam string */
 /* @var $csrf string */
@@ -34,6 +35,15 @@ if ($reorderUrl !== null && $reorderUrl !== '') {
     $attributes['data-gp-reorder-param'] = $reorderParam;
     $attributes['data-gp-csrf'] = (string)$csrf;
 }
+
+if ($viewer) {
+    $attributes['data-gp-viewer'] = '1';
+    $attributes['data-gp-viewer-prev-label'] = Yii::t('GalleryPlusModule.base', 'Voir la photo précédente');
+    $attributes['data-gp-viewer-next-label'] = Yii::t('GalleryPlusModule.base', 'Voir la photo suivante');
+    $attributes['data-gp-viewer-close-label'] = Yii::t('GalleryPlusModule.base', 'Fermer le visualisateur');
+    $attributes['data-gp-viewer-dialog-label'] = Yii::t('GalleryPlusModule.base', 'Visualiseur d’images');
+    $attributes['data-gp-viewer-open-label'] = Yii::t('GalleryPlusModule.base', 'Voir la photo');
+}
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>
     <div class="gp-grid__rows" data-gp-grid-rows>
@@ -41,6 +51,7 @@ if ($reorderUrl !== null && $reorderUrl !== '') {
             <?= $this->renderFile(ImageGrid::viewFile('image-grid-item'), [
                 'item' => $item,
                 'draggable' => $draggable && !$item['template'],
+                'viewer' => $viewer && !$item['template'],
             ]) ?>
         <?php endforeach; ?>
     </div>

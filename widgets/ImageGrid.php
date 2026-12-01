@@ -35,6 +35,9 @@ class ImageGrid extends Widget
     /** @var bool Allow items to be reordered by drag and drop */
     public bool $draggable = false;
 
+    /** @var bool Open items in the image viewer */
+    public bool $viewer = false;
+
     /** @var string|null POST endpoint receiving the new order */
     public ?string $reorderUrl = null;
 
@@ -62,6 +65,7 @@ class ImageGrid extends Widget
         return $this->render('image-grid', [
             'items' => array_map([self::class, 'normalizeItem'], $this->items),
             'draggable' => $this->draggable,
+            'viewer' => $this->viewer,
             'reorderUrl' => $this->reorderUrl,
             'reorderParam' => $this->reorderParam,
             'csrf' => $this->csrf ?? Yii::$app->request->csrfToken,
@@ -81,6 +85,9 @@ class ImageGrid extends Widget
             'id' => '',
             'title' => '',
             'imageUrl' => null,
+            'viewerUrl' => null,
+            'viewerFullUrl' => null,
+            'viewerThumb' => null,
             'href' => null,
             'ratio' => 1.0,
             'alt' => '',
@@ -150,11 +157,12 @@ class ImageGrid extends Widget
      *
      * @param array<string, mixed> $item
      */
-    public static function renderItem(array $item, bool $draggable = false): string
+    public static function renderItem(array $item, bool $draggable = false, bool $viewer = false): string
     {
         return Yii::$app->getView()->renderFile(self::viewFile('image-grid-item'), [
             'item' => self::normalizeItem($item),
             'draggable' => $draggable,
+            'viewer' => $viewer,
         ]);
     }
 }

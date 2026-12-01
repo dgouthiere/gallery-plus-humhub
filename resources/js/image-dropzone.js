@@ -43,6 +43,10 @@
         var accept = zone.getAttribute('data-gp-accept') || 'image/*';
         var maxSize = parseInt(zone.getAttribute('data-gp-max-size') || '0', 10);
         var maxSizeLabel = zone.getAttribute('data-gp-max-size-label') || '';
+        var maxHint = zone.getAttribute('data-gp-max-hint') || '';
+        var viewer = zone.getAttribute('data-gp-viewer') === '1';
+        var draggable = zone.getAttribute('data-gp-draggable') === '1';
+        var orderInput = zone.querySelector('[data-gp-order-input]');
         var addLabel = zone.getAttribute('data-gp-add-label') || 'Ajouter';
         var addTile = null;
         var previewSeq = 0;
@@ -137,6 +141,33 @@
             });
         }
 
+        function syncOrderInput() {
+            if (!orderInput) {
+                return;
+            }
+
+            var newIndex = 0;
+            var tokens = [];
+
+            Array.prototype.forEach.call(
+                rows.querySelectorAll('[data-gp-existing], [data-gp-preview]'),
+                function (item) {
+                    if (item.hasAttribute('data-gp-existing')) {
+                        var id = item.getAttribute('data-gp-item-id') || '';
+
+                        if (id !== '') {
+                            tokens.push('existing:' + id);
+                        }
+                    } else {
+                        tokens.push('new:' + newIndex);
+                        newIndex += 1;
+                    }
+                }
+            );
+
+            orderInput.value = tokens.join(',');
+        }
+
         function syncInput() {
             try {
                 var transfer = new DataTransfer();
@@ -152,6 +183,8 @@
                 console.error(exception);
                 setError(message('prepare', 'Impossible de préparer cette image pour l’envoi.'));
             }
+
+            syncOrderInput();
         }
 
         function updateAddTile() {
@@ -165,8 +198,17 @@
                     addTile.type = 'button';
                     addTile.className = 'gp-dropzone__add';
                     addTile.setAttribute('data-gp-dropzone-add', '1');
-                    addTile.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i><span></span>';
-                    addTile.querySelector('span').textContent = addLabel;
+                    addTile.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i>'
+                        + '<span class="gp-dropzone__add-label"></span>';
+                    addTile.querySelector('.gp-dropzone__add-label').textContent = addLabel;
+
+                    if (maxHint !== '') {
+                        var hint = document.createElement('span');
+                        hint.className = 'gp-dropzone__add-hint';
+                        hint.textContent = maxHint;
+                        addTile.appendChild(hint);
+                    }
+
                     addTile.addEventListener('click', function (event) {
                         event.preventDefault();
                         event.stopPropagation();
@@ -250,6 +292,11 @@
             item.removeAttribute('data-gp-existing');
             item._gpFile = file;
 
+            if (draggable) {
+                item.setAttribute('data-gp-draggable', 'true');
+                item.classList.add('gp-grid__item--draggable');
+            }
+
             var title = item.querySelector('[data-gp-title]');
             if (title) {
                 title.textContent = file.name;
@@ -260,17 +307,32 @@
             if (image) {
                 image.onload = function () {
                     if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-                        item.style.setProperty(
-                            '--gp-ratio',
-                            (image.naturalWidth / image.naturalHeight).toFixed(4)
-                        );
+                        var ratio = (image.naturalWidth / image.naturalHeight).toFixed(4);
+
+                        item.style.setProperty('--gp-ratio', ratio);
+                        item.setAttribute('data-gp-viewer-ratio', ratio);
                     }
                 };
 
                 // Data URLs work with the default HumHub Content Security Policy.
                 var reader = new FileReader();
                 reader.onload = function (event) {
-                    image.src = event.target.result;
+                    var dataUrl = event.target.result;
+
+                    image.src = dataUrl;
+
+                    if (viewer) {
+                        // Let a click on the preview open the image viewer instead
+                        // of the file picker.
+                        item.setAttribute('data-gp-viewer-open', '1');
+                        item.setAttribute('data-gp-viewer-url', dataUrl);
+                        item.setAttribute('data-gp-viewer-full-url', dataUrl);
+                        item.setAttribute('data-gp-viewer-thumb', dataUrl);
+                        item.setAttribute('data-gp-viewer-ratio', '1');
+                        item.setAttribute('data-gp-viewer-alt', file.name);
+                        item.setAttribute('title', message('viewer', 'Voir la photo'));
+                        item.classList.add('gp-grid__item--viewable');
+                    }
                 };
                 reader.readAsDataURL(file);
             }
@@ -427,6 +489,10 @@
                 return;
             }
 
+            if (viewer && event.target.closest('[data-gp-item]')) {
+                return;
+            }
+
             if (max > 1 && total() >= max) {
                 return;
             }
@@ -436,7 +502,7 @@
         });
 
         area.addEventListener('keydown', function (event) {
-            if (event.target.closest('.dropdown')) {
+            if (event.target.closest('.dropdown') || (viewer && event.target.closest('[data-gp-item]'))) {
                 return;
             }
 
@@ -540,6 +606,7 @@
             syncInput();
         });
 
+        syncOrderInput();
         render();
     }
 

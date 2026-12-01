@@ -5,6 +5,7 @@ namespace humhub\modules\gallery_plus\controllers;
 use humhub\modules\content\components\ContentContainerController;
 use humhub\modules\file\models\File;
 use humhub\modules\file\models\FileUpload;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GallerySearch;
@@ -116,10 +117,11 @@ class GalleryController extends ContentContainerController
             try {
                 if ($model->validate() && $model->save()) {
                     $this->saveCover($model);
-                    $this->saveImages($model, $model->imageUploads);
+                    $newImageIds = $this->saveImages($model, $model->imageUploads);
+                    $this->reorderImages($model, $model->imageOrder, $newImageIds);
                     Yii::$app->session->remove(self::CREATE_TOKEN_KEY);
 
-                    return $this->redirect($space->createUrl('/gallery_plus/gallery'));
+                    return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]));
                 }
             } catch (\Throwable $e) {
                 Yii::error($e, 'gallery_plus');
@@ -160,9 +162,10 @@ class GalleryController extends ContentContainerController
                 if ($model->validate() && $model->save()) {
                     $this->saveCover($model, $oldCoverId);
                     $this->removeImages($model);
-                    $this->saveImages($model, $model->imageUploads);
+                    $newImageIds = $this->saveImages($model, $model->imageUploads);
+                    $this->reorderImages($model, $model->imageOrder, $newImageIds);
 
-                    return $this->redirect($space->createUrl('/gallery_plus/gallery'));
+                    return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]));
                 }
             } catch (\Throwable $e) {
                 Yii::error($e, 'gallery_plus');
@@ -249,7 +252,7 @@ class GalleryController extends ContentContainerController
 
         $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
         [$content, $mimeType] = $width !== null
-            ? $this->getCoverVariant($file, $width)
+            ? ImageVariant::get($file, $width, 'covers')
             : [$file->getStore()->getContent(), $file->mime_type ?: 'application/octet-stream'];
 
         $response = Yii::$app->response;
@@ -290,7 +293,7 @@ class GalleryController extends ContentContainerController
 
         $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
         [$content, $mimeType] = $width !== null
-            ? $this->getImageVariant($file, $width, 'images')
+            ? ImageVariant::get($file, $width, 'images')
             : [$file->getStore()->getContent(), $file->mime_type ?: 'application/octet-stream'];
 
         $response = Yii::$app->response;
@@ -305,62 +308,6 @@ class GalleryController extends ContentContainerController
         );
 
         return $content;
-    }
-
-    private function getCoverVariant(File $file, int $width): array
-    {
-        return $this->getImageVariant($file, $width, 'covers');
-    }
-
-    private function getImageVariant(File $file, int $width, string $cacheDirName): array
-    {
-        $original = $file->getStore()->getContent();
-        $fallbackMime = $file->mime_type ?: 'application/octet-stream';
-
-        if (!function_exists('imagecreatefromstring')) {
-            return [$original, $fallbackMime];
-        }
-
-        $cacheDir = Yii::getAlias('@runtime') . '/gallery_plus/' . $cacheDirName;
-        if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0775, true) && !is_dir($cacheDir)) {
-            return [$original, $fallbackMime];
-        }
-
-        $hash = $file->getHash(8) ?: md5($original);
-        $cacheFile = $cacheDir . '/' . $file->id . '_' . $width . '_' . $hash . '.jpg';
-
-        if (is_file($cacheFile) && filesize($cacheFile) > 0) {
-            $cached = @file_get_contents($cacheFile);
-            if ($cached !== false) {
-                return [$cached, 'image/jpeg'];
-            }
-        }
-
-        $image = @imagecreatefromstring($original);
-        if ($image === false) {
-            return [$original, $fallbackMime];
-        }
-
-        $scaled = @imagescale($image, $width, -1, IMG_BILINEAR_FIXED);
-        if ($scaled === false) {
-            imagedestroy($image);
-            return [$original, $fallbackMime];
-        }
-
-        ob_start();
-        imagejpeg($scaled, null, 85);
-        $thumbnail = ob_get_clean();
-
-        imagedestroy($scaled);
-        imagedestroy($image);
-
-        if ($thumbnail === false || $thumbnail === '') {
-            return [$original, $fallbackMime];
-        }
-
-        @file_put_contents($cacheFile, $thumbnail);
-
-        return [$thumbnail, 'image/jpeg'];
     }
 
     public function actionView($id)
@@ -406,10 +353,16 @@ class GalleryController extends ContentContainerController
         return $space->getPermissionManager()->can(new CreateGallery());
     }
 
-    private function saveImages(Gallery $gallery, array $uploads): void
+    /**
+     * @param array<int, \yii\web\UploadedFile> $uploads
+     * @return array<int, int> Created image IDs keyed by upload index
+     */
+    private function saveImages(Gallery $gallery, array $uploads): array
     {
+        $created = [];
+
         if (empty($uploads)) {
-            return;
+            return $created;
         }
 
         $maxSort = GalleryImage::find()
@@ -417,7 +370,7 @@ class GalleryController extends ContentContainerController
             ->max('sort_order');
         $position = $maxSort === null ? 0 : ((int)$maxSort + 1);
 
-        foreach ($uploads as $upload) {
+        foreach ($uploads as $index => $upload) {
             $image = new GalleryImage([
                 'gallery_id' => $gallery->id,
                 'sort_order' => $position,
@@ -445,11 +398,84 @@ class GalleryController extends ContentContainerController
 
             $dimensions = @getimagesizefromstring($file->getStore()->getContent());
 
+            ImageVariant::get($file, 800, 'images');
+
             $image->updateAttributes([
                 'file_id' => $file->id,
                 'width' => $dimensions[0] ?? null,
                 'height' => $dimensions[1] ?? null,
             ]);
+
+            $created[(int)$index] = (int)$image->id;
+            $position++;
+        }
+
+        return $created;
+    }
+
+    /**
+     * Apply the order submitted by the drop zone.
+     *
+     * Tokens are "existing:<imageId>" for stored images and "new:<index>" for
+     * uploads of the current request.
+     *
+     * @param array<int, int> $newImageIds
+     */
+    private function reorderImages(Gallery $gallery, $order, array $newImageIds): void
+    {
+        if (is_string($order)) {
+            $order = trim($order) === '' ? [] : explode(',', $order);
+        }
+
+        if (!is_array($order) || empty($order)) {
+            return;
+        }
+
+        $allowedIds = GalleryImage::find()
+            ->where(['gallery_id' => $gallery->id])
+            ->select('id')
+            ->column();
+        $allowedIds = array_flip(array_map('intval', $allowedIds));
+
+        $position = 0;
+        $seen = [];
+
+        foreach ($order as $token) {
+            $token = trim((string)$token);
+            $id = null;
+
+            if (strncmp($token, 'new:', 4) === 0) {
+                $index = (int)substr($token, 4);
+                $id = $newImageIds[$index] ?? null;
+            } elseif (strncmp($token, 'existing:', 9) === 0) {
+                $id = (int)substr($token, 9);
+            } elseif (ctype_digit($token)) {
+                $id = (int)$token;
+            }
+
+            if ($id === null || !isset($allowedIds[$id]) || isset($seen[$id])) {
+                continue;
+            }
+
+            GalleryImage::updateAll(
+                ['sort_order' => $position],
+                ['id' => $id, 'gallery_id' => $gallery->id],
+            );
+
+            $seen[$id] = true;
+            $position++;
+        }
+
+        // Keep images missing from the submitted order at the end.
+        foreach (array_keys($allowedIds) as $id) {
+            if (isset($seen[$id])) {
+                continue;
+            }
+
+            GalleryImage::updateAll(
+                ['sort_order' => $position],
+                ['id' => $id, 'gallery_id' => $gallery->id],
+            );
 
             $position++;
         }
@@ -498,6 +524,8 @@ class GalleryController extends ContentContainerController
             }
 
             $dimensions = @getimagesizefromstring($file->getStore()->getContent());
+
+            ImageVariant::get($file, 1600, 'covers');
 
             $model->updateAttributes([
                 'cover_file_id' => $file->id,

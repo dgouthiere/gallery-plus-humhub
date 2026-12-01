@@ -1,0 +1,673 @@
+(function (window, document) {
+    'use strict';
+
+    var GalleryPlus = window.GalleryPlus = window.GalleryPlus || {};
+
+    var state = {
+        open: false,
+        grid: null,
+        items: [],
+        index: 0,
+        scale: 1,
+        x: 0,
+        y: 0,
+        drag: null,
+        suppressClick: false,
+        lastFocused: null,
+        loadToken: 0,
+        preloaded: {},
+        preloading: {},
+        preloaders: {},
+        labels: {}
+    };
+
+    var el = null;
+
+    function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+    }
+
+    function build() {
+        if (el) {
+            return el;
+        }
+
+        var viewer = document.createElement('div');
+        viewer.className = 'gp-viewer d-none';
+        viewer.setAttribute('role', 'dialog');
+        viewer.setAttribute('aria-modal', 'true');
+
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'gp-viewer__close';
+        close.innerHTML = '<i class="fa fa-times" aria-hidden="true"></i>';
+
+        var prev = document.createElement('button');
+        prev.type = 'button';
+        prev.className = 'gp-viewer__nav gp-viewer__nav--prev';
+        prev.innerHTML = '<i class="fa fa-chevron-left" aria-hidden="true"></i>';
+
+        var next = document.createElement('button');
+        next.type = 'button';
+        next.className = 'gp-viewer__nav gp-viewer__nav--next';
+        next.innerHTML = '<i class="fa fa-chevron-right" aria-hidden="true"></i>';
+
+        var stage = document.createElement('div');
+        stage.className = 'gp-viewer__stage';
+
+        var image = document.createElement('img');
+        image.className = 'gp-viewer__image';
+        image.alt = '';
+        image.draggable = false;
+        image.addEventListener('load', function () {
+            if (state.open) {
+                fitImage();
+                applyTransform();
+            }
+        });
+
+        var thumbs = document.createElement('div');
+        thumbs.className = 'gp-viewer__thumbs';
+
+        stage.appendChild(image);
+        viewer.appendChild(close);
+        viewer.appendChild(prev);
+        viewer.appendChild(stage);
+        viewer.appendChild(thumbs);
+        viewer.appendChild(next);
+        document.body.appendChild(viewer);
+
+        el = {
+            viewer: viewer,
+            stage: stage,
+            image: image,
+            thumbs: thumbs,
+            close: close,
+            prev: prev,
+            next: next
+        };
+
+        close.addEventListener('click', closeViewer);
+        prev.addEventListener('click', function (event) {
+            event.stopPropagation();
+            navigate(-1);
+        });
+        next.addEventListener('click', function (event) {
+            event.stopPropagation();
+            navigate(1);
+        });
+
+        viewer.addEventListener('click', function (event) {
+            if (state.suppressClick) {
+                state.suppressClick = false;
+                return;
+            }
+
+            if (event.target === viewer || event.target === stage) {
+                closeViewer();
+            }
+        });
+
+        stage.addEventListener('wheel', onWheel, { passive: false });
+        stage.addEventListener('pointerdown', onPointerDown);
+
+        return el;
+    }
+
+    function init(grid) {
+        if (!grid || grid.getAttribute('data-gp-viewer-initialized') === '1') {
+            return;
+        }
+        grid.setAttribute('data-gp-viewer-initialized', '1');
+
+        grid.addEventListener('click', function (event) {
+            if (event.target.closest('.dropdown, [data-gp-action]')) {
+                return;
+            }
+
+            var item = event.target.closest('[data-gp-viewer-open]');
+            if (!item || !grid.contains(item)) {
+                return;
+            }
+
+            event.preventDefault();
+            open(grid, item, false);
+        });
+
+        var cover = document.querySelector('[data-gp-viewer-cover]');
+        if (cover && cover.getAttribute('data-gp-viewer-bound') !== '1') {
+            cover.setAttribute('data-gp-viewer-bound', '1');
+            cover.addEventListener('click', function (event) {
+                event.preventDefault();
+                open(grid, cover, true);
+            });
+        }
+    }
+
+    function collectItems(grid) {
+        var items = [];
+        var cover = document.querySelector('[data-gp-viewer-cover]');
+
+        if (cover) {
+            items.push({
+                url: cover.getAttribute('data-gp-viewer-url') || '',
+                full: cover.getAttribute('data-gp-viewer-full-url') || cover.getAttribute('data-gp-viewer-url') || '',
+                thumb: cover.getAttribute('data-gp-viewer-thumb') || cover.getAttribute('data-gp-viewer-url') || '',
+                ratio: parseFloat(cover.getAttribute('data-gp-viewer-ratio')) || 1,
+                alt: cover.getAttribute('data-gp-viewer-alt') || '',
+                element: cover
+            });
+        }
+
+        Array.prototype.forEach.call(grid.querySelectorAll('[data-gp-viewer-open]'), function (item) {
+            items.push({
+                url: item.getAttribute('data-gp-viewer-url') || '',
+                full: item.getAttribute('data-gp-viewer-full-url') || item.getAttribute('data-gp-viewer-url') || '',
+                thumb: item.getAttribute('data-gp-viewer-thumb') || item.getAttribute('data-gp-viewer-url') || '',
+                ratio: parseFloat(item.getAttribute('data-gp-viewer-ratio')) || 1,
+                alt: item.getAttribute('data-gp-viewer-alt') || '',
+                element: item
+            });
+        });
+
+        return items;
+    }
+
+    function open(grid, item, isCover) {
+        var items = collectItems(grid);
+        var index = -1;
+
+        if (isCover) {
+            index = 0;
+        } else {
+            for (var i = 0; i < items.length; i++) {
+                if (items[i].element === item) {
+                    index = i;
+                    break;
+                }
+            }
+        }
+
+        if (index < 0) {
+            return;
+        }
+
+        build();
+
+        if (state.grid !== grid) {
+            state.preloaded = {};
+            state.preloading = {};
+            state.preloaders = {};
+        }
+
+        state.grid = grid;
+        state.items = items;
+        state.index = index;
+        state.open = true;
+        state.lastFocused = document.activeElement;
+        state.labels = {
+            prev: grid.getAttribute('data-gp-viewer-prev-label') || 'Voir la photo précédente',
+            next: grid.getAttribute('data-gp-viewer-next-label') || 'Voir la photo suivante',
+            close: grid.getAttribute('data-gp-viewer-close-label') || 'Fermer le visualisateur',
+            dialog: grid.getAttribute('data-gp-viewer-dialog-label') || 'Visualiseur d’images'
+        };
+
+        el.viewer.setAttribute('aria-label', state.labels.dialog);
+        el.close.title = state.labels.close;
+        el.close.setAttribute('aria-label', state.labels.close);
+        el.prev.title = state.labels.prev;
+        el.prev.setAttribute('aria-label', state.labels.prev);
+        el.next.title = state.labels.next;
+        el.next.setAttribute('aria-label', state.labels.next);
+
+        el.viewer.classList.remove('d-none');
+        document.body.classList.add('gp-viewer-open');
+
+        buildThumbs();
+        show(index);
+        el.close.focus({ preventScroll: true });
+    }
+
+    function buildThumbs() {
+        if (!el) {
+            return;
+        }
+
+        el.thumbs.innerHTML = '';
+
+        state.items.forEach(function (item, index) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'gp-viewer__thumb';
+            button.title = item.alt || '';
+            button.setAttribute('aria-label', item.alt || '');
+            button.style.setProperty('--gp-thumb-ratio', String(item.ratio || 1));
+
+            var thumbnail = document.createElement('img');
+            thumbnail.src = item.thumb || item.url;
+            thumbnail.alt = '';
+            thumbnail.draggable = false;
+
+            button.appendChild(thumbnail);
+            button.addEventListener('click', function (event) {
+                event.stopPropagation();
+                show(index);
+            });
+
+            el.thumbs.appendChild(button);
+        });
+    }
+
+    function closeViewer() {
+        if (!state.open || !el) {
+            return;
+        }
+
+        state.open = false;
+        state.grid = null;
+        state.items = [];
+        state.index = 0;
+        state.drag = null;
+        state.suppressClick = false;
+        state.loadToken++;
+
+        el.viewer.classList.add('d-none');
+        el.viewer.classList.remove('is-pannable', 'is-grabbing');
+        el.image.removeAttribute('src');
+        el.image.alt = '';
+        el.thumbs.innerHTML = '';
+        document.body.classList.remove('gp-viewer-open');
+
+        if (state.lastFocused && typeof state.lastFocused.focus === 'function') {
+            state.lastFocused.focus({ preventScroll: true });
+        }
+        state.lastFocused = null;
+    }
+
+    function show(index) {
+        state.index = index;
+        resetZoom();
+
+        var item = state.items[index];
+        if (!item) {
+            return;
+        }
+
+        var token = ++state.loadToken;
+        var thumb = item.thumb || item.url || '';
+        var preview = item.url || thumb;
+        var full = item.full || preview;
+
+        el.image.alt = item.alt || '';
+        fitImage();
+
+        var isCurrent = function () {
+            return token === state.loadToken && state.open;
+        };
+
+        var loadStage = function (src, callback) {
+            var settled = false;
+
+            var finish = function (loaded) {
+                if (settled) {
+                    return;
+                }
+
+                settled = true;
+                el.image.removeEventListener('load', onLoad);
+                el.image.removeEventListener('error', onError);
+
+                if (!isCurrent()) {
+                    return;
+                }
+
+                callback(loaded);
+            };
+
+            var onLoad = function () {
+                finish(true);
+            };
+
+            var onError = function () {
+                finish(false);
+            };
+
+            el.image.addEventListener('load', onLoad);
+            el.image.addEventListener('error', onError);
+            el.image.src = src;
+
+            if (el.image.complete && el.image.naturalWidth > 0) {
+                window.setTimeout(function () {
+                    finish(true);
+                }, 0);
+            }
+        };
+
+        var showFull = function () {
+            if (full === preview) {
+                return;
+            }
+
+            window.setTimeout(function () {
+                if (!isCurrent()) {
+                    return;
+                }
+
+                var restorePreview = function () {
+                    el.image.removeEventListener('load', onFullLoad);
+                    el.image.removeEventListener('error', restorePreview);
+
+                    if (isCurrent()) {
+                        el.image.src = preview;
+                    }
+                };
+
+                var onFullLoad = function () {
+                    el.image.removeEventListener('load', onFullLoad);
+                    el.image.removeEventListener('error', restorePreview);
+                };
+
+                el.image.addEventListener('load', onFullLoad);
+                el.image.addEventListener('error', restorePreview);
+                el.image.src = full;
+            }, 200);
+        };
+
+        loadStage(thumb, function (thumbLoaded) {
+            if (preview === thumb) {
+                preloadAround(index);
+
+                if (thumbLoaded) {
+                    showFull();
+                }
+
+                return;
+            }
+
+            loadStage(preview, function (previewLoaded) {
+                if (previewLoaded) {
+                    showFull();
+                }
+            });
+
+            preloadAround(index);
+        });
+
+        el.prev.hidden = index <= 0;
+        el.next.hidden = index >= state.items.length - 1;
+
+        var thumbs = el.thumbs.querySelectorAll('.gp-viewer__thumb');
+        for (var i = 0; i < thumbs.length; i++) {
+            thumbs[i].classList.toggle('is-active', i === index);
+        }
+
+        if (thumbs[index] && thumbs[index].scrollIntoView) {
+            thumbs[index].scrollIntoView({ block: 'nearest', inline: 'center' });
+        }
+    }
+
+    function navigate(delta) {
+        if (!state.open) {
+            return;
+        }
+
+        var next = state.index + delta;
+        if (next < 0 || next >= state.items.length) {
+            return;
+        }
+
+        show(next);
+    }
+
+    function preload(index) {
+        var item = state.items[index];
+
+        if (!item || !item.url || state.preloaded[index] || state.preloading[index]) {
+            return Promise.resolve();
+        }
+
+        state.preloading[index] = true;
+
+        return new Promise(function (resolve) {
+            var loader = new Image();
+
+            loader.onload = function () {
+                state.preloaded[index] = true;
+                state.preloading[index] = false;
+                state.preloaders[index] = loader;
+                resolve();
+            };
+
+            loader.onerror = function () {
+                state.preloading[index] = false;
+                resolve();
+            };
+
+            loader.src = item.url;
+        });
+    }
+
+    function preloadAround(index) {
+        var firstNeighbors = [];
+
+        [-1, 1].forEach(function (delta) {
+            if (state.items[index + delta]) {
+                firstNeighbors.push(preload(index + delta));
+            }
+        });
+
+        Promise.all(firstNeighbors).then(function () {
+            if (!state.open) {
+                return;
+            }
+
+            [-2, 2].forEach(function (delta) {
+                preload(index + delta);
+            });
+        });
+    }
+
+    function resetZoom() {
+        state.scale = 1;
+        state.x = 0;
+        state.y = 0;
+
+        if (el) {
+            el.image.style.transform = '';
+            el.viewer.classList.remove('is-pannable', 'is-grabbing');
+        }
+    }
+
+    function fitImage() {
+        if (!el) {
+            return;
+        }
+
+        var stageWidth = el.stage.clientWidth;
+        var stageHeight = el.stage.clientHeight;
+        var availableWidth = Math.max(1, stageWidth - 160);
+        var availableHeight = Math.max(1, stageHeight - 80);
+        var item = state.items[state.index];
+        var ratio = item && item.ratio ? item.ratio : 1;
+
+        if (el.image.naturalWidth > 0 && el.image.naturalHeight > 0) {
+            ratio = el.image.naturalWidth / el.image.naturalHeight;
+        }
+
+        var width = availableWidth;
+        var height = width / ratio;
+
+        if (height > availableHeight) {
+            height = availableHeight;
+            width = height * ratio;
+        }
+
+        el.image.style.width = width + 'px';
+        el.image.style.height = height + 'px';
+    }
+
+    function getPanLimits() {
+        if (!el) {
+            return { x: 0, y: 0 };
+        }
+
+        var stageWidth = el.stage.clientWidth;
+        var stageHeight = el.stage.clientHeight;
+        var imageWidth = el.image.offsetWidth * state.scale;
+        var imageHeight = el.image.offsetHeight * state.scale;
+
+        return {
+            x: Math.abs(imageWidth - stageWidth) / 2,
+            y: Math.abs(imageHeight - stageHeight) / 2,
+            overflow: imageWidth > stageWidth || imageHeight > stageHeight
+        };
+    }
+
+    function applyTransform() {
+        if (!el) {
+            return;
+        }
+
+        var limits = getPanLimits();
+        state.x = clamp(state.x, -limits.x, limits.x);
+        state.y = clamp(state.y, -limits.y, limits.y);
+
+        el.image.style.transform = state.scale === 1
+            ? ''
+            : 'translate(' + state.x + 'px, ' + state.y + 'px) scale(' + state.scale + ')';
+
+        el.viewer.classList.toggle('is-pannable', limits.overflow);
+    }
+
+    function onWheel(event) {
+        if (!state.open || !el) {
+            return;
+        }
+
+        event.preventDefault();
+
+        var factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
+        var previousScale = state.scale;
+        var nextScale = clamp(previousScale * factor, 1, 5);
+
+        if (nextScale === previousScale) {
+            return;
+        }
+
+        var scaleFactor = nextScale / previousScale;
+        var stageRect = el.stage.getBoundingClientRect();
+        var centerX = stageRect.left + (stageRect.width / 2);
+        var centerY = stageRect.top + (stageRect.height / 2);
+
+        state.x = (event.clientX - centerX) * (1 - scaleFactor) + (state.x * scaleFactor);
+        state.y = (event.clientY - centerY) * (1 - scaleFactor) + (state.y * scaleFactor);
+        state.scale = nextScale;
+
+        if (nextScale === 1) {
+            state.x = 0;
+            state.y = 0;
+        }
+
+        applyTransform();
+    }
+
+    function onPointerDown(event) {
+        if (!state.open || !el || event.button !== 0) {
+            return;
+        }
+
+        var limits = getPanLimits();
+        if (state.scale <= 1 || !limits.overflow) {
+            return;
+        }
+
+        event.preventDefault();
+
+        state.drag = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            originX: state.x,
+            originY: state.y,
+            limits: limits,
+            moved: false
+        };
+
+        el.viewer.classList.add('is-grabbing');
+    }
+
+    document.addEventListener('pointermove', function (event) {
+        if (!state.drag || !state.open || !el || event.pointerId !== state.drag.pointerId) {
+            return;
+        }
+
+        var dx = event.clientX - state.drag.startX;
+        var dy = event.clientY - state.drag.startY;
+
+        if (Math.abs(dx) + Math.abs(dy) > 3) {
+            state.drag.moved = true;
+        }
+
+        state.x = clamp(state.drag.originX + dx, -state.drag.limits.x, state.drag.limits.x);
+        state.y = clamp(state.drag.originY + dy, -state.drag.limits.y, state.drag.limits.y);
+
+        el.image.style.transform = 'translate(' + state.x + 'px, ' + state.y + 'px) scale(' + state.scale + ')';
+    });
+
+    document.addEventListener('pointerup', function (event) {
+        if (!state.drag || event.pointerId !== state.drag.pointerId) {
+            return;
+        }
+
+        if (state.drag.moved) {
+            state.suppressClick = true;
+            window.setTimeout(function () {
+                state.suppressClick = false;
+            }, 0);
+        }
+
+        if (el) {
+            el.viewer.classList.remove('is-grabbing');
+        }
+        state.drag = null;
+    });
+
+    document.addEventListener('pointercancel', function (event) {
+        if (!state.drag || event.pointerId !== state.drag.pointerId) {
+            return;
+        }
+
+        if (el) {
+            el.viewer.classList.remove('is-grabbing');
+        }
+        state.drag = null;
+    });
+
+    window.addEventListener('resize', function () {
+        if (state.open && el) {
+            fitImage();
+            applyTransform();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (!state.open) {
+            return;
+        }
+
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            closeViewer();
+        } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            navigate(-1);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            navigate(1);
+        }
+    });
+
+    GalleryPlus.ImageViewer = {
+        init: init
+    };
+}(window, document));
