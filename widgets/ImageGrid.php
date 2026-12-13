@@ -17,6 +17,11 @@ use yii\base\Widget;
  *  - alt:         image alternative text
  *  - emptyLabel:  text shown when there is no image
  *  - meta:        trusted HTML shown at the top of the context menu
+ *  - addons:      trusted HTML with content addons (likes, comments)
+ *  - description: trusted HTML shown under the title of gallery cards
+ *  - changedText: plain text with the last change date
+ *  - section:     full-width heading rendered before a group of items
+ *  - galleryTitle: gallery name shown before the image title when relevant
  *  - menu:        list of context menu options (see normalizeOption())
  *  - data:        extra data-* attributes
  *  - options:     extra item HTML attributes
@@ -93,6 +98,15 @@ class ImageGrid extends Widget
             'alt' => '',
             'emptyLabel' => '',
             'meta' => '',
+            'addons' => '',
+            'description' => '',
+            'changedText' => '',
+            'section' => '',
+            'galleryTitle' => '',
+            'caption' => false,
+            'captionTitle' => '',
+            'captionSubtitle' => '',
+            'hasComments' => false,
             'menu' => [],
             'status' => null,
             'data' => [],

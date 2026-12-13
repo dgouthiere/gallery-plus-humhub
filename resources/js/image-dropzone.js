@@ -47,6 +47,8 @@
         var viewer = zone.getAttribute('data-gp-viewer') === '1';
         var draggable = zone.getAttribute('data-gp-draggable') === '1';
         var orderInput = zone.querySelector('[data-gp-order-input]');
+        var coverInput = zone.querySelector('[data-gp-cover-input]');
+        var coverItem = rows ? rows.querySelector('[data-gp-cover="1"]') : null;
         var addLabel = zone.getAttribute('data-gp-add-label') || 'Ajouter';
         var addTile = null;
         var previewSeq = 0;
@@ -168,6 +170,59 @@
             orderInput.value = tokens.join(',');
         }
 
+        function syncCoverInput() {
+            if (!coverInput) {
+                return;
+            }
+
+            if (!coverItem || !rows.contains(coverItem)) {
+                coverInput.value = '';
+                return;
+            }
+
+            if (coverItem.hasAttribute('data-gp-existing')) {
+                var id = coverItem.getAttribute('data-gp-item-id') || '';
+                coverInput.value = id !== '' ? 'existing:' + id : '';
+                return;
+            }
+
+            var index = previewItems().indexOf(coverItem);
+            coverInput.value = index >= 0 ? 'new:' + index : '';
+        }
+
+        function setCoverItem(item) {
+            Array.prototype.forEach.call(rows.querySelectorAll('[data-gp-cover]'), function (element) {
+                element.removeAttribute('data-gp-cover');
+            });
+
+            coverItem = item || null;
+
+            if (coverItem) {
+                coverItem.setAttribute('data-gp-cover', '1');
+            }
+
+            syncCoverInput();
+        }
+
+        function ensureDefaultCover() {
+            if (!coverInput) {
+                return;
+            }
+
+            if (coverItem && rows.contains(coverItem)) {
+                return;
+            }
+
+            var existing = existingItems();
+            if (existing.length) {
+                setCoverItem(existing[0]);
+                return;
+            }
+
+            var previews = previewItems();
+            setCoverItem(previews.length ? previews[0] : null);
+        }
+
         function syncInput() {
             try {
                 var transfer = new DataTransfer();
@@ -185,6 +240,7 @@
             }
 
             syncOrderInput();
+            syncCoverInput();
         }
 
         function updateAddTile() {
@@ -339,12 +395,21 @@
 
             rows.appendChild(fragment);
 
+            if (coverInput && !coverItem && existingItems().length === 0 && previewItems().length === 1) {
+                setCoverItem(item);
+            }
+
             return item;
         }
 
         function removePreview(item) {
             if (item.parentNode) {
                 item.parentNode.removeChild(item);
+            }
+
+            if (coverItem === item) {
+                coverItem = null;
+                ensureDefaultCover();
             }
 
             if (GalleryPlus.ImageGrid) {
@@ -370,6 +435,11 @@
 
             if (item.parentNode) {
                 item.parentNode.removeChild(item);
+            }
+
+            if (coverItem === item) {
+                coverItem = null;
+                ensureDefaultCover();
             }
 
             if (GalleryPlus.ImageGrid) {
@@ -582,7 +652,19 @@
         });
 
         zone.addEventListener('gp:grid:action', function (event) {
-            if (!event.detail || event.detail.action !== 'remove') {
+            if (!event.detail) {
+                return;
+            }
+
+            if (event.detail.action === 'cover') {
+                if (event.detail.item) {
+                    setCoverItem(event.detail.item);
+                }
+
+                return;
+            }
+
+            if (event.detail.action !== 'remove') {
                 return;
             }
 
@@ -606,6 +688,8 @@
             syncInput();
         });
 
+        ensureDefaultCover();
+        syncCoverInput();
         syncOrderInput();
         render();
     }

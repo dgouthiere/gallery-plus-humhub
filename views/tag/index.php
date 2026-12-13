@@ -1,0 +1,194 @@
+<?php
+
+use humhub\helpers\Html;
+use humhub\modules\gallery_plus\assets\TagAdminAsset;
+use humhub\modules\gallery_plus\models\GalleryImageTag;
+use humhub\widgets\bootstrap\Button;
+use humhub\widgets\form\ActiveForm;
+use humhub\widgets\GridView;
+use humhub\widgets\modal\ModalButton;
+use yii\grid\ActionColumn;
+use yii\helpers\Url;
+
+/* @var $dataProvider \yii\data\ActiveDataProvider */
+/* @var $addModel GalleryImageTag */
+/* @var $category string */
+/* @var $categories array<string, string> */
+
+TagAdminAsset::register($this);
+?>
+<?= $this->renderFile(Yii::$app->getModule('gallery_plus')->getViewPath() . '/config/_tabs.php') ?>
+
+<ul class="nav nav-pills mb-3">
+    <?php foreach ($categories as $key => $label): ?>
+        <li class="nav-item">
+            <?= Html::a(
+                Html::encode($label),
+                Url::to(['/gallery_plus/tag', 'category' => $key]),
+                ['class' => 'nav-link' . ($category === $key ? ' active' : '')],
+            ) ?>
+        </li>
+    <?php endforeach; ?>
+</ul>
+
+<div class="panel panel-default">
+    <div class="panel-heading">
+        <?= Yii::t('GalleryPlusModule.base', '<strong>Mots-clés des images</strong> : {category}', [
+            'category' => Html::encode($categories[$category] ?? ''),
+        ]) ?>
+    </div>
+
+    <div class="panel-body">
+        <p class="text-body-secondary">
+            <?= Yii::t(
+                'GalleryPlusModule.base',
+                'Ces mots-clés sont communs à toutes les galeries. Seul un administrateur peut les créer, les renommer ou les supprimer.',
+            ) ?>
+        </p>
+
+        <?php $form = ActiveForm::begin(['action' => Url::to(['/gallery_plus/tag', 'category' => $category])]); ?>
+        <div class="mb-3">
+            <label class="form-label" for="gallery-image-tag-name">
+                <?= Yii::t('GalleryPlusModule.base', 'Nom du mot-clé') ?>
+            </label>
+            <?= Html::activeTextInput($addModel, 'name', [
+                'id' => 'gallery-image-tag-name',
+                'class' => 'form-control',
+                'maxlength' => 100,
+                'placeholder' => Yii::t('GalleryPlusModule.base', 'Nom du mot-clé'),
+            ]) ?>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label" for="gallery-image-tag-description">
+                <?= Yii::t('GalleryPlusModule.base', 'Description courte') ?>
+            </label>
+            <?= Html::activeTextArea($addModel, 'description', [
+                'id' => 'gallery-image-tag-description',
+                'class' => 'form-control',
+                'rows' => 3,
+                'maxlength' => 255,
+                'placeholder' => Yii::t('GalleryPlusModule.base', 'Description facultative'),
+            ]) ?>
+        </div>
+
+        <?= Button::light(Yii::t('GalleryPlusModule.base', 'Nouveau mot-clé image'))
+            ->submit() ?>
+        <?php ActiveForm::end(); ?>
+
+        <div class="gp-tag-list-block">
+            <div class="gp-tag-order-hint">
+                <i class="fa fa-arrows-v" aria-hidden="true"></i>
+                <?= Yii::t(
+                    'GalleryPlusModule.base',
+                    'Glissez les lignes par la poignée pour modifier l’ordre.',
+                ) ?>
+            </div>
+
+            <?= GridView::widget([
+                'dataProvider' => $dataProvider,
+                'id' => 'gallery-plus-tag-grid',
+                'options' => [
+                    'class' => 'grid-view',
+                    'data-gp-tag-order' => '1',
+                    'data-gp-tag-order-url' => Url::to(['/gallery_plus/tag/reorder']),
+                    'data-gp-tag-category' => $category,
+                    'data-gp-tag-csrf' => Yii::$app->request->csrfToken,
+                    'data-gp-tag-csrf-param' => Yii::$app->request->csrfParam,
+                ],
+                'tableOptions' => [
+                    'class' => 'table table-hover',
+                    'style' => 'table-layout: fixed; width: 100%;',
+                ],
+                'rowOptions' => static function (GalleryImageTag $model): array {
+                    return [
+                        'class' => 'gp-tag-row',
+                        'data-tag-id' => (string)$model->id,
+                    ];
+                },
+                'columns' => [
+                    [
+                        'header' => '',
+                        'format' => 'raw',
+                        'value' => static function (): string {
+                            return '<span class="gp-tag-drag-handle" title="'
+                                . Html::encode(Yii::t('GalleryPlusModule.base', 'Glisser pour réordonner'))
+                                . '"><i class="fa fa-arrows-v" aria-hidden="true"></i></span>';
+                        },
+                        'contentOptions' => ['class' => 'gp-tag-drag-cell'],
+                        'headerOptions' => ['class' => 'gp-tag-drag-cell'],
+                    ],
+                    [
+                        'attribute' => 'name',
+                        'headerOptions' => ['style' => 'width: 180px;'],
+                        'contentOptions' => ['class' => 'gp-tag-name-cell'],
+                    ],
+                    [
+                        'label' => Yii::t('GalleryPlusModule.base', 'Description'),
+                        'value' => static function (GalleryImageTag $model): string {
+                            return (string)$model->getDescription();
+                        },
+                    ],
+                    [
+                        'label' => Yii::t('GalleryPlusModule.base', 'Images'),
+                        'headerOptions' => ['style' => 'width: 80px;'],
+                        'contentOptions' => ['class' => 'text-center'],
+                        'value' => static function (GalleryImageTag $model): int {
+                            return $model->getUsageCount();
+                        },
+                    ],
+                [
+                    'header' => Yii::t('base', 'Actions'),
+                    'class' => ActionColumn::class,
+                    'options' => ['width' => '160px'],
+                    'template' => '{update} {merge} {delete}',
+                    'buttons' => [
+                        'update' => static function ($url, GalleryImageTag $model): string {
+                            return ModalButton::primary()
+                                ->load(Url::to(['/gallery_plus/tag/edit', 'id' => $model->id]))
+                                ->icon('edit')
+                                ->options(['aria-label' => Yii::t('base', 'Edit')])
+                                ->sm()
+                                ->loader(false);
+                        },
+                        'merge' => static function ($url, GalleryImageTag $model) use ($category): string {
+                            if ($category !== 'keyword') {
+                                return '';
+                            }
+
+                            return ModalButton::light()
+                                ->load(Url::to(['/gallery_plus/tag/merge', 'id' => $model->id]))
+                                ->icon('exchange')
+                                ->options(['aria-label' => Yii::t('GalleryPlusModule.base', 'Fusionner')])
+                                ->sm()
+                                ->loader(false);
+                        },
+                        'delete' => static function ($url, GalleryImageTag $model) use ($category): string {
+                            return Html::beginForm(
+                                Url::to(['/gallery_plus/tag/delete', 'id' => $model->id, 'category' => $category]),
+                                'post',
+                                [
+                                    'class' => 'd-inline',
+                                    'onsubmit' => 'return confirm(' . Html::encode(json_encode(
+                                        Yii::t('GalleryPlusModule.base', 'Supprimer ce mot-clé ?'),
+                                    )) . ');',
+                                ],
+                            )
+                                . Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken)
+                                . Html::submitButton(
+                                    '<i class="fa fa-trash" aria-hidden="true"></i>',
+                                    [
+                                        'class' => 'btn btn-danger btn-sm',
+                                        'encode' => false,
+                                        'aria-label' => Yii::t('base', 'Delete'),
+                                    ],
+                                )
+                                . Html::endForm();
+                        },
+                    ],
+                ],
+            ],
+        ]) ?>
+        </div>
+    </div>
+</div>

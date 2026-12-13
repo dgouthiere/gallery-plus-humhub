@@ -1,6 +1,8 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\models\Gallery;
+use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\widgets\ImageDropZone;
 use humhub\widgets\form\ActiveForm;
@@ -8,143 +10,224 @@ use humhub\widgets\form\ActiveForm;
 /* @var $model \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
 /* @var $createToken string|null */
+/* @var $metadataOnly bool */
 
+$metadataOnly = $metadataOnly ?? false;
+$formAction = $formAction ?? null;
+$manageForm = $manageForm ?? false;
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
+$currentUser = Yii::$app->user->identity;
+$canManageUploadAuthor = $model->canManageUploadAuthor($currentUser);
+$uploadAuthorOptions = $canManageUploadAuthor ? $model->getAuthorOptions() : [];
+$canManageCreator = $canManageUploadAuthor && !empty($uploadAuthorOptions);
 
+$selectedUploadAuthor = (int)($model->authorId ?: ($currentUser !== null ? $currentUser->id : 0));
+$selectedGalleryCreator = (int)($model->creatorId ?: ($model->created_by ?: ($currentUser !== null ? $currentUser->id : 0)));
+
+$coverImage = $model->getDisplayedCoverImage();
+$coverImageId = $coverImage !== null ? (string)$coverImage->id : '';
 $existingImageItems = [];
 
-if (!$model->isNewRecord) {
-    foreach ($model->images as $image) {
+if (!$model->isNewRecord && !$metadataOnly) {
+    $existingImages = $model->getImages()
+        ->with(['creator', 'content', 'file'])
+        ->all();
+    GalleryImage::preloadTags($existingImages);
+
+    foreach ($existingImages as $image) {
         $file = $image->file;
 
         if ($file === null) {
             continue;
         }
 
+        $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', ['id' => $image->id]);
+        $menu = $image->canEditImage(null, $model)
+            ? [[
+                'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
+                'icon' => 'fa-pencil',
+                'url' => $tagsUrl,
+                'attributes' => [
+                    'data-action-click' => 'ui.modal.load',
+                    'data-action-url' => $tagsUrl,
+                ],
+            ]]
+            : [];
+
         $existingImageItems[] = [
             'id' => (string)$image->id,
-            'title' => $file->file_name,
+            'title' => $image->getDisplayName(),
             'imageUrl' => $image->getThumbUrl(600),
             'viewerUrl' => $image->getThumbUrl(1600),
             'viewerFullUrl' => $image->getFullUrl(),
             'ratio' => $image->getRatio(),
-            'alt' => $file->file_name,
+            'alt' => $image->getDisplayName(),
             'existing' => true,
+            'data' => $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [],
+            'meta' => $image->getInfoHtml(),
+            'menu' => $menu,
         ];
     }
 }
-
-$existingCoverItems = [];
-
-if (!$model->isNewRecord && $model->coverFile !== null) {
-    $existingCoverItems[] = [
-        'id' => 'cover-' . $model->coverFile->id,
-        'title' => $model->coverFile->file_name,
-        'imageUrl' => $model->getCoverThumbUrl(800),
-        'viewerUrl' => $model->getCoverThumbUrl(1600),
-        'viewerFullUrl' => $model->getCoverFullUrl(),
-        'ratio' => $model->getCoverRatio(),
-        'alt' => $model->coverFile->file_name,
-        'existing' => true,
-    ];
-}
 ?>
 
-<?php $form = ActiveForm::begin([
-    'options' => [
-        'enctype' => 'multipart/form-data',
-        'data-gallery-submit-once' => '1',
-    ],
-]); ?>
+<?php
+$modalForm = $modalForm ?? null;
+
+if ($modalForm !== null) {
+    $form = $modalForm;
+} else {
+    $formConfig = [
+        'options' => [
+            'enctype' => 'multipart/form-data',
+            'data-gallery-submit-once' => '1',
+        ],
+    ];
+
+    if ($formAction !== null) {
+        $formConfig['action'] = $formAction;
+    }
+
+    $form = ActiveForm::begin($formConfig);
+}
+?>
 
 <?php if (!empty($createToken)): ?>
     <?= Html::hiddenInput('createToken', $createToken) ?>
 <?php endif; ?>
 
-<?= $form->field($model, 'title')->textInput(['maxlength' => true]) ?>
-<?= $form->field($model, 'description')->textarea(['rows' => 4]) ?>
+<?php if ($manageForm): ?>
+    <?= Html::hiddenInput('manageReturn', '1') ?>
+<?php endif; ?>
 
-<div class="mb-3 field-gallery-cover-upload">
-    <label class="form-label" for="gallery-plus-cover-input">
-        <?= Yii::t('GalleryPlusModule.base', 'Image de couverture') ?>
-    </label>
-
-    <?= Html::hiddenInput('Gallery[removeCover]', '0', ['id' => 'gallery-plus-remove-cover']) ?>
-
-    <?= ImageDropZone::widget([
-        'name' => 'Gallery[coverUpload]',
-        'inputId' => 'gallery-plus-cover-input',
-        'minFiles' => 0,
-        'maxFiles' => 1,
-        'accept' => 'image/*',
-        'maxSize' => $imageMaxSize,
-        'existingItems' => $existingCoverItems,
-        'existingRemoveSelector' => '#gallery-plus-remove-cover',
-        'draggable' => false,
-        'viewer' => true,
-        'menu' => [
-            [
-                'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
-                'icon' => 'fa-trash',
-                'action' => 'remove',
-                'danger' => true,
-            ],
-        ],
+<div class="mb-3 gp-gallery-title-field">
+    <?= $form->field($model, 'title')->textInput([
+        'maxlength' => 255,
+        'class' => 'form-control gallery-plus-compact-field',
     ]) ?>
-
-    <?= Html::error($model, 'coverUpload', ['class' => 'invalid-feedback d-block']) ?>
 </div>
 
-<div class="mb-3 field-gallery-images">
-    <label class="form-label" for="gallery-plus-images-input">
-        <?= Yii::t('GalleryPlusModule.base', 'Images de la galerie') ?>
-    </label>
+<?php if ($canManageCreator): ?>
+    <div class="mb-3 gp-gallery-author-field">
+        <label class="form-label" for="gallery-plus-creator">
+            <?= Yii::t('GalleryPlusModule.base', 'Auteur') ?>
+        </label>
 
-    <?= ImageDropZone::widget([
-        'name' => 'Gallery[imageUploads][]',
-        'inputId' => 'gallery-plus-images-input',
-        'minFiles' => 0,
-        'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0,
-        'accept' => 'image/*',
-        'maxSize' => $imageMaxSize,
-        'placeholder' => Yii::t(
-            'GalleryPlusModule.base',
-            'Glissez des images ici ou cliquez pour choisir des fichiers.',
-        ),
-        'existingItems' => $existingImageItems,
-        'existingRemoveName' => 'Gallery[removeImages][]',
-        'orderName' => 'Gallery[imageOrder]',
-        'draggable' => true,
-        'viewer' => true,
-        'menu' => [
+        <?= Html::dropDownList(
+            'Gallery[creatorId]',
+            $selectedGalleryCreator,
+            $uploadAuthorOptions,
             [
-                'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
-                'icon' => 'fa-trash',
-                'action' => 'remove',
-                'danger' => true,
+                'id' => 'gallery-plus-creator',
+                'class' => 'form-select gallery-plus-compact-field',
             ],
-        ],
+        ) ?>
+
+        <div class="form-text gallery-plus-help-small">
+            <?= Yii::t(
+                'GalleryPlusModule.base',
+                'Si besoin d’attribuer la galerie à un autre membre de l’espace.',
+            ) ?>
+        </div>
+        <?= Html::error($model, 'creatorId', ['class' => 'invalid-feedback d-block']) ?>
+    </div>
+<?php endif; ?>
+
+<div class="mb-3">
+    <?= $form->field($model, 'description')->textarea([
+        'rows' => 4,
+        'style' => 'resize: vertical; min-height: 120px;',
     ]) ?>
-
-    <?= Html::error($model, 'imageUploads', ['class' => 'invalid-feedback d-block']) ?>
 </div>
 
-<?= $form->field($model, 'visibility')->dropDownList($model->getVisibilityOptions()) ?>
+<?php if (!$metadataOnly): ?>
+    <div class="mb-3 field-gallery-images">
+        <label class="form-label" for="gallery-plus-images-input">
+            <?= Yii::t('GalleryPlusModule.base', 'Images de la galerie') ?>
+        </label>
 
-<div class="form-group">
-    <?= Html::submitButton(
-        Yii::t('GalleryPlusModule.base', 'Enregistrer'),
-        [
-            'class' => 'btn btn-primary',
-            'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
-        ],
-    ) ?>
-    <?= Html::a(
-        Yii::t('GalleryPlusModule.base', 'Annuler'),
-        $space->createUrl('/gallery_plus/gallery'),
-        ['class' => 'btn btn-light'],
-    ) ?>
-</div>
+        <?= ImageDropZone::widget([
+            'name' => 'Gallery[imageUploads][]',
+            'inputId' => 'gallery-plus-images-input',
+            'minFiles' => 0,
+            'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0,
+            'accept' => 'image/*',
+            'maxSize' => $imageMaxSize,
+            'placeholder' => Yii::t(
+                'GalleryPlusModule.base',
+                'Glissez des images ici ou cliquez pour choisir des fichiers.',
+            ),
+            'existingItems' => $existingImageItems,
+            'existingRemoveName' => 'Gallery[removeImages][]',
+            'orderName' => 'Gallery[imageOrder]',
+            'coverName' => 'Gallery[coverToken]',
+            'draggable' => true,
+            'viewer' => true,
+            'menu' => [
+                [
+                    'label' => Yii::t('GalleryPlusModule.base', 'Définir comme couverture'),
+                    'icon' => 'gp-cover-icon',
+                    'action' => 'cover',
+                ],
+                [
+                    'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
+                    'icon' => 'fa-trash',
+                    'action' => 'remove',
+                    'danger' => true,
+                ],
+            ],
+        ]) ?>
 
-<?php ActiveForm::end(); ?>
+        <?= Html::error($model, 'imageUploads', ['class' => 'invalid-feedback d-block']) ?>
+    </div>
+
+    <?php if ($canManageUploadAuthor && !empty($uploadAuthorOptions)): ?>
+        <div class="mb-3">
+            <label class="form-label" for="gallery-plus-upload-author">
+                <?= Yii::t('GalleryPlusModule.base', 'Auteur des nouvelles images') ?>
+            </label>
+
+            <?= Html::dropDownList(
+                'Gallery[authorId]',
+                $selectedUploadAuthor,
+                $uploadAuthorOptions,
+                [
+                    'id' => 'gallery-plus-upload-author',
+                    'class' => 'form-select',
+                ],
+            ) ?>
+
+            <div class="form-text">
+                <?= Yii::t(
+                    'GalleryPlusModule.base',
+                    'Les images ajoutées dans ce formulaire seront attribuées à ce membre.',
+                ) ?>
+            </div>
+            <?= Html::error($model, 'authorId', ['class' => 'invalid-feedback d-block']) ?>
+        </div>
+    <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($modalForm !== null): ?>
+    <div class="text-danger" data-gp-gallery-edit-error></div>
+<?php else: ?>
+    <div class="form-group">
+        <?= Html::submitButton(
+            Yii::t('GalleryPlusModule.base', 'Enregistrer'),
+            [
+                'class' => 'btn btn-primary',
+                'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
+            ],
+        ) ?>
+        <?= Html::a(
+            Yii::t('GalleryPlusModule.base', 'Annuler'),
+            $model->isNewRecord
+                ? $space->createUrl('/gallery_plus/gallery')
+                : $space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]),
+            ['class' => 'btn btn-light'],
+        ) ?>
+    </div>
+
+    <?php ActiveForm::end(); ?>
+<?php endif; ?>

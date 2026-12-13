@@ -10,7 +10,9 @@ class GalleryAsset extends AssetBundle
     public $sourcePath = '@gallery_plus/resources';
 
     public $css = [
+        'css/gallery-heading.css',
         'css/gallery.css',
+        'css/board-overlay.css',
     ];
 
     public $js = [
@@ -18,6 +20,7 @@ class GalleryAsset extends AssetBundle
         'js/image-grid.js',
         'js/image-dropzone.js',
         'js/gallery.js',
+        'js/board-overlay.js',
     ];
 
     public $jsOptions = [

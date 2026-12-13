@@ -1,0 +1,79 @@
+<?php
+
+use humhub\helpers\Html;
+use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\widgets\ImageGrid;
+
+/* @var $space \humhub\modules\space\models\Space */
+/* @var $search \humhub\modules\gallery_plus\models\GalleryImageSearch */
+/* @var $images \humhub\modules\gallery_plus\models\GalleryImage[] */
+/* @var $imageItems array<int, array<string, mixed>> */
+/* @var $lastAuthorId int */
+/* @var $memberOptions array<int, string> */
+/* @var $genreTagOptions array<int, string> */
+/* @var $filtered bool */
+/* @var $hasMore bool */
+/* @var $nextOffset int */
+/* @var $csrf string */
+/* @var $csrfParam string */
+
+GalleryAsset::register($this);
+
+$listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
+?>
+
+<div
+    class="gallery-plus-view gallery-plus-all-images"
+    data-gp-all-images
+    data-list-url="<?= Html::encode($listUrl) ?>"
+    data-next-offset="<?= (int)$nextOffset ?>"
+    data-has-more="<?= $hasMore ? '1' : '0' ?>"
+    data-last-author-id="<?= (int)$lastAuthorId ?>"
+>
+    <div class="gallery-plus-view__hero">
+        <div class="gallery-plus-view__info">
+            <div class="gallery-plus-view__title-row">
+                <h2><?= Yii::t('GalleryPlusModule.base', 'Toutes les photos de l’espace') ?></h2>
+            </div>
+        </div>
+    </div>
+
+    <?= $this->render('_image-filters', [
+        'space' => $space,
+        'search' => $search,
+        'memberOptions' => $memberOptions,
+        'genreTagOptions' => $genreTagOptions,
+        'filtered' => $filtered,
+        'actionUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),
+        'resetUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),
+        'galleryId' => null,
+        'filterBodyId' => 'gallery-plus-all-images-filter-body',
+        'sortNote' => Yii::t('GalleryPlusModule.base', 'Tri par Auteur, Galerie'),
+        'csrf' => $csrf,
+        'csrfParam' => $csrfParam,
+    ]) ?>
+
+    <div class="gallery-plus-view__images">
+        <?= ImageGrid::widget([
+            'items' => $imageItems,
+            'draggable' => false,
+            'viewer' => true,
+            'emptyText' => $filtered
+                ? Yii::t('GalleryPlusModule.base', 'Aucune photo pour ces filtres.')
+                : Yii::t('GalleryPlusModule.base', 'Aucune photo dans cet espace.'),
+        ]) ?>
+    </div>
+
+    <?php if ($hasMore): ?>
+        <div class="gallery-plus-all-images__more">
+            <button
+                type="button"
+                class="btn btn-light"
+                data-gp-all-images-more
+                data-loading-label="<?= Yii::t('GalleryPlusModule.base', 'Chargement…') ?>"
+            >
+                <?= Yii::t('GalleryPlusModule.base', 'Charger plus') ?>
+            </button>
+        </div>
+    <?php endif; ?>
+</div>

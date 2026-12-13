@@ -121,7 +121,7 @@
         grid.setAttribute('data-gp-viewer-initialized', '1');
 
         grid.addEventListener('click', function (event) {
-            if (event.target.closest('.dropdown, [data-gp-action]')) {
+            if (event.target.closest('.dropdown, [data-gp-action], [data-gp-no-viewer]')) {
                 return;
             }
 
@@ -131,33 +131,31 @@
             }
 
             event.preventDefault();
-            open(grid, item, false);
+            open(grid, item);
         });
 
-        var cover = document.querySelector('[data-gp-viewer-cover]');
-        if (cover && cover.getAttribute('data-gp-viewer-bound') !== '1') {
-            cover.setAttribute('data-gp-viewer-bound', '1');
-            cover.addEventListener('click', function (event) {
-                event.preventDefault();
-                open(grid, cover, true);
-            });
+        var initialId = grid.getAttribute('data-gp-viewer-initial-id');
+        if (initialId) {
+            var openInitial = function () {
+                var selector = '[data-gp-viewer-open][data-gp-item-id="'
+                    + initialId.replace(/"/g, '') + '"]';
+                var item = grid.querySelector(selector);
+
+                if (item) {
+                    open(grid, item);
+                }
+            };
+
+            if (window.requestAnimationFrame) {
+                window.requestAnimationFrame(openInitial);
+            } else {
+                window.setTimeout(openInitial, 0);
+            }
         }
     }
 
     function collectItems(grid) {
         var items = [];
-        var cover = document.querySelector('[data-gp-viewer-cover]');
-
-        if (cover) {
-            items.push({
-                url: cover.getAttribute('data-gp-viewer-url') || '',
-                full: cover.getAttribute('data-gp-viewer-full-url') || cover.getAttribute('data-gp-viewer-url') || '',
-                thumb: cover.getAttribute('data-gp-viewer-thumb') || cover.getAttribute('data-gp-viewer-url') || '',
-                ratio: parseFloat(cover.getAttribute('data-gp-viewer-ratio')) || 1,
-                alt: cover.getAttribute('data-gp-viewer-alt') || '',
-                element: cover
-            });
-        }
 
         Array.prototype.forEach.call(grid.querySelectorAll('[data-gp-viewer-open]'), function (item) {
             items.push({
@@ -173,18 +171,14 @@
         return items;
     }
 
-    function open(grid, item, isCover) {
+    function open(grid, item) {
         var items = collectItems(grid);
         var index = -1;
 
-        if (isCover) {
-            index = 0;
-        } else {
-            for (var i = 0; i < items.length; i++) {
-                if (items[i].element === item) {
-                    index = i;
-                    break;
-                }
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].element === item) {
+                index = i;
+                break;
             }
         }
 

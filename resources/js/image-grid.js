@@ -81,13 +81,246 @@
             });
     }
 
+    function closeDropdown(target) {
+        var dropdown = target.closest('.dropdown');
+
+        if (!dropdown) {
+            return;
+        }
+
+        var toggle = dropdown.querySelector('[data-bs-toggle="dropdown"]');
+
+        if (!toggle || !window.bootstrap || !window.bootstrap.Dropdown) {
+            return;
+        }
+
+        var instance = window.bootstrap.Dropdown.getInstance(toggle);
+
+        if (instance) {
+            instance.hide();
+        }
+    }
+
+    var pendingConfirm = null;
+    var confirmModal = null;
+
+    function runConfirmedAction(target) {
+        var form = target.closest('form');
+
+        if (form) {
+            // Submit natively so a submit button carrying data-gp-confirm does
+            // not re-open the confirmation dialog through requestSubmit().
+            form.submit();
+
+            return;
+        }
+
+        if (target.tagName === 'A' && target.href) {
+            window.location.href = target.href;
+        }
+    }
+
+    function getConfirmModal() {
+        if (confirmModal && document.body.contains(confirmModal.el)) {
+            return confirmModal;
+        }
+
+        var el = document.createElement('div');
+        el.id = 'gallery-plus-confirm-modal';
+        el.className = 'modal';
+        el.tabIndex = -1;
+        el.setAttribute('aria-hidden', 'true');
+        el.setAttribute('aria-labelledby', 'gallery-plus-confirm-modal-title');
+        el.innerHTML = '<div class="modal-dialog modal-dialog-centered">'
+            + '<div class="modal-content">'
+            + '<div class="modal-header">'
+            + '<h5 class="modal-title" id="gallery-plus-confirm-modal-title"></h5>'
+            + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>'
+            + '</div>'
+            + '<div class="modal-body"></div>'
+            + '<div class="modal-footer">'
+            + '<button type="button" class="btn btn-light" data-gp-confirm-cancel></button>'
+            + '<button type="button" class="btn btn-danger" data-gp-confirm-ok></button>'
+            + '</div>'
+            + '</div>'
+            + '</div>';
+        document.body.appendChild(el);
+
+        confirmModal = {
+            el: el,
+            instance: window.bootstrap && window.bootstrap.Modal
+                ? window.bootstrap.Modal.getOrCreateInstance(el)
+                : null
+        };
+
+        return confirmModal;
+    }
+
+    function renderConfirmBody(body, options) {
+        body.textContent = '';
+
+        var message = document.createElement('p');
+        message.className = 'mb-0';
+        message.textContent = options.body || '';
+        body.appendChild(message);
+
+        if (!options.imageName && !options.thumbUrl) {
+            return;
+        }
+
+        var row = document.createElement('div');
+        row.className = 'gp-confirm-image';
+
+        if (options.imageName) {
+            var name = document.createElement('span');
+            name.className = 'gp-confirm-image__name';
+            name.textContent = options.imageName;
+            row.appendChild(name);
+        }
+
+        if (options.thumbUrl) {
+            var thumb = document.createElement('img');
+            thumb.className = 'gp-confirm-image__thumb';
+            thumb.src = options.thumbUrl;
+            thumb.alt = '';
+            row.appendChild(thumb);
+        }
+
+        body.appendChild(row);
+    }
+
+    function openConfirm(target, options) {
+        var modal = getConfirmModal();
+
+        if (!modal.instance) {
+            if (window.confirm(options.body)) {
+                runConfirmedAction(target);
+            }
+
+            pendingConfirm = null;
+            return;
+        }
+
+        var el = modal.el;
+        var okButton = el.querySelector('[data-gp-confirm-ok]');
+        var cancelButton = el.querySelector('[data-gp-confirm-cancel]');
+        var settled = false;
+
+        // HumHub's global modal handler adds "fade" on hide. Remove it before
+        // showing, otherwise Bootstrap ignores hide() during the show
+        // transition and the confirmation stays open.
+        el.classList.remove('fade');
+        var shown = false;
+        var hideWhenShown = false;
+
+        el.querySelector('.modal-title').textContent = options.header || '';
+        renderConfirmBody(el.querySelector('.modal-body'), options);
+        okButton.textContent = options.confirmText || '';
+        okButton.className = 'btn ' + (options.danger ? 'btn-danger' : 'btn-primary');
+        cancelButton.textContent = options.cancelText || 'Annuler';
+
+        function onConfirm() {
+            settle(true);
+        }
+
+        function onCancel() {
+            settle(false);
+        }
+
+        function onShown() {
+            shown = true;
+
+            if (hideWhenShown) {
+                hideWhenShown = false;
+                el.removeEventListener('shown.bs.modal', onShown);
+                modal.instance.hide();
+            }
+        }
+
+        function onHidden() {
+            el.removeEventListener('hidden.bs.modal', onHidden);
+            el.removeEventListener('shown.bs.modal', onShown);
+            settle(false);
+            pendingConfirm = null;
+        }
+
+        function settle(confirmed) {
+            if (settled) {
+                return;
+            }
+
+            settled = true;
+            okButton.removeEventListener('click', onConfirm);
+            cancelButton.removeEventListener('click', onCancel);
+
+            if (confirmed) {
+                runConfirmedAction(target);
+            }
+
+            // Bootstrap ignores hide() while the show transition is still
+            // running. In that case wait for the shown event before hiding.
+            if (shown) {
+                el.removeEventListener('shown.bs.modal', onShown);
+                modal.instance.hide();
+            } else {
+                hideWhenShown = true;
+            }
+        }
+
+        okButton.addEventListener('click', onConfirm);
+        cancelButton.addEventListener('click', onCancel);
+        el.addEventListener('hidden.bs.modal', onHidden);
+        el.addEventListener('shown.bs.modal', onShown);
+
+        modal.instance.show();
+    }
+
+    function confirmAction(target) {
+        if (pendingConfirm) {
+            return;
+        }
+
+        pendingConfirm = target;
+
+        var message = target.getAttribute('data-gp-confirm');
+        var form = target.closest('form');
+        var title = form ? form.getAttribute('data-gp-confirm-title') : null;
+        var confirmText = (target.textContent || '').replace(/\s+/g, ' ').trim();
+        var cancelText = form ? form.getAttribute('data-gp-confirm-cancel') : null;
+        var imageName = form ? form.getAttribute('data-gp-confirm-image') : null;
+        var thumbUrl = form ? form.getAttribute('data-gp-confirm-thumb') : null;
+
+        // Close the action menu before opening the modal, otherwise it stays
+        // visible behind the backdrop.
+        closeDropdown(target);
+
+        try {
+            openConfirm(target, {
+                header: title || 'Confirmation',
+                body: message,
+                confirmText: confirmText || 'Confirmer',
+                cancelText: cancelText || 'Annuler',
+                imageName: imageName,
+                thumbUrl: thumbUrl,
+                danger: target.classList.contains('text-danger')
+            });
+        } catch (error) {
+            pendingConfirm = null;
+
+            if (window.confirm(message)) {
+                runConfirmedAction(target);
+            }
+        }
+    }
+
     function initActions(grid) {
         grid.addEventListener('click', function (event) {
             var confirmTarget = event.target.closest('[data-gp-confirm]');
 
-            if (confirmTarget && !window.confirm(confirmTarget.getAttribute('data-gp-confirm'))) {
+            if (confirmTarget) {
                 event.preventDefault();
                 event.stopPropagation();
+                confirmAction(confirmTarget);
                 return;
             }
 

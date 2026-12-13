@@ -4,6 +4,7 @@ namespace humhub\modules\gallery_plus;
 
 use humhub\modules\content\components\ContentContainerActiveRecord;
 use humhub\modules\content\components\ContentContainerModule;
+use humhub\modules\gallery_plus\permissions\ContributeGallery;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
@@ -82,11 +83,24 @@ class Module extends ContentContainerModule
         return Yii::t('GalleryPlusModule.base', 'Gérez les galeries de cet espace.');
     }
 
+    public function getContentContainerConfigUrl(ContentContainerActiveRecord $container)
+    {
+        return $container->createUrl('/gallery_plus/space-config');
+    }
+
+    public function isBoardEnabled(ContentContainerActiveRecord $container): bool
+    {
+        return (bool)$this->settings
+            ->contentContainer($container)
+            ->get('boardEnabled', false);
+    }
+
     public function getContainerPermissions($contentContainer = null)
     {
         return [
             new CreateGallery(['contentContainer' => $contentContainer]),
             new ManageAllGalleries(['contentContainer' => $contentContainer]),
+            new ContributeGallery(['contentContainer' => $contentContainer]),
         ];
     }
 }

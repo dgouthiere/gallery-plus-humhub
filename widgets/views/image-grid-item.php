@@ -9,8 +9,18 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 $options = is_array($item['options']) ? $item['options'] : [];
 
+if ((string)$item['section'] !== '') {
+    ?>
+    <div class="gp-grid__section">
+        <span class="gp-grid__section-title"><?= Html::encode($item['section']) ?></span>
+    </div>
+    <?php
+    return;
+}
+
 $hasImage = $item['imageUrl'] !== null && $item['imageUrl'] !== '';
 $alt = $item['alt'] !== '' ? $item['alt'] : $item['title'];
+$datesChanged = (string)$item['changedText'];
 
 $classes = ['gp-grid__item'];
 if ($draggable) {
@@ -18,6 +28,19 @@ if ($draggable) {
 }
 if ($viewer && $hasImage) {
     $classes[] = 'gp-grid__item--viewable';
+}
+if (!empty($item['caption'])) {
+    $classes[] = 'gp-grid__item--caption';
+}
+
+if (!empty($item['caption']) && (float)$item['ratio'] < 0.95) {
+    $classes[] = 'gp-grid__item--narrow';
+}
+if (($item['status']['variant'] ?? '') === 'draft') {
+    $classes[] = 'gp-grid__item--draft';
+}
+if (!empty($item['hasComments'])) {
+    $classes[] = 'gp-grid__item--has-comments';
 }
 if (!empty($options['class'])) {
     $classes[] = $options['class'];
@@ -60,17 +83,22 @@ if ($viewer && $hasImage) {
     $attributes['data-gp-viewer-thumb'] = (string)($item['viewerThumb'] ?: $item['imageUrl']);
     $attributes['data-gp-viewer-ratio'] = (string)$item['ratio'];
     $attributes['data-gp-viewer-alt'] = $alt;
-    $attributes['title'] = Yii::t('GalleryPlusModule.base', 'Voir la photo');
 }
+
+$imageTitle = $viewer && $hasImage
+    ? Yii::t('GalleryPlusModule.base', 'Voir la photo')
+    : '';
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>
-    <?php if ($hasImage || $item['template']): ?>
+    <div class="gp-grid__media">
+        <?php if ($hasImage || $item['template']): ?>
         <?php if ($item['href'] !== null && $item['href'] !== '' && !$item['template']): ?>
             <a class="gp-grid__link" href="<?= Html::encode($item['href']) ?>" draggable="false"<?= Html::renderTagAttributes($item['linkAttributes']) ?>>
                 <img
                     class="gp-grid__image"
                     src="<?= Html::encode((string)$item['imageUrl']) ?>"
                     alt="<?= Html::encode($alt) ?>"
+                    <?= $imageTitle !== '' ? 'title="' . Html::encode($imageTitle) . '"' : '' ?>
                     <?= $item['template'] ? 'draggable="false"' : 'loading="lazy" draggable="false"' ?>
                 >
             </a>
@@ -80,6 +108,7 @@ if ($viewer && $hasImage) {
                     class="gp-grid__image"
                     src="<?= Html::encode((string)$item['imageUrl']) ?>"
                     alt="<?= Html::encode($alt) ?>"
+                    <?= $imageTitle !== '' ? 'title="' . Html::encode($imageTitle) . '"' : '' ?>
                     <?= $item['template'] ? 'draggable="false"' : 'loading="lazy" draggable="false"' ?>
                 >
             </span>
@@ -98,16 +127,37 @@ if ($viewer && $hasImage) {
 
     <div class="gp-grid__overlay">
         <div class="gp-grid__top">
-            <div class="gp-grid__title" data-gp-title><?= Html::encode($item['title']) ?></div>
+            <div class="gp-grid__title" data-gp-title>
+                <?php if ((string)$item['galleryTitle'] !== ''): ?>
+                    <span
+                        class="gp-grid__gallery-context"
+                        title="<?= Html::encode($item['galleryTitle']) ?>"
+                    >
+                        <?= Html::encode($item['galleryTitle']) ?>
+                    </span>
+                <?php endif; ?>
 
-            <?php if (!empty($item['menu'])): ?>
+                <span class="gp-grid__image-context" title="<?= Html::encode($item['title']) ?>">
+                    <?= Html::encode($item['title']) ?>
+                </span>
+            </div>
+
+            <?php if ($datesChanged !== ''): ?>
+                <div class="gp-grid__dates">
+                    <div class="gp-grid__date-changed" title="<?= Html::encode($datesChanged) ?>"><?= Html::encode($datesChanged) ?></div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (!empty($item['menu']) || (string)$item['meta'] !== ''): ?>
                 <div class="dropdown">
                     <button
                         type="button"
                         class="gp-grid__toggle"
                         data-bs-toggle="dropdown"
                         aria-expanded="false"
-                        aria-label="<?= Yii::t('GalleryPlusModule.base', 'Options') ?>"
+                        aria-label="<?= !empty($item['menu'])
+                            ? Yii::t('GalleryPlusModule.base', 'Informations et options')
+                            : Yii::t('GalleryPlusModule.base', 'Informations') ?>"
                     >
                         <i class="fa fa-ellipsis-h" aria-hidden="true"></i>
                     </button>
@@ -115,22 +165,81 @@ if ($viewer && $hasImage) {
                     <div class="dropdown-menu dropdown-menu-end gp-grid__menu">
                         <?php if ((string)$item['meta'] !== ''): ?>
                             <div class="gp-grid__meta"><?= $item['meta'] ?></div>
-                            <div class="dropdown-divider"></div>
                         <?php endif; ?>
 
-                        <?php foreach ($item['menu'] as $option): ?>
-                            <?= $this->renderFile(ImageGrid::viewFile('_menu-option'), ['option' => $option]) ?>
-                        <?php endforeach; ?>
+                        <?php if (!empty($item['menu'])): ?>
+                            <?php if ((string)$item['meta'] !== ''): ?>
+                                <div class="dropdown-divider"></div>
+                            <?php endif; ?>
+
+                            <?php foreach ($item['menu'] as $option): ?>
+                                <?= $this->renderFile(ImageGrid::viewFile('_menu-option'), ['option' => $option]) ?>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endif; ?>
         </div>
 
-        <?php if (!empty($item['status'])): ?>
-            <div
-                class="gp-grid__status gp-grid__status--<?= Html::encode($item['status']['variant']) ?>"
-                title="<?= Html::encode($item['status']['title'] !== '' ? $item['status']['title'] : $item['status']['label']) ?>"
-            ><?= Html::encode($item['status']['label']) ?></div>
-        <?php endif; ?>
+        <div class="gp-grid__bottom">
+            <?php if (!empty($item['status'])): ?>
+                <div
+                    class="gp-grid__status gp-grid__status--<?= Html::encode($item['status']['variant']) ?>"
+                    title="<?= Html::encode($item['status']['title'] !== '' ? $item['status']['title'] : $item['status']['label']) ?>"
+                ><?= Html::encode($item['status']['label']) ?></div>
+            <?php endif; ?>
+
+            <?php if (empty($item['caption']) && (string)$item['addons'] !== ''): ?>
+                <div class="gp-grid__addons" data-gp-addons data-gp-no-viewer><?= $item['addons'] ?></div>
+            <?php endif; ?>
+        </div>
     </div>
+
+    <?php if (!empty($item['caption'])): ?>
+        <?php
+        $captionTitle = (string)($item['captionTitle'] !== '' ? $item['captionTitle'] : $item['title']);
+        $captionAuthor = (string)$item['captionSubtitle'];
+        $captionDescription = (string)$item['description'];
+        ?>
+
+        <div class="gp-grid__caption gp-grid__caption--on-image">
+            <div class="gp-grid__caption-title" title="<?= Html::encode($captionTitle) ?>">
+                <?php if ($item['href'] !== null && $item['href'] !== '' && !$item['template']): ?>
+                    <a
+                        href="<?= Html::encode($item['href']) ?>"
+                        draggable="false"
+                        <?= Html::renderTagAttributes($item['linkAttributes']) ?>
+                    ><?= Html::encode($captionTitle) ?></a>
+                <?php else: ?>
+                    <?= Html::encode($captionTitle) ?>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($captionAuthor !== ''): ?>
+                <div class="gp-grid__caption-author" title="<?= Html::encode($captionAuthor) ?>">
+                    <?= Html::encode($captionAuthor) ?>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($captionDescription !== ''): ?>
+                <div class="gp-grid__caption-description"><?= $captionDescription ?></div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+    </div>
+
+    <?php if (!empty($item['caption']) && (!empty($item['status']) || (string)$item['addons'] !== '')): ?>
+        <div class="gp-grid__footer" data-gp-no-viewer>
+            <?php if (!empty($item['status'])): ?>
+                <div
+                    class="gp-grid__status gp-grid__status--<?= Html::encode($item['status']['variant']) ?>"
+                    title="<?= Html::encode($item['status']['title'] !== '' ? $item['status']['title'] : $item['status']['label']) ?>"
+                ><?= Html::encode($item['status']['label']) ?></div>
+            <?php endif; ?>
+
+            <?php if ((string)$item['addons'] !== ''): ?>
+                <div class="gp-grid__addons" data-gp-addons data-gp-no-viewer><?= $item['addons'] ?></div>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 </div>

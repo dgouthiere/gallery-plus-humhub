@@ -7,6 +7,8 @@ use humhub\widgets\form\ActiveForm;
 /* @var $model \humhub\modules\gallery_plus\models\Settings */
 /* @var $module Module */
 ?>
+<?= $this->renderFile(Yii::$app->getModule('gallery_plus')->getViewPath() . '/config/_tabs.php') ?>
+
 <div class="panel panel-default">
     <div class="panel-heading">
         <?= Yii::t('GalleryPlusModule.base', '<strong>GalleryPlus</strong> settings') ?>

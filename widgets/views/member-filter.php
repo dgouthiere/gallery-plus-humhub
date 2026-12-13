@@ -1,0 +1,52 @@
+<?php
+
+use humhub\helpers\Html;
+
+/* @var $name string */
+/* @var $options array<int, string> */
+/* @var $selected int[] */
+/* @var $selectedCount int */
+/* @var $optionNames array<int, string> */
+/* @var $label string */
+/* @var $icon string */
+/* @var $applyLabel string */
+/* @var $showApplyButton bool */
+/* @var $id string */
+?>
+<div class="dropdown gp-member-filter" id="<?= Html::encode($id) ?>" data-gp-member-filter data-gp-member-filter-empty="<?= Html::encode($label) ?>">
+    <button
+        type="button"
+        class="btn btn-light btn-sm dropdown-toggle"
+        data-bs-toggle="dropdown"
+        data-bs-auto-close="outside"
+        aria-expanded="false"
+    >
+        <i class="fa <?= Html::encode($icon) ?> me-1" aria-hidden="true"></i>
+        <span data-gp-member-filter-label>
+            <?= Html::encode($label) ?><?= $selectedCount > 0 ? ' (' . $selectedCount . ')' : '' ?>
+        </span>
+    </button>
+
+    <div class="dropdown-menu gp-member-filter__menu">
+        <?php foreach ($options as $memberId => $memberName): ?>
+            <label class="dropdown-item gp-member-filter__option">
+                <input
+                    type="checkbox"
+                    class="form-check-input"
+                    name="<?= Html::encode($optionNames[(int)$memberId] ?? $name) ?>"
+                    value="<?= (int)$memberId ?>"
+                    <?= in_array((int)$memberId, $selected, true) ? 'checked' : '' ?>
+                >
+                <span><?= Html::encode($memberName) ?></span>
+            </label>
+        <?php endforeach; ?>
+
+        <?php if ($showApplyButton): ?>
+            <div class="dropdown-divider"></div>
+
+            <button type="submit" class="btn btn-primary btn-sm w-100">
+                <?= Html::encode($applyLabel) ?>
+            </button>
+        <?php endif; ?>
+    </div>
+</div>

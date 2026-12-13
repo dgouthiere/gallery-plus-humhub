@@ -19,6 +19,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $existingRemoveSelector string|null */
 /* @var $existingRemoveName string|null */
 /* @var $orderName string|null */
+/* @var $coverName string|null */
 /* @var $options array<string, mixed> */
 
 $maxSizeLabel = null;
@@ -107,6 +108,10 @@ if ($multiple) {
 
     <?php if ($orderName !== null && $orderName !== ''): ?>
         <?= Html::hiddenInput($orderName, '', ['data-gp-order-input' => '1']) ?>
+    <?php endif; ?>
+
+    <?php if ($coverName !== null && $coverName !== ''): ?>
+        <?= Html::hiddenInput($coverName, '', ['data-gp-cover-input' => '1']) ?>
     <?php endif; ?>
 
     <div class="gp-dropzone__zone<?= $hasItems ? ' has-items' : '' ?>" data-gp-dropzone-zone tabindex="0">

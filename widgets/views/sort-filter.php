@@ -1,0 +1,45 @@
+<?php
+
+use humhub\helpers\Html;
+
+/* @var $name string */
+/* @var $value string */
+/* @var $options array<string, string> */
+/* @var $label string */
+/* @var $id string */
+
+$selectedLabel = $options[$value] ?? '';
+$buttonLabel = $selectedLabel !== '' ? $selectedLabel : $label;
+?>
+<div
+    class="dropdown gp-sort-filter"
+    id="<?= Html::encode($id) ?>"
+>
+    <button
+        type="button"
+        class="btn btn-light btn-sm dropdown-toggle"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+        aria-label="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
+        title="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
+    >
+        <i class="fa fa-sort" aria-hidden="true"></i>
+        <span class="gp-sort-filter__label"><?= Html::encode($buttonLabel) ?></span>
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end gp-member-filter__menu gp-sort-filter__menu">
+        <?php foreach ($options as $optionValue => $optionLabel): ?>
+            <label class="dropdown-item gp-member-filter__option">
+                <input
+                    type="radio"
+                    class="form-check-input"
+                    name="<?= Html::encode($name) ?>"
+                    value="<?= Html::encode((string)$optionValue) ?>"
+                    <?= (string)$value === (string)$optionValue ? 'checked' : '' ?>
+                    data-gp-sort-option="1"
+                >
+                <span><?= Html::encode($optionLabel) ?></span>
+            </label>
+        <?php endforeach; ?>
+    </div>
+</div>

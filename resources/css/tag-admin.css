@@ -1,0 +1,80 @@
+.gp-tag-drag-cell {
+    width: 38px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.gp-tag-name-cell {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.gp-tag-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    color: #6c757d;
+    cursor: grab;
+    user-select: none;
+}
+
+.gp-tag-drag-handle:hover {
+    background: #f1f3f5;
+    color: #495057;
+}
+
+.gp-tag-drag-handle:active {
+    cursor: grabbing;
+}
+
+.gp-tag-row-placeholder {
+    background: #eef4fb;
+}
+
+.gp-tag-row-placeholder > td {
+    height: 45px;
+}
+
+.gp-tag-row.ui-sortable-helper {
+    display: table;
+    width: 100%;
+    background: #fff;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+
+.gp-tag-list-block {
+    margin-top: 24px;
+}
+
+.gp-tag-order-hint {
+    margin-bottom: 0;
+    padding: 8px 10px;
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.gp-tag-order-hint .fa {
+    margin-right: 4px;
+}
+
+.gp-tag-list-block .grid-view {
+    border: 1px solid #e9ecef;
+    border-top: 0;
+    border-radius: 0 0 4px 4px;
+}
+
+.gp-tag-list-block .grid-view .summary {
+    padding: 8px 10px 0;
+}
+
+.gp-tag-list-block .grid-view .table {
+    margin-bottom: 0;
+}

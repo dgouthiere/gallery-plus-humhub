@@ -1,0 +1,412 @@
+(function (window, document) {
+    'use strict';
+
+    var overlay = null;
+    var exported = false;
+    var galleryUrl = '';
+    var boardUrl = '';
+    var currentFragmentUrl = '';
+    var fragments = {};
+    var closePending = false;
+    var formatDecisionActive = false;
+    var autoOpenAttempts = 0;
+
+    function fragmentRequest(url) {
+        if (!url) {
+            return Promise.reject(new Error('Missing board overlay URL.'));
+        }
+
+        if (!fragments[url]) {
+            fragments[url] = fetch(url, {
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Unable to load the board.');
+                }
+
+                return response.text();
+            }).catch(function (error) {
+                delete fragments[url];
+                throw error;
+            });
+        }
+
+        return fragments[url];
+    }
+
+    function prefetch(url) {
+        fragmentRequest(url).catch(function () {
+            // A failed prefetch is retried when the user opens the board.
+        });
+    }
+
+    function ensureOverlay() {
+        if (overlay) {
+            return overlay;
+        }
+
+        overlay = document.createElement('div');
+        overlay.className = 'gp-board-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Planche à dessin');
+        overlay.innerHTML = '<div class="gp-board-overlay__bar">'
+            + '<button type="button" class="btn btn-light btn-sm" data-gp-board-overlay-dismiss>'
+            + '<i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Retour à la galerie'
+            + '</button>'
+            + '</div>'
+            + '<div class="gp-board-overlay__content"></div>';
+        document.body.appendChild(overlay);
+
+        overlay.querySelector('[data-gp-board-overlay-dismiss]')
+            .addEventListener('click', requestClose);
+
+        return overlay;
+    }
+
+    function showLoading(root) {
+        root.querySelector('.gp-board-overlay__content').innerHTML =
+            '<div class="gp-board-overlay__loading">'
+            + '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
+            + '<span>Chargement de la planche…</span>'
+            + '</div>';
+    }
+
+    function boardState() {
+        return {
+            gpBoardOverlay: true,
+            boardUrl: boardUrl,
+            fragmentUrl: currentFragmentUrl,
+            galleryUrl: galleryUrl
+        };
+    }
+
+    function overlayHostUrl() {
+        var base = galleryUrl || window.location.href;
+
+        try {
+            var url = new URL(base, window.location.origin);
+            url.searchParams.set('gpBoardOpen', '1');
+            return url.pathname + url.search + url.hash;
+        } catch (error) {
+            return base;
+        }
+    }
+
+    function cleanHostUrl() {
+        var base = galleryUrl || window.location.href;
+
+        try {
+            var url = new URL(base, window.location.origin);
+            url.searchParams.delete('gpBoardOpen');
+            return url.pathname + url.search + url.hash;
+        } catch (error) {
+            return base;
+        }
+    }
+
+    function openOverlay(pushHistory) {
+        if (overlay) {
+            return;
+        }
+
+        if (!window.GalleryPlusBoard || currentFragmentUrl === '') {
+            if (autoOpenAttempts < 40) {
+                autoOpenAttempts += 1;
+                window.setTimeout(maybeAutoOpen, 100);
+                return;
+            }
+
+            window.location.href = boardUrl;
+            return;
+        }
+
+        exported = false;
+        formatDecisionActive = false;
+        var root = ensureOverlay();
+        showLoading(root);
+        document.body.classList.add('gp-board-overlay-open');
+
+        var state = boardState();
+        var stateUrl = overlayHostUrl();
+
+        if (pushHistory && window.history && window.history.pushState) {
+            window.history.pushState(state, '', stateUrl);
+        } else if (window.history && window.history.replaceState) {
+            window.history.replaceState(state, '', stateUrl);
+        }
+
+        fragmentRequest(currentFragmentUrl)
+            .then(function (html) {
+                if (!overlay) {
+                    return;
+                }
+
+                var content = overlay.querySelector('.gp-board-overlay__content');
+                content.innerHTML = html;
+
+                var board = content.querySelector('[data-gp-board]');
+                if (!board) {
+                    throw new Error('Invalid board response.');
+                }
+
+                board.addEventListener('gp:board:exported', function () {
+                    exported = true;
+                });
+
+                board.addEventListener('gp:board:saved', function () {
+                    if (currentFragmentUrl !== '') {
+                        delete fragments[currentFragmentUrl];
+                    }
+                });
+
+                board.addEventListener('gp:board:format-decision', function (event) {
+                    formatDecisionActive = !!(event.detail && event.detail.active);
+
+                    var dismiss = overlay
+                        ? overlay.querySelector('[data-gp-board-overlay-dismiss]')
+                        : null;
+
+                    if (dismiss) {
+                        dismiss.disabled = formatDecisionActive;
+                        dismiss.classList.toggle('disabled', formatDecisionActive);
+                    }
+                });
+
+                window.GalleryPlusBoard.init();
+
+                var close = overlay.querySelector('[data-gp-board-overlay-dismiss]');
+                if (close) {
+                    close.focus();
+                }
+            })
+            .catch(function () {
+                closeOverlay(true, false);
+                window.location.href = boardUrl;
+            });
+    }
+
+    function open(link) {
+        boardUrl = link.href;
+        galleryUrl = link.getAttribute('data-gp-board-gallery-url') || '';
+        currentFragmentUrl = link.getAttribute('data-gp-board-overlay-url') || '';
+        openOverlay(true);
+    }
+
+    function openFromState(state) {
+        boardUrl = state.boardUrl || window.location.href;
+        galleryUrl = state.galleryUrl || '';
+        currentFragmentUrl = state.fragmentUrl || '';
+        openOverlay(false);
+    }
+
+    function isDirty() {
+        var board = overlay ? overlay.querySelector('[data-gp-board]') : null;
+
+        return !!(board && board.dataset.gpBoardDirty === '1');
+    }
+
+    function confirmDiscard(onConfirm) {
+        if (closePending) {
+            return;
+        }
+
+        closePending = true;
+
+        var done = function (confirmed) {
+            closePending = false;
+
+            if (confirmed) {
+                onConfirm();
+            }
+        };
+
+        var modal = null;
+
+        try {
+            modal = window.humhub && window.humhub.require
+                ? window.humhub.require('ui.modal')
+                : null;
+        } catch (error) {
+            modal = null;
+        }
+
+        if (modal && modal.globalConfirm) {
+            modal.confirm({
+                header: 'Fermer la planche',
+                body: 'Les modifications non enregistrées seront perdues. Fermer ?',
+                confirmText: 'Fermer',
+                cancelText: 'Annuler'
+            }).then(done);
+
+            return;
+        }
+
+        done(window.confirm('Les modifications non enregistrées seront perdues. Fermer ?'));
+    }
+
+    function requestClose() {
+        if (!overlay || formatDecisionActive) {
+            return;
+        }
+
+        if (!isDirty()) {
+            closeOverlay();
+            return;
+        }
+
+        confirmDiscard(closeOverlay);
+    }
+
+    function closeOverlay(skipHistory, reloadAfterExport) {
+        if (!overlay) {
+            return;
+        }
+
+        if (window.GalleryPlusBoard) {
+            window.GalleryPlusBoard.destroy(overlay);
+        }
+
+        overlay.remove();
+        overlay = null;
+        formatDecisionActive = false;
+        document.body.classList.remove('gp-board-overlay-open');
+
+        if (exported && reloadAfterExport !== false && galleryUrl !== '') {
+            window.location.replace(galleryUrl);
+            return;
+        }
+
+        if (!skipHistory && window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', cleanHostUrl());
+        }
+    }
+
+    function onPopState() {
+        var state = window.history ? window.history.state : null;
+
+        if (!overlay) {
+            if (state && state.gpBoardOverlay) {
+                openFromState(state);
+            }
+
+            return;
+        }
+
+        if (formatDecisionActive) {
+            if (!(state && state.gpBoardOverlay)
+                && window.history
+                && window.history.pushState) {
+                window.history.pushState(boardState(), '', boardUrl);
+            }
+
+            return;
+        }
+
+        if (state && state.gpBoardOverlay) {
+            return;
+        }
+
+        if (isDirty()) {
+            if (window.history && window.history.pushState) {
+                window.history.pushState(boardState(), '', boardUrl);
+            }
+
+            confirmDiscard(closeOverlay);
+            return;
+        }
+
+        closeOverlay(true);
+    }
+
+    function maybeAutoOpen() {
+        if (overlay) {
+            return;
+        }
+
+        var params = null;
+
+        try {
+            params = new URL(window.location.href).searchParams;
+        } catch (error) {
+            return;
+        }
+
+        if (!params || params.get('gpBoardOpen') !== '1') {
+            return;
+        }
+
+        var link = document.querySelector('[data-gp-board-overlay-url]');
+
+        if (!link) {
+            return;
+        }
+
+        boardUrl = link.href;
+        galleryUrl = link.getAttribute('data-gp-board-gallery-url') || '';
+        currentFragmentUrl = link.getAttribute('data-gp-board-overlay-url') || '';
+
+        if (currentFragmentUrl === '') {
+            return;
+        }
+
+        openOverlay(false);
+    }
+
+    function bind() {
+        document.querySelectorAll('[data-gp-board-overlay-url]').forEach(function (link) {
+            if (link.dataset.gpBoardOverlayBound === '1') {
+                return;
+            }
+
+            link.dataset.gpBoardOverlayBound = '1';
+
+            link.addEventListener('click', function (event) {
+                if (event.defaultPrevented
+                    || event.button !== 0
+                    || event.metaKey
+                    || event.ctrlKey
+                    || event.shiftKey
+                    || event.altKey) {
+                    return;
+                }
+
+                event.preventDefault();
+                open(link);
+            });
+
+            var prefetchOnce = function () {
+                prefetch(link.getAttribute('data-gp-board-overlay-url'));
+                link.removeEventListener('mouseenter', prefetchOnce);
+                link.removeEventListener('focus', prefetchOnce);
+            };
+
+            link.addEventListener('mouseenter', prefetchOnce);
+            link.addEventListener('focus', prefetchOnce);
+        });
+
+        maybeAutoOpen();
+    }
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && overlay) {
+            requestClose();
+        }
+    });
+
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('load', maybeAutoOpen);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bind);
+    } else {
+        bind();
+    }
+
+    if (window.jQuery) {
+        window.jQuery(document).on('pjax:success', bind);
+    }
+}(window, document));

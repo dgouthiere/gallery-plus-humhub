@@ -15,7 +15,7 @@ use yii\base\Widget;
  */
 class ImageDropZone extends Widget
 {
-    /** @var string File input name, e.g. Gallery[coverUpload] or images[] */
+    /** @var string File input name, e.g. Gallery[imageUploads][] */
     public string $name = 'images';
 
     /** @var string|null Explicit input id (useful for a <label for="...">) */
@@ -48,7 +48,7 @@ class ImageDropZone extends Widget
 
     /**
      * @var string|null Selector of the input to set when an existing item is
-     * removed (for example the hidden removeCover input).
+     * removed (for example a hidden remove input).
      */
     public ?string $existingRemoveSelector = null;
 
@@ -63,6 +63,12 @@ class ImageDropZone extends Widget
      * comma-separated list of existing:<id> and new:<index> tokens.
      */
     public ?string $orderName = null;
+
+    /**
+     * @var string|null Name of a hidden input receiving the selected cover
+     * image as existing:<id> or new:<index>.
+     */
+    public ?string $coverName = null;
 
     /** @var array<string, mixed> Extra wrapper attributes */
     public array $options = [];
@@ -112,6 +118,7 @@ class ImageDropZone extends Widget
             'existingRemoveSelector' => $this->existingRemoveSelector,
             'existingRemoveName' => $this->existingRemoveName,
             'orderName' => $this->orderName,
+            'coverName' => $this->coverName,
             'options' => $this->options,
         ]);
     }

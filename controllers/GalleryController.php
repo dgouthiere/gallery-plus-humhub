@@ -2,17 +2,29 @@
 
 namespace humhub\modules\gallery_plus\controllers;
 
+use humhub\modules\comment\services\CommentListService;
 use humhub\modules\content\components\ContentContainerController;
-use humhub\modules\file\models\File;
+use humhub\modules\content\models\Content;
+use humhub\modules\content\services\ContentTagService;
 use humhub\modules\file\models\FileUpload;
+use humhub\modules\gallery_plus\components\ImageBlackWhiteDetector;
+use humhub\modules\gallery_plus\components\ImageExif;
 use humhub\modules\gallery_plus\components\ImageVariant;
+use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
+use humhub\modules\gallery_plus\models\GalleryImageSearch;
+use humhub\modules\gallery_plus\models\GalleryImageTag;
 use humhub\modules\gallery_plus\models\GallerySearch;
 use humhub\modules\gallery_plus\widgets\GalleryGrid;
+use humhub\modules\gallery_plus\widgets\GalleryImageItems;
+use humhub\modules\gallery_plus\widgets\ImageGrid;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
+use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
+use humhub\modules\user\models\User;
 use Yii;
+use yii\helpers\Url;
 use yii\web\HttpException;
 use yii\web\Response;
 use yii\web\UploadedFile;
@@ -20,6 +32,7 @@ use yii\web\UploadedFile;
 class GalleryController extends ContentContainerController
 {
     private const PAGE_SIZE = 24;
+    private const ALL_IMAGES_PAGE_SIZE = 48;
     private const CREATE_TOKEN_KEY = 'gallery_plus_create_token';
 
     public $validContentContainerClasses = [Space::class];
@@ -37,6 +50,8 @@ class GalleryController extends ContentContainerController
         $galleries = $isOwner
             ? $query->all()
             : $query->limit(self::PAGE_SIZE)->all();
+        $memberOptions = $search->getDepositingMembers($space, $user);
+        $genreTagOptions = GalleryImageTag::getOptions('genre');
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Galeries');
 
@@ -48,6 +63,8 @@ class GalleryController extends ContentContainerController
             'filtered' => $search->hasFilters(),
             'hasMore' => !$isOwner && $total > count($galleries),
             'canCreate' => $this->canCreate(),
+            'memberOptions' => $memberOptions,
+            'genreTagOptions' => $genreTagOptions,
         ]);
     }
 
@@ -94,6 +111,7 @@ class GalleryController extends ContentContainerController
             'visibility' => Gallery::VISIBILITY_DRAFT,
             'sort_order' => $this->nextSortOrder($space),
         ]);
+        $model->creatorId = Yii::$app->user->id;
 
         $createToken = (string)Yii::$app->session->get(self::CREATE_TOKEN_KEY, '');
 
@@ -111,14 +129,18 @@ class GalleryController extends ContentContainerController
         }
 
         if ($model->load(Yii::$app->request->post())) {
-            $model->coverUpload = UploadedFile::getInstance($model, 'coverUpload');
             $model->imageUploads = UploadedFile::getInstances($model, 'imageUploads');
+            $authorId = $this->resolveUploadAuthorId($model, $space);
 
             try {
-                if ($model->validate() && $model->save()) {
-                    $this->saveCover($model);
-                    $newImageIds = $this->saveImages($model, $model->imageUploads);
+                if ($model->validate()) {
+                    $this->applyGalleryCreator($model, $space);
+                }
+
+                if (!$model->hasErrors() && $model->save()) {
+                    $newImageIds = $this->saveImages($model, $model->imageUploads, false, $authorId);
                     $this->reorderImages($model, $model->imageOrder, $newImageIds);
+                    $this->applyCoverSelection($model, $model->coverToken, $newImageIds);
                     Yii::$app->session->remove(self::CREATE_TOKEN_KEY);
 
                     return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]));
@@ -148,22 +170,42 @@ class GalleryController extends ContentContainerController
         $space = $this->contentContainer;
         $model = $this->findGallery((int)$id);
 
-        if (!$model->canEdit()) {
+        if (!$model->canManageContent()) {
             throw new HttpException(403);
         }
 
-        $oldCoverId = $model->cover_file_id;
+        $model->creatorId = (int)$model->created_by;
 
         if ($model->load(Yii::$app->request->post())) {
-            $model->coverUpload = UploadedFile::getInstance($model, 'coverUpload');
             $model->imageUploads = UploadedFile::getInstances($model, 'imageUploads');
+            $authorId = $this->resolveUploadAuthorId($model, $space);
+            $wasDraft = (int)$model->getOldAttribute('visibility') === Gallery::VISIBILITY_DRAFT;
 
             try {
-                if ($model->validate() && $model->save()) {
-                    $this->saveCover($model, $oldCoverId);
+                if ($model->validate()) {
+                    $this->applyGalleryCreator($model, $space);
+                }
+
+                if (!$model->hasErrors() && $model->save()) {
+                    $publishImages = !$wasDraft
+                        && (int)$model->visibility !== Gallery::VISIBILITY_DRAFT
+                        && (bool)$model->publish_to_stream;
+
                     $this->removeImages($model);
-                    $newImageIds = $this->saveImages($model, $model->imageUploads);
+                    $newImageIds = $this->saveImages($model, $model->imageUploads, $publishImages, $authorId);
                     $this->reorderImages($model, $model->imageOrder, $newImageIds);
+                    $this->applyCoverSelection($model, $model->coverToken, $newImageIds);
+
+                    if (Yii::$app->request->isAjax) {
+                        return $this->asJson(['success' => true]);
+                    }
+
+                    if ((int)Yii::$app->request->post('manageReturn', 0) === 1) {
+                        return $this->redirect($space->createUrl('/gallery_plus/gallery/manage', [
+                            'id' => $model->id,
+                            'tab' => 'informations',
+                        ]));
+                    }
 
                     return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]));
                 }
@@ -171,6 +213,23 @@ class GalleryController extends ContentContainerController
                 Yii::error($e, 'gallery_plus');
                 $model->addError('title', $e->getMessage());
             }
+
+            if (Yii::$app->request->isAjax) {
+                return $this->asJson([
+                    'success' => false,
+                    'message' => $this->firstModelError($model) ?? Yii::t(
+                        'GalleryPlusModule.base',
+                        'Impossible d’enregistrer la galerie.',
+                    ),
+                ]);
+            }
+        }
+
+        if (Yii::$app->request->isAjax) {
+            return $this->renderAjax('edit-modal', [
+                'model' => $model,
+                'space' => $space,
+            ]);
         }
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Modifier la galerie');
@@ -178,6 +237,243 @@ class GalleryController extends ContentContainerController
         return $this->render('edit', [
             'model' => $model,
             'space' => $space,
+        ]);
+    }
+
+    private function firstModelError(\yii\base\Model $model): ?string
+    {
+        foreach ($model->getErrors() as $errors) {
+            $error = reset($errors);
+
+            if (is_string($error) && $error !== '') {
+                return $error;
+            }
+        }
+
+        return null;
+    }
+
+    public function actionManage($id, $tab = 'photos')
+    {
+        $space = $this->contentContainer;
+        $gallery = $this->findGallery((int)$id);
+
+        $isOwner = $gallery->canManageContent();
+        $canOperate = $gallery->canOperate();
+        $canContribute = $gallery->canContribute();
+
+        if (!$isOwner && !$canOperate && !$canContribute) {
+            throw new HttpException(403);
+        }
+
+        $module = Yii::$app->getModule('gallery_plus');
+        $boardEnabled = $module instanceof Module && $module->isBoardEnabled($space);
+
+        $allowedTabs = ['photos'];
+
+        if ($canOperate) {
+            $allowedTabs[] = 'board';
+        }
+
+        if ($isOwner) {
+            $allowedTabs[] = 'informations';
+            $allowedTabs[] = 'publication';
+            $allowedTabs[] = 'danger';
+        }
+
+        if (!in_array($tab, $allowedTabs, true)) {
+            $tab = 'photos';
+        }
+
+        $images = $gallery->getImages()->with(['creator', 'content', 'file'])->all();
+        GalleryImage::preloadTags($images);
+
+        $imageItems = GalleryImageItems::build(
+            $images,
+            $space,
+            $gallery,
+            $gallery,
+            $canOperate,
+            true,
+        );
+
+        $this->view->title = ($isOwner || $canOperate)
+            ? Yii::t('GalleryPlusModule.base', 'Gérer la galerie')
+            : Yii::t('GalleryPlusModule.base', 'Contribuer à la galerie');
+
+        return $this->render('manage', [
+            'gallery' => $gallery,
+            'space' => $space,
+            'images' => $images,
+            'imageItems' => $imageItems,
+            'tab' => $tab,
+            'isOwner' => $isOwner,
+            'canOperate' => $canOperate,
+            'canContribute' => $canContribute,
+            'boardEnabled' => $boardEnabled,
+            'imageCount' => count($images),
+            'hasCover' => $gallery->getDisplayedCoverImage() !== null,
+            'csrf' => Yii::$app->request->csrfToken,
+            'csrfParam' => Yii::$app->request->csrfParam,
+        ]);
+    }
+
+    public function actionPublish($id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canPublish()) {
+            throw new HttpException(403);
+        }
+
+        $manageUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+            'id' => $gallery->id,
+            'tab' => 'publication',
+        ]);
+
+        if ((int)$gallery->getImages()->count() <= 0 || $gallery->getDisplayedCoverImage() === null) {
+            Yii::$app->session->setFlash(
+                'error',
+                Yii::t(
+                    'GalleryPlusModule.base',
+                    'Impossible de publier : la galerie est vide ou sans couverture.',
+                ),
+            );
+
+            return $this->redirect($manageUrl);
+        }
+
+        $target = (int)Yii::$app->request->post('target', Gallery::VISIBILITY_MEMBERS);
+
+        if (!in_array($target, [Gallery::VISIBILITY_MEMBERS, Gallery::VISIBILITY_PUBLIC], true)) {
+            $target = Gallery::VISIBILITY_MEMBERS;
+        }
+
+        $gallery->visibility = $target;
+        $gallery->publish_to_stream = (int)Yii::$app->request->post('publish_to_stream', 0) === 1 ? 1 : 0;
+
+        if (!$gallery->save()) {
+            Yii::$app->session->setFlash(
+                'error',
+                $this->firstModelError($gallery)
+                    ?? Yii::t('GalleryPlusModule.base', 'Impossible de publier la galerie.'),
+            );
+
+            return $this->redirect($manageUrl);
+        }
+
+        Yii::$app->session->setFlash(
+            'success',
+            Yii::t('GalleryPlusModule.base', 'La galerie a été publiée.'),
+        );
+
+        return $this->redirect($manageUrl);
+    }
+
+    public function actionUnpublish($id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canPublish()) {
+            throw new HttpException(403);
+        }
+
+        $gallery->visibility = Gallery::VISIBILITY_DRAFT;
+
+        if ($gallery->save()) {
+            Yii::$app->session->setFlash(
+                'success',
+                Yii::t('GalleryPlusModule.base', 'La galerie est repassée en brouillon.'),
+            );
+        }
+
+        return $this->redirect($this->contentContainer->createUrl(
+            '/gallery_plus/gallery/manage',
+            ['id' => $gallery->id, 'tab' => 'publication'],
+        ));
+    }
+
+    public function actionContribute($id)
+    {
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canContribute()) {
+            throw new HttpException(403);
+        }
+
+        $returnToManage = Yii::$app->request->get('return') === 'manage';
+        $returnUrl = $returnToManage
+            ? $this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+                'id' => $gallery->id,
+                'tab' => 'photos',
+            ])
+            : $this->contentContainer->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]);
+
+        $module = Yii::$app->getModule('gallery_plus');
+        $maxImages = $module instanceof Module ? $module->getMaxImagesPerGallery() : 0;
+        $existingCount = (int)GalleryImage::find()->where(['gallery_id' => $gallery->id])->count();
+        $remaining = $maxImages > 0 ? max(0, $maxImages - $existingCount) : 0;
+        $isFull = $maxImages > 0 && $remaining <= 0;
+
+        if (Yii::$app->request->isPost) {
+            if ($isFull) {
+                Yii::$app->session->setFlash(
+                    'error',
+                    Yii::t('GalleryPlusModule.base', 'Cette galerie est pleine.'),
+                );
+
+                return $this->redirect($returnUrl);
+            }
+
+            $postedGallery = Yii::$app->request->post('Gallery', []);
+            $gallery->authorId = is_array($postedGallery) ? ($postedGallery['authorId'] ?? null) : null;
+            $gallery->imageUploads = UploadedFile::getInstances($gallery, 'imageUploads');
+            $authorId = $this->resolveUploadAuthorId($gallery, $this->contentContainer);
+
+            try {
+                if (empty($gallery->imageUploads)) {
+                    $gallery->addError(
+                        'imageUploads',
+                        Yii::t('GalleryPlusModule.base', 'Ajoutez au moins une photo.'),
+                    );
+                } elseif ($gallery->validate(['imageUploads'])) {
+                    $publishImages = (bool)$gallery->publish_to_stream
+                        && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
+                    $newImageIds = $this->saveImages($gallery, $gallery->imageUploads, $publishImages, $authorId);
+                    $this->applyCoverSelection($gallery, null, $newImageIds);
+
+                    $gallery->updateAttributes([
+                        'updated_at' => date('Y-m-d H:i:s'),
+                        'updated_by' => Yii::$app->user->id,
+                    ]);
+                    $gallery->content->updateAttributes([
+                        'updated_at' => date('Y-m-d H:i:s'),
+                        'updated_by' => Yii::$app->user->id,
+                    ]);
+
+                    return $this->redirect($returnUrl);
+                }
+            } catch (\Throwable $e) {
+                Yii::error($e, 'gallery_plus');
+                $gallery->addError('imageUploads', $e->getMessage());
+            }
+        }
+
+        $this->view->title = Yii::t('GalleryPlusModule.base', 'Ajouter des photos');
+
+        return $this->render('contribute', [
+            'gallery' => $gallery,
+            'space' => $this->contentContainer,
+            'remaining' => $remaining,
+            'isFull' => $isFull,
         ]);
     }
 
@@ -196,77 +492,6 @@ class GalleryController extends ContentContainerController
         $model->delete();
 
         return $this->redirect($this->contentContainer->createUrl('/gallery_plus/gallery'));
-    }
-
-    public function actionReorder()
-    {
-        Yii::$app->response->format = Response::FORMAT_JSON;
-
-        if (!Yii::$app->request->isPost) {
-            throw new HttpException(405);
-        }
-
-        $space = $this->contentContainer;
-
-        if (Yii::$app->user->isGuest || !$space->isSpaceOwner()) {
-            throw new HttpException(403);
-        }
-
-        $order = Yii::$app->request->post('order', []);
-        if (!is_array($order)) {
-            $order = [];
-        }
-
-        $allowedIds = Gallery::find()
-            ->contentContainer($space)
-            ->select('gallery_plus_gallery.id')
-            ->column();
-        $allowedIds = array_map('intval', $allowedIds);
-
-        $position = 0;
-        foreach ($order as $id) {
-            $id = (int)$id;
-            if (!in_array($id, $allowedIds, true)) {
-                continue;
-            }
-
-            Gallery::updateAll(['sort_order' => $position], ['id' => $id]);
-            $position++;
-        }
-
-        return ['success' => true];
-    }
-
-    public function actionCover($id, $w = null)
-    {
-        $gallery = $this->findGallery((int)$id);
-
-        if (!$gallery->canView()) {
-            throw new HttpException(404);
-        }
-
-        $file = $gallery->coverFile;
-        if ($file === null) {
-            throw new HttpException(404);
-        }
-
-        $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
-        [$content, $mimeType] = $width !== null
-            ? ImageVariant::get($file, $width, 'covers')
-            : [$file->getStore()->getContent(), $file->mime_type ?: 'application/octet-stream'];
-
-        $response = Yii::$app->response;
-        $response->format = Response::FORMAT_RAW;
-        $response->headers->set('Content-Type', $mimeType);
-        $response->headers->set('Content-Length', (string)strlen($content));
-        $response->headers->set(
-            'Cache-Control',
-            (int)$gallery->visibility === Gallery::VISIBILITY_PUBLIC
-                ? 'public, max-age=86400'
-                : 'private, max-age=3600',
-        );
-
-        return $content;
     }
 
     public function actionImage($id, $w = null)
@@ -291,23 +516,328 @@ class GalleryController extends ContentContainerController
             throw new HttpException(404);
         }
 
+        // Image requests do not need the session lock once access has been
+        // checked. Releasing it lets the browser load several thumbnails in
+        // parallel instead of serializing them behind the session file.
+        if (Yii::$app->session->isActive) {
+            Yii::$app->session->close();
+        }
+
         $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
+        $isPublic = (int)$gallery->visibility === Gallery::VISIBILITY_PUBLIC;
+        $maxAge = $isPublic ? 86400 : 3600;
+        $etag = sprintf(
+            '"%s-%s-%s"',
+            $file->id,
+            $width ?? 'full',
+            substr((string)$file->hash_sha1, 0, 12),
+        );
+
+        $response = Yii::$app->response;
+        $response->format = Response::FORMAT_RAW;
+        $response->headers->set('ETag', $etag);
+        $response->headers->set('Cache-Control', ($isPublic ? 'public' : 'private') . ', max-age=' . $maxAge);
+        $response->headers->set('Expires', gmdate('D, d M Y H:i:s', time() + $maxAge) . ' GMT');
+
+        if (Yii::$app->request->headers->get('If-None-Match') === $etag) {
+            $response->setStatusCode(304);
+            $response->headers->remove('Content-Type');
+            $response->headers->remove('Content-Length');
+
+            return '';
+        }
+
         [$content, $mimeType] = $width !== null
             ? ImageVariant::get($file, $width, 'images')
             : [$file->getStore()->getContent(), $file->mime_type ?: 'application/octet-stream'];
 
-        $response = Yii::$app->response;
-        $response->format = Response::FORMAT_RAW;
         $response->headers->set('Content-Type', $mimeType);
         $response->headers->set('Content-Length', (string)strlen($content));
-        $response->headers->set(
-            'Cache-Control',
-            (int)$gallery->visibility === Gallery::VISIBILITY_PUBLIC
-                ? 'public, max-age=86400'
-                : 'private, max-age=3600',
-        );
+
+        // PHP's session cache limiter adds Pragma/Expires headers that make
+        // browsers re-download every thumbnail. Replace them with the values
+        // above so the 240px strip is served from the browser cache.
+        if (!headers_sent()) {
+            header_remove('Pragma');
+        }
 
         return $content;
+    }
+
+    private function findBoardGallery(int $id): Gallery
+    {
+        $gallery = $this->findGallery($id);
+        $module = Yii::$app->getModule('gallery_plus');
+
+        if (!$gallery->canOperate()
+            || !($module instanceof Module)
+            || !$module->isBoardEnabled($this->contentContainer)) {
+            throw new HttpException(403);
+        }
+
+        return $gallery;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function boardViewData(Gallery $gallery): array
+    {
+        $imageData = [];
+
+        foreach ($gallery->getImages()->with(['file'])->all() as $image) {
+            if ($image->file === null) {
+                continue;
+            }
+
+            $imageData[] = $this->boardImageData($image);
+        }
+
+        $boardLayout = null;
+
+        if (!empty($gallery->board_layout)) {
+            $decoded = json_decode($gallery->board_layout, true);
+
+            if (is_array($decoded)) {
+                $boardLayout = $decoded;
+            }
+        }
+
+        return [
+            'gallery' => $gallery,
+            'space' => $this->contentContainer,
+            'imageData' => $imageData,
+            'boardLayout' => $boardLayout,
+            'saveUrl' => $this->contentContainer->createUrl(
+                '/gallery_plus/gallery/save-board',
+                ['id' => $gallery->id],
+            ),
+            'exportUrl' => $this->contentContainer->createUrl(
+                '/gallery_plus/gallery/export-board',
+                ['id' => $gallery->id],
+            ),
+            'resetUrl' => $this->contentContainer->createUrl(
+                '/gallery_plus/gallery/reset-board',
+                ['id' => $gallery->id],
+            ),
+            'galleryUrl' => $this->contentContainer->createUrl(
+                '/gallery_plus/gallery/view',
+                ['id' => $gallery->id],
+            ),
+            'csrf' => Yii::$app->request->csrfToken,
+            'csrfParam' => Yii::$app->request->csrfParam,
+        ];
+    }
+
+    public function actionBoard($id)
+    {
+        $gallery = $this->findBoardGallery((int)$id);
+
+        if (!Yii::$app->request->isAjax && !Yii::$app->request->get('full')) {
+            return $this->redirect($this->contentContainer->createUrl(
+                '/gallery_plus/gallery/manage',
+                [
+                    'id' => $gallery->id,
+                    'tab' => 'board',
+                    'gpBoardOpen' => 1,
+                ],
+            ));
+        }
+
+        $this->layout = '@humhub/views/layouts/main';
+        $this->view->title = Yii::t('GalleryPlusModule.base', 'Planche à dessin');
+
+        return $this->render('board', array_merge($this->boardViewData($gallery), [
+            'overlay' => false,
+        ]));
+    }
+
+    public function actionBoardOverlay($id)
+    {
+        $gallery = $this->findBoardGallery((int)$id);
+
+        return $this->renderAjax('board', array_merge($this->boardViewData($gallery), [
+            'overlay' => true,
+        ]));
+    }
+
+    public function actionSaveBoard($id)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+        $module = Yii::$app->getModule('gallery_plus');
+
+        if (!$gallery->canOperate()
+            || !($module instanceof Module)
+            || !$module->isBoardEnabled($this->contentContainer)) {
+            throw new HttpException(403);
+        }
+
+        $layoutJson = (string)Yii::$app->request->post('layout', '');
+        $layout = json_decode($layoutJson, true);
+
+        if ($layoutJson === '' || strlen($layoutJson) > 5_000_000 || !is_array($layout)) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'La disposition de la planche est invalide.'),
+            ];
+        }
+
+        $gallery->updateAttributes(['board_layout' => $layoutJson]);
+
+        return [
+            'success' => true,
+            'message' => Yii::t('GalleryPlusModule.base', 'La planche a été enregistrée.'),
+        ];
+    }
+
+    public function actionExportBoard($id)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+        $module = Yii::$app->getModule('gallery_plus');
+
+        if (!$gallery->canOperate()
+            || !($module instanceof Module)
+            || !$module->isBoardEnabled($this->contentContainer)) {
+            throw new HttpException(403);
+        }
+
+        $layoutJson = (string)Yii::$app->request->post('layout', '');
+        $layout = json_decode($layoutJson, true);
+
+        if ($layoutJson === '' || strlen($layoutJson) > 5_000_000 || !is_array($layout)) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'La disposition de la planche est invalide.'),
+            ];
+        }
+
+        $upload = UploadedFile::getInstanceByName('image');
+
+        if ($upload === null) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'Aucune image de planche n’a été reçue.'),
+            ];
+        }
+
+        if ($upload->type !== 'image/jpeg') {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'Le format de la planche doit être JPEG.'),
+            ];
+        }
+
+        if ((int)$upload->size > $module->getCoverMaxSizeBytes()) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'L’image de la planche est trop volumineuse.'),
+            ];
+        }
+
+        $publish = (bool)$gallery->publish_to_stream
+            && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
+        $newImageIds = $this->saveImages($gallery, [$upload], $publish);
+
+        if (empty($newImageIds)) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'Impossible d’ajouter la planche à la galerie.'),
+            ];
+        }
+
+        $gallery->updateAttributes(['board_layout' => $layoutJson]);
+
+        $imageId = (int)reset($newImageIds);
+        $image = GalleryImage::findOne($imageId);
+
+        return [
+            'success' => true,
+            'message' => Yii::t(
+                'GalleryPlusModule.base',
+                'La planche a été enregistrée et exportée vers la galerie.',
+            ),
+            'image' => $image !== null ? $this->boardImageData($image) : null,
+        ];
+    }
+
+    private function boardImageData(GalleryImage $image): array
+    {
+        $ratio = $image->getRatio();
+        $originalWidth = (int)$image->width;
+        $originalHeight = (int)$image->height;
+        $previewWidth = $originalWidth > 0 ? min(1600, $originalWidth) : 1600;
+        $previewHeight = $ratio > 0 ? (int)round($previewWidth / $ratio) : $previewWidth;
+        $sources = [];
+
+        foreach ([240, 800, 1600, 2400, 3200] as $sourceWidth) {
+            if ($originalWidth > 0 && $sourceWidth >= $originalWidth) {
+                continue;
+            }
+
+            $sources[] = [
+                'width' => $sourceWidth,
+                'url' => $image->getThumbUrl($sourceWidth),
+            ];
+        }
+
+        $sources[] = [
+            'width' => $originalWidth > 0 ? $originalWidth : $previewWidth,
+            'url' => $image->getFullUrl(),
+            'full' => true,
+        ];
+
+        return [
+            'id' => (int)$image->id,
+            'title' => $image->getDisplayName(),
+            'thumb' => $image->getThumbUrl(240),
+            'preview' => $originalWidth > 0 && $originalWidth <= 1600
+                ? $image->getFullUrl()
+                : $image->getThumbUrl($previewWidth),
+            'url' => $image->getFullUrl(),
+            'ratio' => $ratio,
+            'width' => $originalWidth,
+            'height' => $originalHeight,
+            'previewWidth' => $previewWidth,
+            'previewHeight' => $previewHeight,
+            'sources' => $sources,
+        ];
+    }
+
+    public function actionResetBoard($id)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+        $module = Yii::$app->getModule('gallery_plus');
+
+        if (!$gallery->canOperate()
+            || !($module instanceof Module)
+            || !$module->isBoardEnabled($this->contentContainer)) {
+            throw new HttpException(403);
+        }
+
+        $gallery->updateAttributes(['board_layout' => null]);
+
+        return [
+            'success' => true,
+            'message' => Yii::t('GalleryPlusModule.base', 'La planche a été réinitialisée.'),
+        ];
     }
 
     public function actionView($id)
@@ -318,10 +848,521 @@ class GalleryController extends ContentContainerController
             throw new HttpException(404);
         }
 
+        $search = new GalleryImageSearch();
+        $search->load(Yii::$app->request->get());
+
+        // Keep URLs using the original members[] parameter working.
+        if (empty($search->normalizedMemberIds())) {
+            $legacyMembers = (array)Yii::$app->request->get('members', []);
+            if (!empty($legacyMembers)) {
+                $search->memberIds = $legacyMembers;
+            }
+        }
+
+        $search->memberIds = $search->normalizedMemberIds();
+        $search->genreTagIds = $search->normalizedGenreTagIds();
+        $selectedMemberIds = $search->memberIds;
+
+        $imagesQuery = $search->buildQuery($gallery);
+        $imagesQuery->with(['creator', 'content', 'file']);
+        $initialImageId = (int)Yii::$app->request->get('image', 0);
+        $module = Yii::$app->getModule('gallery_plus');
+
         return $this->render('view', [
             'gallery' => $gallery,
             'space' => $this->contentContainer,
+            'images' => $imagesQuery->all(),
+            'search' => $search,
+            'filtered' => $search->hasFilters(),
+            'initialImageId' => $initialImageId,
+            'boardEnabled' => $module instanceof Module && $module->isBoardEnabled($this->contentContainer),
+            'memberOptions' => GallerySearch::getMemberOptions($gallery->getDepositorIds()),
+            'selectedMemberIds' => $selectedMemberIds,
+            'genreTagOptions' => GalleryImageTag::getOptions('genre'),
+            'csrf' => Yii::$app->request->csrfToken,
+            'csrfParam' => Yii::$app->request->csrfParam,
         ]);
+    }
+
+    public function actionAllImages()
+    {
+        $space = $this->contentContainer;
+        $user = Yii::$app->user->identity;
+        $search = new GalleryImageSearch();
+        $search->load(Yii::$app->request->get());
+
+        $galleryIds = $this->accessibleGalleryIds($space, $user);
+        $query = $search->buildForGalleries($galleryIds);
+        $images = $query
+            ->with(['creator', 'content', 'file', 'gallery'])
+            ->limit(self::ALL_IMAGES_PAGE_SIZE + 1)
+            ->all();
+        $hasMore = count($images) > self::ALL_IMAGES_PAGE_SIZE;
+
+        if ($hasMore) {
+            array_pop($images);
+        }
+
+        GalleryImage::preloadTags($images);
+        $imageItems = GalleryImageItems::buildForAllImages($images, $space);
+        $lastAuthorId = !empty($images)
+            ? (int)($images[count($images) - 1]->created_by ?? 0)
+            : 0;
+
+        $this->view->title = Yii::t('GalleryPlusModule.base', 'Toutes les photos');
+
+        return $this->render('all-images', [
+            'space' => $space,
+            'search' => $search,
+            'images' => $images,
+            'imageItems' => $imageItems,
+            'lastAuthorId' => $lastAuthorId,
+            'memberOptions' => $this->imageMemberOptions($galleryIds),
+            'genreTagOptions' => GalleryImageTag::getOptions('genre'),
+            'filtered' => $search->hasFilters(),
+            'hasMore' => $hasMore,
+            'nextOffset' => count($images),
+            'csrf' => Yii::$app->request->csrfToken,
+            'csrfParam' => Yii::$app->request->csrfParam,
+        ]);
+    }
+
+    public function actionAllImagesPage()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $space = $this->contentContainer;
+        $user = Yii::$app->user->identity;
+        $search = new GalleryImageSearch();
+        $search->load(Yii::$app->request->get());
+        $offset = max(0, (int)Yii::$app->request->get('offset', 0));
+
+        $galleryIds = $this->accessibleGalleryIds($space, $user);
+        $query = $search->buildForGalleries($galleryIds);
+        $images = $query
+            ->with(['creator', 'content', 'file', 'gallery'])
+            ->limit(self::ALL_IMAGES_PAGE_SIZE + 1)
+            ->offset($offset)
+            ->all();
+        $hasMore = count($images) > self::ALL_IMAGES_PAGE_SIZE;
+
+        if ($hasMore) {
+            array_pop($images);
+        }
+
+        GalleryImage::preloadTags($images);
+        $lastAuthorParam = Yii::$app->request->get('lastAuthorId', null);
+        $lastAuthorId = $lastAuthorParam !== null && $lastAuthorParam !== ''
+            ? (int)$lastAuthorParam
+            : null;
+        $items = GalleryImageItems::buildForAllImages($images, $space, $lastAuthorId);
+        $html = '';
+
+        foreach ($items as $item) {
+            $html .= ImageGrid::renderItem($item, false, true);
+        }
+
+        return [
+            'html' => $html,
+            'hasMore' => $hasMore,
+            'nextOffset' => $offset + count($images),
+            'lastAuthorId' => !empty($images)
+                ? (int)($images[count($images) - 1]->created_by ?? 0)
+                : ($lastAuthorId ?? 0),
+        ];
+    }
+
+    /**
+     * @return int[]
+     */
+    private function accessibleGalleryIds(Space $space, ?User $user): array
+    {
+        $search = new GallerySearch();
+        $query = $search->buildQuery($space, $user);
+
+        return array_map('intval', (clone $query)->select('gallery_plus_gallery.id')->column());
+    }
+
+    /**
+     * @param int[] $galleryIds
+     * @return array<int, string>
+     */
+    private function imageMemberOptions(array $galleryIds): array
+    {
+        if (empty($galleryIds)) {
+            return [];
+        }
+
+        $memberIds = GalleryImage::find()
+            ->select('created_by')
+            ->where(['gallery_id' => $galleryIds])
+            ->andWhere(['not', ['created_by' => null]])
+            ->distinct()
+            ->column();
+
+        return GallerySearch::getMemberOptions($memberIds);
+    }
+
+    public function actionReorderImages($id)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canOperate()) {
+            throw new HttpException(403);
+        }
+
+        $order = Yii::$app->request->post('order', []);
+
+        if (!is_array($order)) {
+            $order = [];
+        }
+
+        $gallery->reorderImages($order);
+
+        return ['success' => true];
+    }
+
+    public function actionSetCover($id, $imageId)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canOperate()) {
+            throw new HttpException(403);
+        }
+
+        $image = GalleryImage::findOne([
+            'id' => (int)$imageId,
+            'gallery_id' => $gallery->id,
+        ]);
+
+        if ($image === null) {
+            throw new HttpException(404);
+        }
+
+        $gallery->setCoverImage((int)$image->id);
+
+        $returnUrl = (string)Yii::$app->request->get('returnUrl', '');
+
+        if ($returnUrl !== '' && Url::isRelative($returnUrl)) {
+            return $this->redirect($returnUrl);
+        }
+
+        return $this->redirect($this->contentContainer->createUrl(
+            '/gallery_plus/gallery/view',
+            ['id' => $gallery->id],
+        ));
+    }
+
+    public function actionDeleteImage($id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $image = GalleryImage::findOne((int)$id);
+
+        if ($image === null) {
+            throw new HttpException(404);
+        }
+
+        $gallery = $image->gallery;
+        $space = $gallery !== null ? $gallery->getSpace() : null;
+
+        if ($gallery === null
+            || $space === null
+            || (int)$space->id !== (int)$this->contentContainer->id
+            || !$image->canDeleteImage(null, $gallery)) {
+            throw new HttpException(404);
+        }
+
+        $wasCover = (int)$gallery->cover_image_id === (int)$image->id;
+        $deleted = false;
+
+        try {
+            $deleted = $image->delete() !== false;
+        } catch (\Throwable $e) {
+            Yii::error($e, 'gallery_plus');
+        }
+
+        if (!$deleted) {
+            Yii::$app->session->setFlash(
+                'error',
+                Yii::t('GalleryPlusModule.base', 'Impossible de supprimer cette image.'),
+            );
+
+            return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]));
+        }
+
+        if ($wasCover) {
+            $gallery->setCoverImage(null);
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $userId = Yii::$app->user->id;
+        $gallery->updateAttributes(['updated_at' => $now, 'updated_by' => $userId]);
+
+        if ($gallery->content !== null) {
+            $gallery->content->updateAttributes(['updated_at' => $now, 'updated_by' => $userId]);
+        }
+
+        $returnUrl = (string)Yii::$app->request->get('returnUrl', '');
+
+        if ($returnUrl !== '' && Url::isRelative($returnUrl)) {
+            return $this->redirect($returnUrl);
+        }
+
+        return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]));
+    }
+
+    public function actionImageExif($id)
+    {
+        $image = GalleryImage::findOne((int)$id);
+
+        if ($image === null || $image->gallery === null || !$image->gallery->canView()) {
+            throw new HttpException(404);
+        }
+
+        return $this->renderAjax('image-exif', [
+            'image' => $image,
+            'groups' => ImageExif::getGroups($image),
+        ]);
+    }
+
+    public function actionImageTags($id)
+    {
+        $image = GalleryImage::findOne((int)$id);
+
+        if ($image === null || $image->gallery === null) {
+            throw new HttpException(404);
+        }
+
+        if (!$image->canEditImage()) {
+            throw new HttpException(403);
+        }
+
+        $gallery = $image->gallery;
+        $tags = GalleryImageTag::findByCategory('genre')->with('addition')->all();
+        $authorOptions = $gallery->getAuthorOptions();
+
+        if ($image->created_by && !isset($authorOptions[(int)$image->created_by])) {
+            $creator = $image->creator;
+
+            if ($creator !== null) {
+                $authorOptions[(int)$creator->id] = $creator->displayName;
+            }
+        }
+
+        $canManageAuthor = $image->canManageAuthor();
+
+        if (Yii::$app->request->isPost) {
+            $oldTitle = (string)$image->title;
+            $oldDescription = (string)$image->description;
+            $oldAuthorId = (int)$image->created_by;
+
+            $image->load(Yii::$app->request->post());
+
+            if (!$image->validate(['title', 'description'])) {
+                if (Yii::$app->request->isAjax) {
+                    return $this->asJson([
+                        'success' => false,
+                        'message' => $image->getFirstError('title')
+                            ?: $image->getFirstError('description')
+                            ?: Yii::t('GalleryPlusModule.base', 'Impossible d’enregistrer l’image.'),
+                    ]);
+                }
+
+                throw new HttpException(422, $image->getFirstError('title'));
+            }
+
+            $profileChanged = $oldTitle !== (string)$image->title
+                || $oldDescription !== (string)$image->description;
+
+            if ($profileChanged) {
+                $image->updateAttributes([
+                    'title' => (string)$image->title,
+                    'description' => (string)$image->description,
+                ]);
+            }
+
+            $authorChanged = false;
+            $authorId = (int)Yii::$app->request->post('authorId', 0);
+
+            if ($canManageAuthor && $authorId > 0 && $authorId !== $oldAuthorId) {
+                if (!isset($authorOptions[$authorId])) {
+                    $message = Yii::t('GalleryPlusModule.base', 'L’auteur sélectionné n’est pas un membre connu.');
+
+                    if (Yii::$app->request->isAjax) {
+                        return $this->asJson(['success' => false, 'message' => $message]);
+                    }
+
+                    throw new HttpException(422, $message);
+                }
+
+                $image->updateAttributes(['created_by' => $authorId]);
+                $image->content->updateAttributes(['created_by' => $authorId]);
+                $authorChanged = true;
+            }
+
+            $tagIds = array_map('intval', (array)Yii::$app->request->post('tagIds', []));
+            $tagIds = array_values(array_unique(array_filter($tagIds)));
+
+            $selectedTags = empty($tagIds)
+                ? []
+                : GalleryImageTag::findByCategory('genre')->andWhere(['content_tag.id' => $tagIds])->all();
+
+            $keywordNames = (array)Yii::$app->request->post('keywords', []);
+            $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($keywordNames));
+
+            $content = $image->content;
+            if ($content === null) {
+                throw new HttpException(404);
+            }
+
+            GalleryImageTag::deleteContentRelations($content);
+            (new ContentTagService($content))->addTags($selectedTags);
+
+            $isBlackWhite = (bool)Yii::$app->request->post('isBlackWhite', false);
+            $image->updateAttributes(['is_black_white' => $isBlackWhite ? 1 : 0]);
+            $image->refresh();
+            $image->setTagList($selectedTags);
+
+            $profileChanged = $profileChanged || $authorChanged;
+
+            if (Yii::$app->request->isAjax) {
+                return $this->asJson([
+                    'success' => true,
+                    'html' => $image->getInfoBadgesHtml(),
+                    'profileChanged' => $profileChanged,
+                ]);
+            }
+
+            return $this->redirect($this->contentContainer->createUrl(
+                '/gallery_plus/gallery/view',
+                ['id' => $image->gallery_id],
+            ));
+        }
+
+        return $this->renderAjax('image-tags', [
+            'image' => $image,
+            'tags' => $tags,
+            'selectedTagIds' => $image->getTagIdsByCategory('genre'),
+            'keywordTags' => $image->getTagsByCategory('keyword'),
+            'canManageAuthor' => $canManageAuthor,
+            'authorOptions' => $authorOptions,
+            'suggestionsUrl' => $this->contentContainer->createUrl('/gallery_plus/gallery/tag-suggestions'),
+            'tagsUrl' => $this->contentContainer->createUrl(
+                '/gallery_plus/gallery/image-tags',
+                ['id' => $image->id],
+            ),
+        ]);
+    }
+
+    private function resolveKeywordTags(array $names): array
+    {
+        $tags = [];
+        $seen = [];
+        $maxTags = 30;
+
+        foreach ($names as $name) {
+            $name = trim((string)$name);
+            $name = preg_replace('/\s+/u', ' ', $name ?? '');
+
+            if ($name === '' || mb_strlen($name) > 50 || strpos($name, ',') !== false) {
+                continue;
+            }
+
+            $key = mb_strtolower($name, 'UTF-8');
+
+            if (isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+
+            $tag = GalleryImageTag::find()
+                ->where([
+                    'module_id' => 'gallery_plus',
+                    'type' => GalleryImageTag::class,
+                ])
+                ->andWhere('LOWER(content_tag.name) = :name', [':name' => $key])
+                ->one();
+
+            if ($tag === null) {
+                $tag = new GalleryImageTag(['name' => $name]);
+                $tag->addition->category = 'keyword';
+
+                if (!$tag->save()) {
+                    Yii::error($tag->getErrors(), 'gallery_plus');
+                    continue;
+                }
+            }
+
+            $tags[] = $tag;
+
+            if (count($tags) >= $maxTags) {
+                break;
+            }
+        }
+
+        return $tags;
+    }
+
+    public function actionTagSuggestions($q = '')
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $term = trim((string)$q);
+
+        if ($term === '') {
+            return ['results' => []];
+        }
+
+        $tags = GalleryImageTag::findByCategory('keyword')
+            ->andWhere([
+                'content_tag.module_id' => 'gallery_plus',
+                'content_tag.type' => GalleryImageTag::class,
+            ])
+            ->andWhere(['like', 'content_tag.name', $term])
+            ->orderBy(['content_tag.name' => SORT_ASC])
+            ->limit(20)
+            ->all();
+
+        $results = [];
+
+        foreach ($tags as $tag) {
+            $results[] = [
+                'id' => (int)$tag->id,
+                'name' => (string)$tag->name,
+                'count' => $tag->getUsageCount(),
+            ];
+        }
+
+        return ['results' => $results];
+    }
+
+    public function actionCommentCount($contentId)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $content = Content::findOne((int)$contentId);
+
+        if ($content === null
+            || (int)$content->contentcontainer_id !== (int)$this->contentContainer->contentContainerRecord->id
+            || !$content->canView()) {
+            throw new HttpException(404);
+        }
+
+        return ['count' => (new CommentListService($content, null))->getCount()];
     }
 
     protected function findGallery(int $id): Gallery
@@ -354,16 +1395,99 @@ class GalleryController extends ContentContainerController
     }
 
     /**
+     * Administrators can attribute a gallery to another member when they create
+     * or edit it on that member's behalf.
+     */
+    private function applyGalleryCreator(Gallery $gallery, Space $space): void
+    {
+        $user = Yii::$app->user->identity;
+        $canManageCreator = $user !== null
+            && (
+                $user->isSystemAdmin()
+                || $space->isAdmin($user)
+                || $space->getPermissionManager($user)->can(new ManageAllGalleries())
+            );
+
+        if (!$canManageCreator) {
+            $gallery->creatorId = (int)$gallery->created_by;
+
+            return;
+        }
+
+        $creatorId = (int)$gallery->creatorId;
+
+        if ($creatorId <= 0 || $creatorId === (int)$gallery->created_by) {
+            $gallery->creatorId = (int)$gallery->created_by;
+
+            return;
+        }
+
+        $creator = User::findOne(['id' => $creatorId, 'status' => User::STATUS_ENABLED]);
+        $membership = $space->getMembership($creatorId);
+
+        if ($creator === null || $membership === null || !$membership->isMember()) {
+            $gallery->addError(
+                'creatorId',
+                Yii::t('GalleryPlusModule.base', 'Le créateur sélectionné n’est pas un membre connu de l’espace.'),
+            );
+
+            return;
+        }
+
+        $gallery->created_by = $creatorId;
+
+        if ($gallery->content !== null) {
+            $gallery->content->created_by = $creatorId;
+        }
+    }
+
+    private function resolveUploadAuthorId(Gallery $gallery, Space $space): ?int
+    {
+        $user = Yii::$app->user->identity;
+
+        if ($user === null) {
+            return null;
+        }
+
+        if (!$gallery->canManageUploadAuthor($user)) {
+            return null;
+        }
+
+        $authorId = (int)$gallery->authorId;
+
+        if ($authorId <= 0) {
+            return null;
+        }
+
+        $author = User::findOne(['id' => $authorId, 'status' => User::STATUS_ENABLED]);
+        $membership = $space->getMembership($authorId);
+
+        if ($author === null || $membership === null || !$membership->isMember()) {
+            $gallery->addError(
+                'authorId',
+                Yii::t('GalleryPlusModule.base', 'L’auteur sélectionné n’est pas un membre connu de l’espace.'),
+            );
+
+            return null;
+        }
+
+        return $authorId;
+    }
+
+    /**
      * @param array<int, \yii\web\UploadedFile> $uploads
+     * @param bool $publishToStream publish the first uploaded image as one stream entry
      * @return array<int, int> Created image IDs keyed by upload index
      */
-    private function saveImages(Gallery $gallery, array $uploads): array
+    private function saveImages(Gallery $gallery, array $uploads, bool $publishToStream = false, ?int $authorId = null): array
     {
         $created = [];
 
         if (empty($uploads)) {
             return $created;
         }
+
+        $authorId = $authorId !== null && $authorId > 0 ? $authorId : (int)Yii::$app->user->id;
 
         $maxSort = GalleryImage::find()
             ->where(['gallery_id' => $gallery->id])
@@ -374,7 +1498,9 @@ class GalleryController extends ContentContainerController
             $image = new GalleryImage([
                 'gallery_id' => $gallery->id,
                 'sort_order' => $position,
+                'created_by' => $authorId,
             ]);
+            $image->content->created_by = $authorId;
 
             if (!$image->save()) {
                 Yii::error($image->getErrors(), 'gallery_plus');
@@ -396,21 +1522,56 @@ class GalleryController extends ContentContainerController
                 $file->setStoredFile($upload);
             }
 
-            $dimensions = @getimagesizefromstring($file->getStore()->getContent());
+            $originalContent = $file->getStore()->getContent();
+            $dimensions = @getimagesizefromstring($originalContent);
 
-            ImageVariant::get($file, 800, 'images');
+            [$variantContent] = ImageVariant::getFromContent($file, $originalContent, 1000, 'images');
+            // The board strip uses 240px thumbnails, so create this variant
+            // during upload as well instead of waiting for the first view.
+            ImageVariant::getFromContent($file, $variantContent, 240, 'images');
+            $isBlackWhite = ImageBlackWhiteDetector::isBlackAndWhite($variantContent);
 
             $image->updateAttributes([
                 'file_id' => $file->id,
                 'width' => $dimensions[0] ?? null,
                 'height' => $dimensions[1] ?? null,
+                'is_black_white' => $isBlackWhite ? 1 : 0,
             ]);
 
             $created[(int)$index] = (int)$image->id;
             $position++;
         }
 
+        if ($publishToStream && !empty($created)) {
+            $this->publishImageBatchToStream($created);
+        }
+
         return $created;
+    }
+
+    /**
+     * Publish a whole upload batch as a single stream entry.
+     *
+     * Only the first successfully uploaded image is attached to the stream. The
+     * batch size is stored on that image so its wall entry can display
+     * "+ N images" without any request context.
+     *
+     * @param array<int, int> $created
+     */
+    private function publishImageBatchToStream(array $created): void
+    {
+        $firstId = (int)reset($created);
+        $first = $firstId > 0 ? GalleryImage::findOne($firstId) : null;
+
+        if ($first === null || $first->content === null) {
+            return;
+        }
+
+        $first->updateAttributes(['stream_batch_size' => count($created)]);
+        $first->content->updateAttributes([
+            'stream_channel' => 'default',
+            'stream_sort_date' => date('Y-m-d H:i:s'),
+        ]);
     }
 
     /**
@@ -431,14 +1592,7 @@ class GalleryController extends ContentContainerController
             return;
         }
 
-        $allowedIds = GalleryImage::find()
-            ->where(['gallery_id' => $gallery->id])
-            ->select('id')
-            ->column();
-        $allowedIds = array_flip(array_map('intval', $allowedIds));
-
-        $position = 0;
-        $seen = [];
+        $ids = [];
 
         foreach ($order as $token) {
             $token = trim((string)$token);
@@ -453,31 +1607,13 @@ class GalleryController extends ContentContainerController
                 $id = (int)$token;
             }
 
-            if ($id === null || !isset($allowedIds[$id]) || isset($seen[$id])) {
-                continue;
+            if ($id !== null && $id > 0) {
+                $ids[] = $id;
             }
-
-            GalleryImage::updateAll(
-                ['sort_order' => $position],
-                ['id' => $id, 'gallery_id' => $gallery->id],
-            );
-
-            $seen[$id] = true;
-            $position++;
         }
 
-        // Keep images missing from the submitted order at the end.
-        foreach (array_keys($allowedIds) as $id) {
-            if (isset($seen[$id])) {
-                continue;
-            }
-
-            GalleryImage::updateAll(
-                ['sort_order' => $position],
-                ['id' => $id, 'gallery_id' => $gallery->id],
-            );
-
-            $position++;
+        if (!empty($ids)) {
+            $gallery->reorderImages($ids);
         }
     }
 
@@ -506,68 +1642,27 @@ class GalleryController extends ContentContainerController
         return $minimum === null ? 0 : ((int)$minimum - 1);
     }
 
-    protected function saveCover(Gallery $model, ?int $oldCoverId = null): void
+    /**
+     * Apply the cover image submitted by the edit form.
+     *
+     * Tokens are "existing:<imageId>" for stored images and "new:<index>" for
+     * uploads of the current request. Without a valid token, keep the current
+     * cover if it still exists, otherwise use the first image.
+     *
+     * @param array<int, int> $newImageIds
+     */
+    private function applyCoverSelection(Gallery $gallery, $token, array $newImageIds): void
     {
-        if ($model->coverUpload !== null) {
-            $file = new FileUpload();
-            $file->setUploadedFile($model->coverUpload);
-            $file->object_model = Gallery::class;
-            $file->object_id = $model->id;
+        $coverId = null;
+        $token = is_string($token) ? trim($token) : '';
 
-            if (!$file->save()) {
-                Yii::error($file->getErrors(), 'gallery_plus');
-                return;
-            }
-
-            if (!$file->getStore()->has()) {
-                $file->setStoredFile($model->coverUpload);
-            }
-
-            $dimensions = @getimagesizefromstring($file->getStore()->getContent());
-
-            ImageVariant::get($file, 1600, 'covers');
-
-            $model->updateAttributes([
-                'cover_file_id' => $file->id,
-                'cover_width' => $dimensions[0] ?? null,
-                'cover_height' => $dimensions[1] ?? null,
-                'updated_at' => date('Y-m-d H:i:s'),
-                'updated_by' => Yii::$app->user->id,
-            ]);
-            $model->content->updateAttributes([
-                'updated_at' => date('Y-m-d H:i:s'),
-                'updated_by' => Yii::$app->user->id,
-            ]);
-
-            if ($oldCoverId !== null && (int)$oldCoverId !== (int)$file->id) {
-                $oldFile = File::findOne(['id' => $oldCoverId]);
-                if ($oldFile !== null) {
-                    $oldFile->delete();
-                }
-            }
-
-            return;
+        if (strncmp($token, 'new:', 4) === 0) {
+            $index = (int)substr($token, 4);
+            $coverId = $newImageIds[$index] ?? null;
+        } elseif (strncmp($token, 'existing:', 9) === 0) {
+            $coverId = (int)substr($token, 9);
         }
 
-        if ($model->removeCover && !empty($model->cover_file_id)) {
-            $oldFile = File::findOne(['id' => $model->cover_file_id]);
-            if ($oldFile !== null) {
-                $oldFile->delete();
-            }
-
-            $model->updateAttributes([
-                'cover_file_id' => null,
-                'cover_width' => null,
-                'cover_height' => null,
-                'updated_at' => date('Y-m-d H:i:s'),
-                'updated_by' => Yii::$app->user->id,
-            ]);
-            $model->content->updateAttributes([
-                'updated_at' => date('Y-m-d H:i:s'),
-                'updated_by' => Yii::$app->user->id,
-            ]);
-        }
+        $gallery->setCoverImage($coverId !== null ? (int)$coverId : null);
     }
-
-
 }

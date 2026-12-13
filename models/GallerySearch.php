@@ -5,9 +5,11 @@ namespace humhub\modules\gallery_plus\models;
 use humhub\modules\content\models\Content;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
+use humhub\modules\user\models\Profile;
 use humhub\modules\user\models\User;
 use DateTimeImmutable;
 use yii\base\Model;
+use yii\db\Query;
 
 class GallerySearch extends Model
 {
@@ -18,12 +20,32 @@ class GallerySearch extends Model
     /** @var array<int, int|string> Selected visibility statuses */
     public $statuses = [];
 
+    /** @var array<int, int|string> Selected depositing member IDs */
+    public $memberIds = [];
+
+    /** @var array<int, int|string> Selected genre tag IDs */
+    public $genreTagIds = [];
+
+    /** @var string all|color|bw */
+    public $colorMode = 'all';
+
+    /** @var bool Restrict to galleries created by the current user */
+    public $mine = false;
+
+    /** @var string activity|created_desc|title_asc|author_asc */
+    public $sort = 'activity';
+
     public function rules()
     {
         return [
             [['keyword'], 'string', 'max' => 255],
             [['dateFrom', 'dateTo'], 'safe'],
             [['statuses'], 'safe'],
+            [['memberIds'], 'safe'],
+            [['genreTagIds'], 'safe'],
+            [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
+            [['mine'], 'boolean'],
+            [['sort'], 'in', 'range' => ['activity', 'created_desc', 'title_asc', 'author_asc']],
         ];
     }
 
@@ -32,10 +54,14 @@ class GallerySearch extends Model
         return $this->keyword !== null && $this->keyword !== ''
             || $this->dateFrom !== null && $this->dateFrom !== ''
             || $this->dateTo !== null && $this->dateTo !== ''
-            || !empty($this->normalizedStatuses());
+            || !empty($this->normalizedStatuses())
+            || !empty($this->normalizedMemberIds())
+            || !empty($this->normalizedGenreTagIds())
+            || $this->colorMode !== 'all'
+            || (bool)$this->mine;
     }
 
-    public function buildQuery(Space $space, ?User $user = null)
+    public function buildQuery(Space $space, ?User $user = null, bool $applyMemberFilter = true)
     {
         $query = Gallery::find()->contentContainer($space);
         $isModerator = $user !== null && (
@@ -67,36 +93,111 @@ class GallerySearch extends Model
             $query->andWhere(['gallery_plus_gallery.visibility' => $statuses]);
         }
 
+        if ($this->mine && $user !== null) {
+            $query->andWhere(['gallery_plus_gallery.created_by' => $user->id]);
+        }
+
         if ($this->keyword !== null && trim($this->keyword) !== '') {
             $keyword = trim($this->keyword);
+            $tagQuery = (new Query())
+                ->select('gi.id')
+                ->from(['gi' => 'gallery_plus_image'])
+                ->innerJoin(['c' => 'content'], 'c.object_id = gi.id')
+                ->innerJoin(['ctr' => 'content_tag_relation'], 'ctr.content_id = c.id')
+                ->innerJoin(['ct' => 'content_tag'], 'ct.id = ctr.tag_id')
+                ->where('gi.gallery_id = gallery_plus_gallery.id')
+                ->andWhere(['c.object_model' => GalleryImage::class])
+                ->andWhere(['ct.module_id' => 'gallery_plus', 'ct.type' => GalleryImageTag::class])
+                ->andWhere(['like', 'ct.name', $keyword]);
+
             $query->andWhere([
                 'or',
                 ['like', 'gallery_plus_gallery.title', $keyword],
                 ['like', 'gallery_plus_gallery.description', $keyword],
+                ['exists', $tagQuery],
             ]);
         }
 
         $from = $this->parseDate($this->dateFrom, false);
         if ($from !== null) {
-            $query->andWhere(['>=', 'gallery_plus_gallery.updated_at', $from->format('Y-m-d H:i:s')]);
+            $query->andWhere(['>=', 'gallery_plus_gallery.created_at', $from->format('Y-m-d H:i:s')]);
         }
 
         $to = $this->parseDate($this->dateTo, true);
         if ($to !== null) {
-            $query->andWhere(['<=', 'gallery_plus_gallery.updated_at', $to->format('Y-m-d H:i:s')]);
+            $query->andWhere(['<=', 'gallery_plus_gallery.created_at', $to->format('Y-m-d H:i:s')]);
         }
 
-        if ($user !== null && $space->isSpaceOwner($user->id)) {
-            $query->orderBy([
-                'gallery_plus_gallery.sort_order' => SORT_ASC,
-                'gallery_plus_gallery.created_at' => SORT_DESC,
-                'gallery_plus_gallery.id' => SORT_DESC,
-            ]);
-        } else {
-            $query->orderBy([
-                'gallery_plus_gallery.created_at' => SORT_DESC,
-                'gallery_plus_gallery.id' => SORT_DESC,
-            ]);
+        if ($applyMemberFilter) {
+            $memberIds = $this->normalizedMemberIds();
+
+            if (!empty($memberIds)) {
+                $query->andWhere([
+                    'gallery_plus_gallery.id' => GalleryImage::find()
+                        ->select('gallery_id')
+                        ->where(['created_by' => $memberIds])
+                        ->distinct(),
+                ]);
+            }
+        }
+
+        $genreTagIds = $this->normalizedGenreTagIds();
+
+        if (!empty($genreTagIds) || $this->colorMode !== 'all') {
+            $imageQuery = (new Query())
+                ->select('gi.id')
+                ->from(['gi' => 'gallery_plus_image'])
+                ->innerJoin(['c' => 'content'], 'c.object_id = gi.id')
+                ->where('gi.gallery_id = gallery_plus_gallery.id')
+                ->andWhere(['c.object_model' => GalleryImage::class]);
+
+            if (!empty($genreTagIds)) {
+                $imageQuery->andWhere(['exists', $this->tagExistsQuery($genreTagIds, 'genre')]);
+            }
+
+            if ($this->colorMode === 'bw') {
+                $imageQuery->andWhere(['gi.is_black_white' => 1]);
+            } elseif ($this->colorMode === 'color') {
+                $imageQuery->andWhere(['gi.is_black_white' => 0]);
+            }
+
+            $query->andWhere(['exists', $imageQuery]);
+        }
+
+        switch ($this->sort) {
+            case 'created_desc':
+                $query->orderBy([
+                    'gallery_plus_gallery.created_at' => SORT_DESC,
+                    'gallery_plus_gallery.id' => SORT_DESC,
+                ]);
+                break;
+
+            case 'title_asc':
+                $query->orderBy([
+                    'gallery_plus_gallery.title' => SORT_ASC,
+                    'gallery_plus_gallery.id' => SORT_ASC,
+                ]);
+                break;
+
+            case 'author_asc':
+                $query->leftJoin(['gp_user' => User::tableName()], 'gp_user.id = gallery_plus_gallery.created_by');
+                $query->leftJoin(['gp_profile' => Profile::tableName()], 'gp_profile.user_id = gp_user.id');
+                $query->orderBy([
+                    'gp_profile.lastname' => SORT_ASC,
+                    'gp_profile.firstname' => SORT_ASC,
+                    'gp_user.username' => SORT_ASC,
+                    'gallery_plus_gallery.title' => SORT_ASC,
+                    'gallery_plus_gallery.id' => SORT_ASC,
+                ]);
+                break;
+
+            case 'activity':
+            default:
+                $query->orderBy([
+                    'gallery_plus_gallery.updated_at' => SORT_DESC,
+                    'gallery_plus_gallery.id' => SORT_DESC,
+                ]);
+                break;
         }
 
         return $query;
@@ -111,6 +212,108 @@ class GallerySearch extends Model
         $statuses = array_map('intval', (array)$this->statuses);
 
         return array_values(array_intersect($statuses, $allowed));
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedMemberIds(): array
+    {
+        $ids = array_map('intval', (array)$this->memberIds);
+        $ids = array_filter($ids, function ($id) {
+            return $id > 0;
+        });
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedGenreTagIds(): array
+    {
+        return $this->normalizeIds($this->genreTagIds);
+    }
+
+    /**
+     * @param array<int, int|string> $values
+     * @return int[]
+     */
+    private function normalizeIds(array $values): array
+    {
+        $ids = array_map('intval', $values);
+        $ids = array_filter($ids, function ($id) {
+            return $id > 0;
+        });
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param int[] $tagIds
+     */
+    private function tagExistsQuery(array $tagIds, string $category): Query
+    {
+        return (new Query())
+            ->select('ctr.id')
+            ->from(['ctr' => 'content_tag_relation'])
+            ->innerJoin(['ct' => 'content_tag'], 'ct.id = ctr.tag_id')
+            ->innerJoin(['tag_addition' => 'gallery_plus_tag_addition'], 'tag_addition.tag_id = ct.id')
+            ->where('ctr.content_id = c.id')
+            ->andWhere(['ct.id' => $tagIds])
+            ->andWhere(['tag_addition.category' => $category])
+            ->andWhere(['ct.module_id' => 'gallery_plus', 'ct.type' => GalleryImageTag::class]);
+    }
+
+    /**
+     * Members who have deposited at least one image in a gallery matching the
+     * current filters (except the member filter itself).
+     *
+     * @return array<int, string> member ID => display name
+     */
+    public function getDepositingMembers(Space $space, ?User $user = null): array
+    {
+        $query = $this->buildQuery($space, $user, false);
+        $galleryIds = (clone $query)->select('gallery_plus_gallery.id');
+
+        $createdByIds = GalleryImage::find()
+            ->select('created_by')
+            ->where(['gallery_id' => $galleryIds])
+            ->andWhere(['not', ['created_by' => null]])
+            ->distinct()
+            ->column();
+
+        return self::getMemberOptions($createdByIds);
+    }
+
+    /**
+     * @param array<int, int|string> $ids
+     * @return array<int, string>
+     */
+    public static function getMemberOptions(array $ids): array
+    {
+        $ids = array_map('intval', $ids);
+        $ids = array_filter($ids, function ($id) {
+            return $id > 0;
+        });
+
+        if (empty($ids)) {
+            return [];
+        }
+
+        $users = User::find()
+            ->where(['id' => array_values(array_unique($ids))])
+            ->andWhere(['status' => User::STATUS_ENABLED])
+            ->orderBy(['username' => SORT_ASC])
+            ->all();
+
+        $options = [];
+
+        foreach ($users as $user) {
+            $options[(int)$user->id] = $user->displayName;
+        }
+
+        return $options;
     }
 
     private function parseDate(?string $value, bool $endOfDay): ?DateTimeImmutable
