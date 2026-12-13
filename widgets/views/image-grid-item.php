@@ -197,15 +197,19 @@ $imageTitle = $viewer && $hasImage
 
     <?php if (!empty($item['caption'])): ?>
         <?php
-        $captionTitle = (string)($item['captionTitle'] !== '' ? $item['captionTitle'] : $item['title']);
+        $captionTitle = (string)($item['captionTitle'] !== ''
+            ? $item['captionTitle']
+            : (!empty($item['captionTitleFallback']) ? $item['title'] : ''));
         $captionAuthor = (string)$item['captionSubtitle'];
         $captionDescription = (string)$item['description'];
         ?>
 
         <div class="gp-grid__caption gp-grid__caption--on-image">
-            <div class="gp-grid__caption-title" title="<?= Html::encode($captionTitle) ?>">
-                <?= Html::encode($captionTitle) ?>
-            </div>
+            <?php if ($captionTitle !== ''): ?>
+                <div class="gp-grid__caption-title" title="<?= Html::encode($captionTitle) ?>">
+                    <?= Html::encode($captionTitle) ?>
+                </div>
+            <?php endif; ?>
 
             <?php if ($captionAuthor !== ''): ?>
                 <div class="gp-grid__caption-author" title="<?= Html::encode($captionAuthor) ?>">

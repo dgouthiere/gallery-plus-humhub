@@ -105,6 +105,7 @@ class ImageGrid extends Widget
             'galleryTitle' => '',
             'caption' => false,
             'captionTitle' => '',
+            'captionTitleFallback' => true,
             'captionSubtitle' => '',
             'hasComments' => false,
             'menu' => [],

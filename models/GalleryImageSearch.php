@@ -2,10 +2,17 @@
 
 namespace humhub\modules\gallery_plus\models;
 
+use humhub\modules\comment\models\Comment;
+use humhub\modules\content\models\Content;
+use humhub\modules\file\models\File;
+use humhub\modules\post\models\Post;
+use humhub\modules\space\models\Space;
 use humhub\modules\user\models\Profile;
 use humhub\modules\user\models\User;
 use DateTimeImmutable;
+use Yii;
 use yii\base\Model;
+use yii\db\Expression;
 use yii\db\Query;
 
 class GalleryImageSearch extends Model
@@ -115,6 +122,350 @@ class GalleryImageSearch extends Model
     }
 
     /**
+     * Fetch a page of photo rows across gallery images and images posted in the
+     * space stream.
+     *
+     * @param array<int, int|string> $galleryIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function fetchAllPhotosPage(Space $space, array $galleryIds, int $offset, int $limit): array
+    {
+        $queries = [];
+
+        $galleryRows = $this->buildGalleryPhotoRowsQuery($galleryIds);
+        if ($galleryRows !== null) {
+            $queries[] = $galleryRows;
+        }
+
+        $streamRows = $this->buildStreamPhotoRowsQuery($space);
+        if ($streamRows !== null) {
+            $queries[] = $streamRows;
+        }
+
+        $commentRows = $this->buildCommentPhotoRowsQuery($space, $galleryIds);
+        if ($commentRows !== null) {
+            $queries[] = $commentRows;
+        }
+
+        if (empty($queries)) {
+            return [];
+        }
+
+        $sqlParts = [];
+        foreach ($queries as $query) {
+            $sqlParts[] = '(' . $query->createCommand()->getRawSql() . ')';
+        }
+
+        $sql = implode(' UNION ALL ', $sqlParts)
+            . ' ORDER BY ' . $this->buildPhotoOrderSql()
+            . ' LIMIT ' . max(0, $limit)
+            . ' OFFSET ' . max(0, $offset);
+
+        return Yii::$app->db->createCommand($sql)->queryAll();
+    }
+
+    /**
+     * @param array<int, int|string> $galleryIds
+     */
+    private function buildGalleryPhotoRowsQuery(array $galleryIds): ?Query
+    {
+        $galleryIds = array_values(array_unique(array_filter(array_map('intval', $galleryIds))));
+
+        if (empty($galleryIds)) {
+            return null;
+        }
+
+        $query = (new Query())
+            ->select([
+                'source' => new Expression("'gallery'"),
+                'source_id' => 'gallery_plus_image.id',
+                'content_id' => new Expression('0'),
+                'post_id' => new Expression('0'),
+                'comment_id' => new Expression('0'),
+                'created_at' => 'gallery_plus_image.created_at',
+                'sort_title' => new Expression("COALESCE(NULLIF(gallery_plus_image.title, ''), file.file_name, '')"),
+                'sort_order' => 'gallery_plus_image.sort_order',
+                'created_by' => 'gallery_plus_image.created_by',
+                'gallery_id' => 'gallery_plus_image.gallery_id',
+                'gallery_title' => 'gp_image_gallery.title',
+                'author_last' => 'gp_image_profile.lastname',
+                'author_first' => 'gp_image_profile.firstname',
+                'author_username' => 'gp_image_author.username',
+            ])
+            ->from(['gallery_plus_image' => GalleryImage::tableName()])
+            ->leftJoin(['file' => File::tableName()], 'file.id = gallery_plus_image.file_id')
+            ->leftJoin(['gp_image_gallery' => Gallery::tableName()], 'gp_image_gallery.id = gallery_plus_image.gallery_id')
+            ->leftJoin(['gp_image_author' => User::tableName()], 'gp_image_author.id = gallery_plus_image.created_by')
+            ->leftJoin(['gp_image_profile' => Profile::tableName()], 'gp_image_profile.user_id = gp_image_author.id')
+            ->where(['gallery_plus_image.gallery_id' => $galleryIds]);
+
+        return $this->applyFilters($query, true, false);
+    }
+
+    private function buildStreamPhotoRowsQuery(Space $space): ?Query
+    {
+        // Stream photos have no gallery tags or stored color information.
+        if ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds())) {
+            return null;
+        }
+
+        $readablePosts = Post::find()
+            ->contentContainer($space)
+            ->readable()
+            ->select('post.id');
+
+        $query = (new Query())
+            ->select([
+                'source' => new Expression("'stream'"),
+                'source_id' => 'file.id',
+                'content_id' => 'stream_content.id',
+                'post_id' => 'stream_post.id',
+                'comment_id' => new Expression('0'),
+                'created_at' => 'stream_content.created_at',
+                'sort_title' => new Expression("COALESCE(NULLIF(stream_post.title, ''), file.file_name, '')"),
+                'sort_order' => new Expression('999999'),
+                'created_by' => 'stream_content.created_by',
+                'gallery_id' => new Expression('0'),
+                'gallery_title' => new Expression(':stream_gallery_title', [
+                    ':stream_gallery_title' => Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),
+                ]),
+                'author_last' => 'stream_profile.lastname',
+                'author_first' => 'stream_profile.firstname',
+                'author_username' => 'stream_user.username',
+            ])
+            ->from(['file' => File::tableName()])
+            ->innerJoin(['stream_content' => Content::tableName()], 'stream_content.id = file.content_id')
+            ->innerJoin(['stream_post' => Post::tableName()], 'stream_post.id = stream_content.object_id')
+            ->leftJoin(['stream_user' => User::tableName()], 'stream_user.id = stream_content.created_by')
+            ->leftJoin(['stream_profile' => Profile::tableName()], 'stream_profile.user_id = stream_user.id')
+            ->where(['file.object_model' => Post::class])
+            ->andWhere(['stream_content.object_model' => Post::class])
+            ->andWhere(['stream_content.state' => Content::STATE_PUBLISHED])
+            ->andWhere(['stream_content.stream_channel' => Content::STREAM_CHANNEL_DEFAULT])
+            ->andWhere(['stream_content.archived' => 0])
+            ->andWhere(['file.state' => File::STATE_PUBLISHED])
+            ->andWhere(['like', 'file.mime_type', 'image/'])
+            // Show files rendered by the wall entry: visible attachments or
+            // images embedded in the rich text. Removed uploads stay attached
+            // with show_in_stream = 0 but are no longer referenced in the message.
+            ->andWhere(new Expression(
+                '(file.show_in_stream = 1 OR POSITION(file.guid IN stream_post.message) > 0)',
+            ))
+            ->andWhere(['in', 'stream_post.id', $readablePosts]);
+
+        $keyword = trim((string)$this->keyword);
+        if ($keyword !== '') {
+            $query->andWhere([
+                'or',
+                ['like', 'file.file_name', $keyword],
+                ['like', 'file.title', $keyword],
+                ['like', 'stream_post.title', $keyword],
+                ['like', 'stream_post.message', $keyword],
+            ]);
+        }
+
+        $from = $this->parseDate($this->dateFrom, false);
+        if ($from !== null) {
+            $query->andWhere(['>=', 'stream_content.created_at', $from->format('Y-m-d H:i:s')]);
+        }
+
+        $to = $this->parseDate($this->dateTo, true);
+        if ($to !== null) {
+            $query->andWhere(['<=', 'stream_content.created_at', $to->format('Y-m-d H:i:s')]);
+        }
+
+        if ($this->hasLikes) {
+            $query->andWhere(['exists', $this->relationExistsForContent('stream_content', 'like')]);
+        }
+
+        if ($this->hasComments) {
+            $query->andWhere(['exists', $this->relationExistsForContent('stream_content', 'comment')]);
+        }
+
+        $memberIds = $this->normalizedMemberIds();
+        if (!empty($memberIds)) {
+            $query->andWhere(['stream_content.created_by' => $memberIds]);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param array<int, int|string> $galleryIds
+     */
+    private function buildCommentPhotoRowsQuery(Space $space, array $galleryIds): ?Query
+    {
+        if ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds())) {
+            return null;
+        }
+
+        $galleryIds = array_values(array_unique(array_filter(array_map('intval', $galleryIds))));
+
+        $readablePosts = Post::find()
+            ->contentContainer($space)
+            ->readable()
+            ->select('post.id');
+
+        $accessibleGalleryImages = (new Query())
+            ->select('gallery_plus_image.id')
+            ->from(['gallery_plus_image' => GalleryImage::tableName()])
+            ->where(['gallery_plus_image.gallery_id' => $galleryIds]);
+
+        $query = (new Query())
+            ->select([
+                'source' => new Expression("'comment'"),
+                'source_id' => 'file.id',
+                'content_id' => 'parent_content.id',
+                'post_id' => new Expression('COALESCE(parent_post.id, 0)'),
+                'comment_id' => 'stream_comment.id',
+                'created_at' => 'stream_comment.created_at',
+                'sort_title' => new Expression("COALESCE(NULLIF(parent_post.title, ''), file.file_name, '')"),
+                'sort_order' => new Expression('999999'),
+                'created_by' => 'stream_comment.created_by',
+                'gallery_id' => new Expression('COALESCE(parent_gallery.id, 0)'),
+                'gallery_title' => new Expression('COALESCE(parent_gallery.title, :stream_gallery_title)', [
+                    ':stream_gallery_title' => Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),
+                ]),
+                'author_last' => 'comment_profile.lastname',
+                'author_first' => 'comment_profile.firstname',
+                'author_username' => 'comment_user.username',
+            ])
+            ->from(['file' => File::tableName()])
+            ->innerJoin(['stream_comment' => Comment::tableName()], 'stream_comment.id = file.object_id')
+            ->innerJoin(['parent_content' => Content::tableName()], 'parent_content.id = stream_comment.content_id')
+            ->leftJoin(
+                ['parent_post' => Post::tableName()],
+                'parent_content.object_model = :parent_post_class AND parent_post.id = parent_content.object_id',
+                [':parent_post_class' => Post::class],
+            )
+            ->leftJoin(
+                ['parent_gallery_image' => GalleryImage::tableName()],
+                'parent_content.object_model = :parent_gallery_image_class AND parent_gallery_image.id = parent_content.object_id',
+                [':parent_gallery_image_class' => GalleryImage::class],
+            )
+            ->leftJoin(['parent_gallery' => Gallery::tableName()], 'parent_gallery.id = parent_gallery_image.gallery_id')
+            ->leftJoin(['comment_user' => User::tableName()], 'comment_user.id = stream_comment.created_by')
+            ->leftJoin(['comment_profile' => Profile::tableName()], 'comment_profile.user_id = comment_user.id')
+            ->where(['file.object_model' => Comment::class])
+            ->andWhere(['parent_content.contentcontainer_id' => $space->contentContainerRecord->id])
+            ->andWhere(['parent_content.state' => Content::STATE_PUBLISHED])
+            ->andWhere(['parent_content.stream_channel' => Content::STREAM_CHANNEL_DEFAULT])
+            ->andWhere(['parent_content.archived' => 0])
+            ->andWhere(['file.state' => File::STATE_PUBLISHED])
+            ->andWhere(['like', 'file.mime_type', 'image/'])
+            // Same rule as posts: ignore uploads removed from the comment editor.
+            ->andWhere(new Expression(
+                '(file.show_in_stream = 1 OR POSITION(file.guid IN stream_comment.message) > 0)',
+            ))
+            ->andWhere([
+                'or',
+                [
+                    'and',
+                    ['parent_content.object_model' => Post::class],
+                    ['in', 'parent_content.object_id', $readablePosts],
+                ],
+                [
+                    'and',
+                    ['parent_content.object_model' => GalleryImage::class],
+                    ['in', 'parent_content.object_id', $accessibleGalleryImages],
+                ],
+            ]);
+
+        $keyword = trim((string)$this->keyword);
+        if ($keyword !== '') {
+            $query->andWhere([
+                'or',
+                ['like', 'file.file_name', $keyword],
+                ['like', 'file.title', $keyword],
+                ['like', 'stream_comment.message', $keyword],
+                ['like', 'parent_post.title', $keyword],
+                ['like', 'parent_post.message', $keyword],
+            ]);
+        }
+
+        $from = $this->parseDate($this->dateFrom, false);
+        if ($from !== null) {
+            $query->andWhere(['>=', 'stream_comment.created_at', $from->format('Y-m-d H:i:s')]);
+        }
+
+        $to = $this->parseDate($this->dateTo, true);
+        if ($to !== null) {
+            $query->andWhere(['<=', 'stream_comment.created_at', $to->format('Y-m-d H:i:s')]);
+        }
+
+        if ($this->hasLikes) {
+            $query->andWhere(['exists', $this->relationExistsForContent('parent_content', 'like')]);
+        }
+
+        if ($this->hasComments) {
+            $query->andWhere(['exists', $this->relationExistsForContent('parent_content', 'comment')]);
+        }
+
+        $memberIds = $this->normalizedMemberIds();
+        if (!empty($memberIds)) {
+            $query->andWhere(['stream_comment.created_by' => $memberIds]);
+        }
+
+        return $query;
+    }
+
+    private function buildPhotoOrderSql(): string
+    {
+        $parts = [];
+
+        if ($this->group === 'author') {
+            $parts[] = 'author_last ASC';
+            $parts[] = 'author_first ASC';
+            $parts[] = 'author_username ASC';
+            $parts[] = 'created_by ASC';
+        } elseif ($this->group === 'gallery') {
+            $parts[] = 'gallery_title ASC';
+            $parts[] = 'gallery_id ASC';
+        }
+
+        switch ($this->sort) {
+            case 'created_asc':
+                $parts[] = 'created_at ASC';
+                $parts[] = 'source_id ASC';
+                break;
+
+            case 'title_asc':
+                $parts[] = 'sort_title ASC';
+                $parts[] = 'source_id ASC';
+                break;
+
+            case 'title_desc':
+                $parts[] = 'sort_title DESC';
+                $parts[] = 'source_id DESC';
+                break;
+
+            case 'sort_order':
+                $parts[] = 'sort_order ASC';
+                $parts[] = 'created_at DESC';
+                $parts[] = 'source_id DESC';
+                break;
+
+            case 'created_desc':
+            default:
+                $parts[] = 'created_at DESC';
+                $parts[] = 'source_id DESC';
+                break;
+        }
+
+        $parts[] = 'source ASC';
+
+        return implode(', ', $parts);
+    }
+
+    private function relationExistsForContent(string $contentAlias, string $table): Query
+    {
+        return (new Query())
+            ->select('stream_relation.id')
+            ->from(['stream_relation' => $table])
+            ->where('stream_relation.content_id = ' . $contentAlias . '.id');
+    }
+
+    /**
      * @return array<string, int>
      */
     private function buildGroupOrder(): array
@@ -177,11 +528,13 @@ class GalleryImageSearch extends Model
         }
     }
 
-    private function applyFilters($query, bool $applyMemberFilter)
+    private function applyFilters($query, bool $applyMemberFilter, bool $joinFile = true)
     {
         if ($this->keyword !== null && trim($this->keyword) !== '') {
             $keyword = trim($this->keyword);
-            $query->innerJoinWith(['file'], false);
+            if ($joinFile) {
+                $query->innerJoinWith(['file'], false);
+            }
             $query->andWhere([
                 'or',
                 ['like', 'file.file_name', $keyword],

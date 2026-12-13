@@ -2,11 +2,14 @@
 
 namespace humhub\modules\gallery_plus\controllers;
 
+use humhub\modules\comment\models\Comment;
 use humhub\modules\comment\services\CommentListService;
 use humhub\modules\content\components\ContentContainerController;
 use humhub\modules\content\models\Content;
 use humhub\modules\content\services\ContentTagService;
+use humhub\modules\file\models\File;
 use humhub\modules\file\models\FileUpload;
+use humhub\modules\post\models\Post;
 use humhub\modules\gallery_plus\components\ImageBlackWhiteDetector;
 use humhub\modules\gallery_plus\components\ImageExif;
 use humhub\modules\gallery_plus\components\ImageVariant;
@@ -24,6 +27,7 @@ use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
 use humhub\modules\user\models\User;
 use Yii;
+use yii\db\Query;
 use yii\helpers\Url;
 use yii\web\HttpException;
 use yii\web\Response;
@@ -1002,44 +1006,30 @@ class GalleryController extends ContentContainerController
         $search->load(Yii::$app->request->get());
 
         $galleryIds = $this->accessibleGalleryIds($space, $user);
-        $query = $search->buildForGalleries($galleryIds);
-        $images = $query
-            ->with(['creator', 'content', 'file', 'gallery'])
-            ->limit(self::ALL_IMAGES_PAGE_SIZE + 1)
-            ->all();
-        $hasMore = count($images) > self::ALL_IMAGES_PAGE_SIZE;
+        $rows = $search->fetchAllPhotosPage($space, $galleryIds, 0, self::ALL_IMAGES_PAGE_SIZE + 1);
+        $hasMore = count($rows) > self::ALL_IMAGES_PAGE_SIZE;
 
         if ($hasMore) {
-            array_pop($images);
+            array_pop($rows);
         }
 
-        GalleryImage::preloadTags($images);
-        $imageItems = GalleryImageItems::buildForAllImages($images, $space, null, $search->group);
-        $lastAuthorId = 0;
-
-        if (!empty($images)) {
-            $lastImage = $images[count($images) - 1];
-
-            if ($search->group === 'author') {
-                $lastAuthorId = (int)($lastImage->created_by ?? 0);
-            } elseif ($search->group === 'gallery') {
-                $lastAuthorId = (int)($lastImage->gallery_id ?? 0);
-            }
-        }
+        [$entries, $galleryImages] = $this->buildAllPhotoEntries($rows);
+        GalleryImage::preloadTags($galleryImages);
+        $imageItems = GalleryImageItems::buildPhotoEntries($entries, $space, null, $search->group);
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Toutes les photos');
 
         return $this->render('all-images', [
             'space' => $space,
             'search' => $search,
-            'images' => $images,
+            'images' => $galleryImages,
             'imageItems' => $imageItems,
-            'lastAuthorId' => $lastAuthorId,
-            'memberOptions' => $this->imageMemberOptions($galleryIds),
+            'lastAuthorId' => $this->lastPhotoGroupValue($rows, $search->group),
+            'memberOptions' => $this->imageMemberOptions($galleryIds, $space),
             'genreTagOptions' => GalleryImageTag::getOptions('genre'),
             'filtered' => $search->hasFilters(),
             'hasMore' => $hasMore,
-            'nextOffset' => count($images),
+            'nextOffset' => count($rows),
             'csrf' => Yii::$app->request->csrfToken,
             'csrfParam' => Yii::$app->request->csrfParam,
         ]);
@@ -1056,19 +1046,16 @@ class GalleryController extends ContentContainerController
         $offset = max(0, (int)Yii::$app->request->get('offset', 0));
 
         $galleryIds = $this->accessibleGalleryIds($space, $user);
-        $query = $search->buildForGalleries($galleryIds);
-        $images = $query
-            ->with(['creator', 'content', 'file', 'gallery'])
-            ->limit(self::ALL_IMAGES_PAGE_SIZE + 1)
-            ->offset($offset)
-            ->all();
-        $hasMore = count($images) > self::ALL_IMAGES_PAGE_SIZE;
+        $rows = $search->fetchAllPhotosPage($space, $galleryIds, $offset, self::ALL_IMAGES_PAGE_SIZE + 1);
+        $hasMore = count($rows) > self::ALL_IMAGES_PAGE_SIZE;
 
         if ($hasMore) {
-            array_pop($images);
+            array_pop($rows);
         }
 
-        GalleryImage::preloadTags($images);
+        [$entries, $galleryImages] = $this->buildAllPhotoEntries($rows);
+        GalleryImage::preloadTags($galleryImages);
+
         $lastAuthorParam = Yii::$app->request->get('lastAuthorId', null);
         $lastGroupValue = $lastAuthorParam !== null && $lastAuthorParam !== ''
             ? (int)$lastAuthorParam
@@ -1076,18 +1063,7 @@ class GalleryController extends ContentContainerController
         $lastGroupKey = $lastGroupValue !== null && $search->group !== 'none'
             ? $search->group . ':' . $lastGroupValue
             : null;
-        $items = GalleryImageItems::buildForAllImages($images, $space, $lastGroupKey, $search->group);
-        $newLastAuthorId = 0;
-
-        if (!empty($images)) {
-            $lastImage = $images[count($images) - 1];
-
-            if ($search->group === 'author') {
-                $newLastAuthorId = (int)($lastImage->created_by ?? 0);
-            } elseif ($search->group === 'gallery') {
-                $newLastAuthorId = (int)($lastImage->gallery_id ?? 0);
-            }
-        }
+        $items = GalleryImageItems::buildPhotoEntries($entries, $space, $lastGroupKey, $search->group);
 
         $html = '';
 
@@ -1098,8 +1074,8 @@ class GalleryController extends ContentContainerController
         return [
             'html' => $html,
             'hasMore' => $hasMore,
-            'nextOffset' => $offset + count($images),
-            'lastAuthorId' => $newLastAuthorId,
+            'nextOffset' => $offset + count($rows),
+            'lastAuthorId' => $this->lastPhotoGroupValue($rows, $search->group),
         ];
     }
 
@@ -1115,21 +1091,198 @@ class GalleryController extends ContentContainerController
     }
 
     /**
+     * Hydrate the ordered photo rows returned by GalleryImageSearch.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array{0: array<int, array<string, mixed>>, 1: GalleryImage[]}
+     */
+    private function buildAllPhotoEntries(array $rows): array
+    {
+        $galleryImageIds = [];
+        $fileIds = [];
+        $postIds = [];
+        $contentIds = [];
+        $commentIds = [];
+
+        foreach ($rows as $row) {
+            if (($row['source'] ?? '') === 'gallery') {
+                $galleryImageIds[] = (int)$row['source_id'];
+            } elseif (in_array($row['source'] ?? '', ['stream', 'comment'], true)) {
+                $fileIds[] = (int)$row['source_id'];
+                $postIds[] = (int)($row['post_id'] ?? 0);
+                $contentIds[] = (int)($row['content_id'] ?? 0);
+                $commentIds[] = (int)($row['comment_id'] ?? 0);
+            }
+        }
+
+        $galleryImageIds = array_values(array_unique(array_filter($galleryImageIds)));
+        $fileIds = array_values(array_unique(array_filter($fileIds)));
+        $postIds = array_values(array_unique(array_filter($postIds)));
+        $contentIds = array_values(array_unique(array_filter($contentIds)));
+        $commentIds = array_values(array_unique(array_filter($commentIds)));
+
+        $galleryImages = empty($galleryImageIds)
+            ? []
+            : GalleryImage::find()
+                ->with(['creator.profile', 'content', 'file', 'gallery'])
+                ->where(['id' => $galleryImageIds])
+                ->indexBy('id')
+                ->all();
+        $files = empty($fileIds)
+            ? []
+            : File::find()->where(['id' => $fileIds])->indexBy('id')->all();
+        $posts = empty($postIds)
+            ? []
+            : Post::find()->where(['id' => $postIds])->indexBy('id')->all();
+        $contents = empty($contentIds)
+            ? []
+            : Content::find()
+                ->with(['createdBy.profile'])
+                ->where(['id' => $contentIds])
+                ->indexBy('id')
+                ->all();
+        $comments = empty($commentIds)
+            ? []
+            : Comment::find()
+                ->with(['createdBy.profile'])
+                ->where(['id' => $commentIds])
+                ->indexBy('id')
+                ->all();
+
+        $entries = [];
+
+        foreach ($rows as $row) {
+            if (($row['source'] ?? '') === 'gallery') {
+                $image = $galleryImages[(int)$row['source_id']] ?? null;
+
+                if ($image !== null) {
+                    $entries[] = ['type' => 'gallery', 'image' => $image];
+                }
+            } elseif (in_array($row['source'] ?? '', ['stream', 'comment'], true)) {
+                $file = $files[(int)$row['source_id']] ?? null;
+                $content = $contents[(int)($row['content_id'] ?? 0)] ?? null;
+                $post = $posts[(int)($row['post_id'] ?? 0)] ?? null;
+                $comment = $comments[(int)($row['comment_id'] ?? 0)] ?? null;
+
+                if ($file !== null && $content !== null) {
+                    $entries[] = [
+                        'type' => 'stream',
+                        'file' => $file,
+                        'content' => $content,
+                        'post' => $post,
+                        'comment' => $comment,
+                        'gallery_id' => (int)($row['gallery_id'] ?? 0),
+                        'gallery_title' => (string)($row['gallery_title'] ?? ''),
+                    ];
+                }
+            }
+        }
+
+        return [$entries, array_values($galleryImages)];
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     */
+    private function lastPhotoGroupValue(array $rows, string $group): int
+    {
+        if (empty($rows) || $group === 'none') {
+            return 0;
+        }
+
+        $last = $rows[count($rows) - 1];
+
+        return $group === 'author'
+            ? (int)($last['created_by'] ?? 0)
+            : (int)($last['gallery_id'] ?? 0);
+    }
+
+    /**
      * @param int[] $galleryIds
      * @return array<int, string>
      */
-    private function imageMemberOptions(array $galleryIds): array
+    private function imageMemberOptions(array $galleryIds, Space $space): array
     {
-        if (empty($galleryIds)) {
-            return [];
+        $memberIds = [];
+
+        if (!empty($galleryIds)) {
+            $memberIds = GalleryImage::find()
+                ->select('created_by')
+                ->where(['gallery_id' => $galleryIds])
+                ->andWhere(['not', ['created_by' => null]])
+                ->distinct()
+                ->column();
         }
 
-        $memberIds = GalleryImage::find()
-            ->select('created_by')
-            ->where(['gallery_id' => $galleryIds])
-            ->andWhere(['not', ['created_by' => null]])
+        $readablePosts = Post::find()
+            ->contentContainer($space)
+            ->readable()
+            ->select('post.id');
+        $streamMemberIds = (new Query())
+            ->select('content.created_by')
+            ->from(['file' => File::tableName()])
+            ->innerJoin(['content' => Content::tableName()], 'content.id = file.content_id')
+            ->innerJoin(['post' => Post::tableName()], 'post.id = content.object_id')
+            ->where([
+                'file.object_model' => Post::class,
+                'content.object_model' => Post::class,
+                'content.state' => Content::STATE_PUBLISHED,
+                'content.stream_channel' => Content::STREAM_CHANNEL_DEFAULT,
+                'content.archived' => 0,
+                'file.state' => File::STATE_PUBLISHED,
+            ])
+            ->andWhere(['in', 'content.object_id', $readablePosts])
+            ->andWhere(['like', 'file.mime_type', 'image/'])
+            ->andWhere('(file.show_in_stream = 1 OR POSITION(file.guid IN post.message) > 0)')
+            ->andWhere(['not', ['content.created_by' => null]])
             ->distinct()
             ->column();
+
+        $commentReadablePosts = Post::find()
+            ->contentContainer($space)
+            ->readable()
+            ->select('post.id');
+        $commentGalleryImages = (new Query())
+            ->select('gallery_plus_image.id')
+            ->from(['gallery_plus_image' => GalleryImage::tableName()])
+            ->where(['gallery_plus_image.gallery_id' => $galleryIds]);
+        $commentMemberIds = (new Query())
+            ->select('stream_comment.created_by')
+            ->from(['file' => File::tableName()])
+            ->innerJoin(['stream_comment' => Comment::tableName()], 'stream_comment.id = file.object_id')
+            ->innerJoin(['parent_content' => Content::tableName()], 'parent_content.id = stream_comment.content_id')
+            ->where([
+                'file.object_model' => Comment::class,
+                'file.state' => File::STATE_PUBLISHED,
+                'parent_content.contentcontainer_id' => $space->contentContainerRecord->id,
+                'parent_content.state' => Content::STATE_PUBLISHED,
+                'parent_content.stream_channel' => Content::STREAM_CHANNEL_DEFAULT,
+                'parent_content.archived' => 0,
+            ])
+            ->andWhere([
+                'or',
+                [
+                    'and',
+                    ['parent_content.object_model' => Post::class],
+                    ['in', 'parent_content.object_id', $commentReadablePosts],
+                ],
+                [
+                    'and',
+                    ['parent_content.object_model' => GalleryImage::class],
+                    ['in', 'parent_content.object_id', $commentGalleryImages],
+                ],
+            ])
+            ->andWhere(['like', 'file.mime_type', 'image/'])
+            ->andWhere('(file.show_in_stream = 1 OR POSITION(file.guid IN stream_comment.message) > 0)')
+            ->andWhere(['not', ['stream_comment.created_by' => null]])
+            ->distinct()
+            ->column();
+
+        $memberIds = array_values(array_unique(array_filter(array_merge(
+            (array)$memberIds,
+            (array)$streamMemberIds,
+            (array)$commentMemberIds,
+        ))));
 
         return GallerySearch::getMemberOptions($memberIds);
     }

@@ -3,16 +3,21 @@
 namespace humhub\modules\gallery_plus\widgets;
 
 use humhub\helpers\Html;
+use humhub\modules\comment\models\Comment;
 use humhub\modules\comment\widgets\CommentLink;
+use humhub\modules\content\models\Content;
 use humhub\modules\content\widgets\ContentObjectLinks;
+use humhub\modules\file\converter\PreviewImage;
+use humhub\modules\file\models\File;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
+use humhub\modules\post\models\Post;
 use humhub\modules\space\models\Space;
 use Yii;
 
 /**
- * Builds ImageGrid items for gallery images. Shared by the gallery view and the
- * space-wide image overview.
+ * Builds ImageGrid items for gallery images and images posted in the space
+ * stream. Shared by the gallery view and the space-wide photo overview.
  */
 class GalleryImageItems
 {
@@ -65,29 +70,49 @@ class GalleryImageItems
     }
 
     /**
-     * Build the space-wide image list with an optional full-width group separator.
+     * Build the space-wide photo list with an optional full-width group separator.
      *
-     * @param GalleryImage[] $images
+     * @param array<int, array{
+     *     type: string,
+     *     image?: GalleryImage,
+     *     file?: File,
+     *     content?: Content,
+     *     post?: Post|null,
+     *     comment?: Comment|null,
+     *     gallery_id?: int,
+     *     gallery_title?: string
+     * }> $entries
      * @return array<int, array<string, mixed>>
      */
-    public static function buildForAllImages(
-        array $images,
+    public static function buildPhotoEntries(
+        array $entries,
         Space $space,
         ?string $lastGroupKey = null,
-        string $group = 'author',
+        string $group = 'none',
     ): array {
         $items = [];
         $currentGroupKey = $lastGroupKey;
 
-        foreach ($images as $image) {
-            $groupInfo = self::imageGroup($image, $group);
+        foreach ($entries as $entry) {
+            $groupInfo = self::entryGroup($entry, $group);
 
             if ($groupInfo !== null && $groupInfo['key'] !== $currentGroupKey) {
                 $items[] = self::sectionItem($groupInfo['label']);
                 $currentGroupKey = $groupInfo['key'];
             }
 
-            $item = self::buildItem($image, $space, null, null, false, null, true);
+            if ($entry['type'] === 'gallery' && isset($entry['image'])) {
+                $item = self::buildItem($entry['image'], $space, null, null, false, null, true);
+            } elseif ($entry['type'] === 'stream' && isset($entry['file'], $entry['content'])) {
+                $item = self::buildStreamItem(
+                    $entry['file'],
+                    $entry['content'],
+                    $entry['post'] ?? null,
+                    $entry['comment'] ?? null,
+                );
+            } else {
+                $item = null;
+            }
 
             if ($item !== null) {
                 $items[] = $item;
@@ -95,6 +120,61 @@ class GalleryImageItems
         }
 
         return $items;
+    }
+
+    /**
+     * @param array{type: string, image?: GalleryImage, file?: File, post?: Post} $entry
+     * @return array{key: string, label: string}|null
+     */
+    private static function entryGroup(array $entry, string $group): ?array
+    {
+        if ($group === 'author') {
+            if ($entry['type'] === 'gallery' && isset($entry['image'])) {
+                $author = $entry['image']->creator;
+
+                return [
+                    'key' => 'author:' . (int)($entry['image']->created_by ?? 0),
+                    'label' => $author !== null
+                        ? $author->displayName
+                        : Yii::t('GalleryPlusModule.base', 'Auteur inconnu'),
+                ];
+            }
+
+            if ($entry['type'] === 'stream' && isset($entry['content'])) {
+                $comment = $entry['comment'] ?? null;
+                $author = $comment !== null
+                    ? $comment->createdBy
+                    : $entry['content']->createdBy;
+                $authorId = $comment !== null
+                    ? (int)($comment->created_by ?? 0)
+                    : (int)($entry['content']->created_by ?? 0);
+
+                return [
+                    'key' => 'author:' . $authorId,
+                    'label' => $author !== null
+                        ? $author->displayName
+                        : Yii::t('GalleryPlusModule.base', 'Auteur inconnu'),
+                ];
+            }
+        }
+
+        if ($group === 'gallery') {
+            if ($entry['type'] === 'gallery' && isset($entry['image'])) {
+                return self::imageGroup($entry['image'], $group);
+            }
+
+            $galleryId = (int)($entry['gallery_id'] ?? 0);
+            $galleryTitle = (string)($entry['gallery_title'] ?? '');
+
+            return [
+                'key' => 'gallery:' . $galleryId,
+                'label' => $galleryTitle !== ''
+                    ? $galleryTitle
+                    : Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),
+            ];
+        }
+
+        return null;
     }
 
     /**
@@ -141,6 +221,90 @@ class GalleryImageItems
     /**
      * @return array<string, mixed>|null
      */
+    private static function buildStreamItem(
+        File $file,
+        Content $content,
+        ?Post $post,
+        ?Comment $comment,
+    ): ?array {
+        $preview = new PreviewImage();
+
+        if (!$preview->applyFile($file)) {
+            return null;
+        }
+
+        $isComment = $comment !== null;
+        $author = $isComment ? $comment->createdBy : $content->createdBy;
+        $fileName = (string)$file->file_name;
+        $postTitle = $post !== null ? trim((string)$post->title) : '';
+        $displayName = $postTitle !== '' ? $postTitle : $fileName;
+        $createdAt = $isComment ? $comment->created_at : $content->created_at;
+        $dateText = $createdAt !== null
+            ? Yii::$app->formatter->asDate($createdAt, 'short')
+            : '';
+        $label = $isComment
+            ? Yii::t('GalleryPlusModule.base', 'Commentaire')
+            : Yii::t('GalleryPlusModule.base', 'Fil d’actualité');
+
+        $meta = '<div class="gp-grid__meta-gallery">'
+            . $label
+            . '</div>'
+            . '<div class="gp-grid__meta-title">' . Html::encode($fileName) . '</div>';
+
+        if ($dateText !== '') {
+            $meta .= '<div class="gp-grid__meta-date">' . Html::encode($dateText) . '</div>';
+        }
+
+        $menu = [];
+        $menu[] = $isComment
+            ? [
+                'label' => Yii::t('GalleryPlusModule.base', 'Ouvrir le commentaire'),
+                'icon' => 'fa-external-link',
+                'url' => $comment->getUrl(),
+            ]
+            : [
+                'label' => Yii::t('GalleryPlusModule.base', 'Ouvrir la publication'),
+                'icon' => 'fa-external-link',
+                'url' => $content->getUrl(),
+            ];
+
+        return [
+            'id' => 'stream-' . $file->id,
+            'title' => $displayName,
+            'galleryTitle' => '',
+            'caption' => true,
+            'captionTitle' => $postTitle,
+            'captionTitleFallback' => false,
+            'captionSubtitle' => $author !== null ? $author->displayName : '',
+            'imageUrl' => $preview->getUrl(),
+            'viewerUrl' => $file->getUrl(),
+            'viewerFullUrl' => $file->getUrl(),
+            'ratio' => self::streamFileRatio($file),
+            'alt' => $fileName,
+            'meta' => $meta,
+            'menu' => $menu,
+            'addons' => '',
+        ];
+    }
+
+    private static function streamFileRatio(File $file): float
+    {
+        try {
+            $size = @getimagesizefromstring($file->store->getContent());
+
+            if (is_array($size) && ($size[0] ?? 0) > 0 && ($size[1] ?? 0) > 0) {
+                return (float)$size[0] / (float)$size[1];
+            }
+        } catch (\Throwable $e) {
+            // Fall back to a square ratio when the image cannot be read.
+        }
+
+        return 1.0;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
     private static function buildItem(
         GalleryImage $image,
         Space $space,
@@ -167,6 +331,14 @@ class GalleryImageItems
         $menu = [];
         $isOwner = $gallery->canManageContent();
         $canOperate = $gallery->canOperate();
+
+        if ($includeGallery) {
+            $menu[] = [
+                'label' => Yii::t('GalleryPlusModule.base', 'Ouvrir la galerie'),
+                'icon' => 'fa-external-link',
+                'url' => $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]),
+            ];
+        }
 
         if ($manageMode && $image->canEditImage(null, $gallery)) {
             $menu[] = [
