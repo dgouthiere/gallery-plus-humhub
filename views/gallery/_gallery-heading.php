@@ -6,11 +6,13 @@ use humhub\modules\gallery_plus\models\Gallery;
 /* @var $gallery Gallery */
 /* @var $titleTag string */
 /* @var $showDescription bool */
+/* @var $showCover bool */
 
 $titleTag = $titleTag ?? 'h1';
 $titleTag = in_array($titleTag, ['h1', 'h2', 'h3'], true) ? $titleTag : 'h1';
 $showDescription = $showDescription ?? true;
-$cover = $gallery->getDisplayedCoverImage();
+$showCover = $showCover ?? true;
+$cover = $showCover ? $gallery->getDisplayedCoverImage() : null;
 $coverRatio = $cover !== null ? number_format($cover->getRatio(), 4, '.', '') : '1';
 $creator = $gallery->creator;
 $authorName = $creator !== null ? trim((string)$creator->displayName) : '';
@@ -28,7 +30,7 @@ $authorName = $creator !== null ? trim((string)$creator->displayName) : '';
             <?php endif; ?>
         </div>
 
-        <?php if ($cover !== null): ?>
+        <?php if ($showCover && $cover !== null): ?>
             <span
                 class="gp-gallery-heading__cover"
                 style="--gp-gallery-cover-ratio: <?= $coverRatio ?>;"

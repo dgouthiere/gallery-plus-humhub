@@ -75,10 +75,6 @@
         var resetUrl = container.dataset.gpBoardResetUrl || '';
         var csrf = container.dataset.gpBoardCsrf || '';
         var csrfParam = container.dataset.gpBoardCsrfParam || '_csrf';
-        var formatKeepTitle = container.dataset.gpBoardFormatKeepTitle || 'Nouveau format';
-        var formatKeepBody = container.dataset.gpBoardFormatKeepBody || 'Nouveau format : {format}. Conserver ce format ?';
-        var formatKeepOk = container.dataset.gpBoardFormatKeepOk || 'Conserver';
-        var formatRevertText = container.dataset.gpBoardFormatRevert || 'Revenir à l’ancien format';
         var resetConfirmTitle = container.dataset.gpBoardResetConfirmTitle || 'Réinitialiser la planche';
         var resetConfirmBody = container.dataset.gpBoardResetConfirmBody || 'La composition enregistrée sera effacée. Continuer ?';
         var resetConfirmOk = container.dataset.gpBoardResetConfirmOk || 'Réinitialiser';
@@ -93,8 +89,6 @@
         var presetSelect = container.querySelector('[data-gp-board-preset]');
         var widthInput = container.querySelector('[data-gp-board-width]');
         var heightInput = container.querySelector('[data-gp-board-height]');
-        var dpiInput = container.querySelector('[data-gp-board-dpi]');
-        var applyFormatButton = container.querySelector('[data-gp-board-apply-format]');
         var undoButton = container.querySelector('[data-gp-board-undo]');
         var redoButton = container.querySelector('[data-gp-board-redo]');
         var newButton = container.querySelector('[data-gp-board-new]');
@@ -243,8 +237,6 @@
         var formatApplyTimer = null;
         var panRaf = null;
         var stageMetrics = {width: 0, height: 0, grid: 0};
-        var formatDecisionActive = false;
-        var formatDecisionCard = null;
         var textDefaults = {
             fontFamily: textFonts[0],
             fontSize: 32,
@@ -1124,10 +1116,6 @@
                 loadingOverlay.classList.toggle('d-none', !isLoading);
             }
 
-            if (applyFormatButton) {
-                applyFormatButton.disabled = isLoading;
-            }
-
             if (saveButton) {
                 saveButton.disabled = isLoading;
             }
@@ -1152,13 +1140,13 @@
                 modal = null;
             }
 
-            if (modal && modal.globalConfirm && typeof modal.confirm === 'function') {
+            if (modal && typeof modal.confirm === 'function') {
                 return modal.confirm(options).then(function (confirmed) {
                     return !!confirmed;
                 });
             }
 
-            return Promise.resolve(window.confirm(options.body || ''));
+            return Promise.resolve(false);
         }
 
         function clearGuides() {
@@ -2989,186 +2977,6 @@
             container.dataset.gpBoardDirty = '1';
         }
 
-        function showFormatDecision(previousFormat, previousFabric, previousDirty, widthCm, heightCm, isMax) {
-            hideFormatDecision();
-
-            formatDecisionActive = true;
-            applyFormatButton.disabled = true;
-            setBackLinkDisabled(true);
-            [newButton, saveButton, exportButton].forEach(function (button) {
-                if (button) {
-                    button.disabled = true;
-                }
-            });
-            container.classList.add('gp-board--format-decision');
-
-            var card = document.createElement('div');
-            card.className = 'gp-board-format-decision';
-            card.setAttribute('data-gp-board-format-decision', '1');
-
-            var formatLabel = (isMax ? 'Max — ' : '')
-                + String(widthCm).replace('.', ',')
-                + ' × '
-                + String(heightCm).replace('.', ',')
-                + ' cm';
-            var text = document.createElement('div');
-            text.className = 'gp-board-format-decision__text';
-
-            var title = document.createElement('div');
-            title.className = 'gp-board-format-decision__title';
-            title.textContent = formatKeepTitle.replace('{format}', formatLabel);
-
-            var hint = document.createElement('div');
-            hint.className = 'gp-board-format-decision__hint';
-            hint.textContent = formatKeepBody;
-
-            text.appendChild(title);
-            text.appendChild(hint);
-
-            var actions = document.createElement('div');
-            actions.className = 'gp-board-format-decision__actions';
-
-            var revertButton = document.createElement('button');
-            revertButton.type = 'button';
-            revertButton.className = 'btn btn-light btn-sm';
-            revertButton.textContent = formatRevertText;
-            revertButton.setAttribute('data-gp-format-revert', '1');
-
-            var keepButton = document.createElement('button');
-            keepButton.type = 'button';
-            keepButton.className = 'btn btn-primary btn-sm';
-            keepButton.textContent = formatKeepOk;
-            keepButton.setAttribute('data-gp-format-keep', '1');
-
-            actions.appendChild(revertButton);
-            actions.appendChild(keepButton);
-            card.appendChild(text);
-            card.appendChild(actions);
-            container.appendChild(card);
-            formatDecisionCard = card;
-
-            var editListener = function (event) {
-                if (event && event.target && event.target.gpGuide) {
-                    return;
-                }
-
-                resolveFormatDecision(true);
-            };
-
-            var detachEditListeners = function () {
-                canvas.off('object:added', editListener);
-                canvas.off('object:removed', editListener);
-                canvas.off('object:modified', editListener);
-                canvas.off('text:editing:exited', editListener);
-            };
-
-            var resolveFormatDecision = function (keep) {
-                if (!formatDecisionActive) {
-                    return;
-                }
-
-                detachEditListeners();
-                hideFormatDecision();
-
-                if (!keep) {
-                    revertFormat(previousFormat, previousFabric, previousDirty);
-                }
-            };
-
-            revertButton.addEventListener('click', function () {
-                resolveFormatDecision(false);
-            });
-
-            keepButton.addEventListener('click', function () {
-                resolveFormatDecision(true);
-            });
-
-            canvas.on('object:added', editListener);
-            canvas.on('object:removed', editListener);
-            canvas.on('object:modified', editListener);
-            canvas.on('text:editing:exited', editListener);
-
-            container.dispatchEvent(new CustomEvent('gp:board:format-decision', {
-                bubbles: true,
-                detail: {active: true}
-            }));
-        }
-
-        function hideFormatDecision() {
-            if (formatDecisionCard && formatDecisionCard.parentNode) {
-                formatDecisionCard.parentNode.removeChild(formatDecisionCard);
-            }
-
-            formatDecisionCard = null;
-            formatDecisionActive = false;
-            applyFormatButton.disabled = false;
-            setBackLinkDisabled(false);
-            [newButton, saveButton, exportButton].forEach(function (button) {
-                if (button) {
-                    button.disabled = false;
-                }
-            });
-            container.classList.remove('gp-board--format-decision');
-
-            container.dispatchEvent(new CustomEvent('gp:board:format-decision', {
-                bubbles: true,
-                detail: {active: false}
-            }));
-        }
-
-        function setBackLinkDisabled(disabled) {
-            if (!backLink) {
-                return;
-            }
-
-            backLink.classList.toggle('disabled', disabled);
-            backLink.setAttribute('aria-disabled', disabled ? 'true' : 'false');
-
-            if (disabled) {
-                backLink.setAttribute('tabindex', '-1');
-            } else {
-                backLink.removeAttribute('tabindex');
-            }
-        }
-
-        function revertFormat(previousFormat, previousFabric, previousDirty) {
-            format.widthCm = previousFormat.widthCm;
-            format.heightCm = previousFormat.heightCm;
-            format.dpi = previousFormat.dpi;
-            format.canvasWidth = previousFormat.canvasWidth;
-            format.canvasHeight = previousFormat.canvasHeight;
-            format.preset = previousFormat.preset || null;
-
-            widthInput.value = String(format.widthCm);
-            heightInput.value = String(format.heightCm);
-
-            setBoardSize(previousFormat.canvasWidth, previousFormat.canvasHeight);
-            canvas.setBackgroundColor(null);
-            isRestoring = true;
-
-            canvas.loadFromJSON(previousFabric, function () {
-                isRestoring = false;
-                canvas.setBackgroundColor(null);
-                prepareImageObjects();
-                canvas.renderAll();
-
-                history = [];
-                historyIndex = -1;
-                pushHistory();
-                syncPresetFromFormat();
-                updateToolbar();
-                fitCanvasDisplay(true);
-                scheduleRenderScale();
-                scheduleImageLevels(0);
-
-                if (previousDirty) {
-                    container.dataset.gpBoardDirty = '1';
-                } else {
-                    delete container.dataset.gpBoardDirty;
-                }
-            });
-        }
-
         function openCrop(imageObject) {
             var image = imageMap[String(imageObject.gpImageId)];
 
@@ -4154,13 +3962,9 @@
             });
         });
 
-        if (applyFormatButton) {
-            applyFormatButton.addEventListener('click', applyFormat);
-        }
-
         if (backLink) {
             backLink.addEventListener('click', function (event) {
-                if (formatDecisionActive || container.dataset.gpBoardDirty !== '1') {
+                if (container.dataset.gpBoardDirty !== '1') {
                     return;
                 }
 

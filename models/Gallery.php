@@ -36,6 +36,7 @@ class Gallery extends ContentActiveRecord
     public const VISIBILITY_DRAFT = 0;
     public const VISIBILITY_MEMBERS = 1;
     public const VISIBILITY_PUBLIC = 2;
+    public const BOARD_LAYOUT_MAX_BYTES = 5000000;
 
     public $wallEntryClass = GalleryWallEntry::class;
     public $autoAddToWall = false;

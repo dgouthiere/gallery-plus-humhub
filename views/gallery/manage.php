@@ -28,7 +28,6 @@ if ($canOperate && $boardEnabled && $tab === 'board') {
 }
 
 $viewUrl = $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]);
-$manageUrl = $space->createUrl('/gallery_plus/gallery/manage', ['id' => $gallery->id]);
 
 $tabs = ['photos' => Yii::t('GalleryPlusModule.base', 'Photos')];
 
@@ -119,7 +118,7 @@ $roleVariant = $isOwner ? 'owner' : ($canOperate ? 'admin' : 'contributor');
             <?= $this->render('_manage-board', [
                 'gallery' => $gallery,
                 'space' => $space,
-                'manageUrl' => $manageUrl,
+                'boardData' => $boardData,
             ]) ?>
         <?php elseif ($tab === 'publication' && $isOwner): ?>
             <?= $this->render('_manage-publication', [

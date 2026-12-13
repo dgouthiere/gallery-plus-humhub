@@ -3,12 +3,12 @@
 
     var overlay = null;
     var exported = false;
+    var saved = false;
     var galleryUrl = '';
     var boardUrl = '';
     var currentFragmentUrl = '';
     var fragments = {};
     var closePending = false;
-    var formatDecisionActive = false;
     var autoOpenAttempts = 0;
 
     function fragmentRequest(url) {
@@ -53,16 +53,8 @@
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-label', 'Planche à dessin');
-        overlay.innerHTML = '<div class="gp-board-overlay__bar">'
-            + '<button type="button" class="btn btn-light btn-sm" data-gp-board-overlay-dismiss>'
-            + '<i class="fa fa-arrow-left me-1" aria-hidden="true"></i>Retour à la galerie'
-            + '</button>'
-            + '</div>'
-            + '<div class="gp-board-overlay__content"></div>';
+        overlay.innerHTML = '<div class="gp-board-overlay__content"></div>';
         document.body.appendChild(overlay);
-
-        overlay.querySelector('[data-gp-board-overlay-dismiss]')
-            .addEventListener('click', requestClose);
 
         return overlay;
     }
@@ -73,6 +65,67 @@
             + '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
             + '<span>Chargement de la planche…</span>'
             + '</div>';
+    }
+
+    function requestBrowserFullscreen() {
+        var element = document.documentElement;
+
+        if (!element) {
+            return;
+        }
+
+        var request = element.requestFullscreen
+            || element.webkitRequestFullscreen
+            || element.webkitRequestFullScreen
+            || element.mozRequestFullScreen
+            || element.msRequestFullscreen;
+
+        if (!request) {
+            return;
+        }
+
+        try {
+            var result = request.call(element, {navigationUI: 'hide'});
+
+            if (result && typeof result.catch === 'function') {
+                result.catch(function () {
+                    // The browser refused fullscreen; the overlay still works.
+                });
+            }
+        } catch (error) {
+            // Fullscreen is not available in this context.
+        }
+    }
+
+    function exitBrowserFullscreen() {
+        if (!document.fullscreenElement
+            && !document.webkitFullscreenElement
+            && !document.mozFullScreenElement
+            && !document.msFullscreenElement) {
+            return;
+        }
+
+        var exit = document.exitFullscreen
+            || document.webkitExitFullscreen
+            || document.webkitCancelFullScreen
+            || document.mozCancelFullScreen
+            || document.msExitFullscreen;
+
+        if (!exit) {
+            return;
+        }
+
+        try {
+            var result = exit.call(document);
+
+            if (result && typeof result.catch === 'function') {
+                result.catch(function () {
+                    // Ignore exit failures.
+                });
+            }
+        } catch (error) {
+            // Ignore exit failures.
+        }
     }
 
     function boardState() {
@@ -125,10 +178,14 @@
         }
 
         exported = false;
-        formatDecisionActive = false;
+        saved = false;
         var root = ensureOverlay();
         showLoading(root);
         document.body.classList.add('gp-board-overlay-open');
+
+        if (pushHistory) {
+            requestBrowserFullscreen();
+        }
 
         var state = boardState();
         var stateUrl = overlayHostUrl();
@@ -158,25 +215,18 @@
                 });
 
                 board.addEventListener('gp:board:saved', function () {
+                    saved = true;
+
                     if (currentFragmentUrl !== '') {
                         delete fragments[currentFragmentUrl];
                     }
                 });
 
-                board.addEventListener('gp:board:format-decision', function (event) {
-                    formatDecisionActive = !!(event.detail && event.detail.active);
-
-                    var dismiss = overlay
-                        ? overlay.querySelector('[data-gp-board-overlay-dismiss]')
-                        : null;
-
-                    if (dismiss) {
-                        dismiss.disabled = formatDecisionActive;
-                        dismiss.classList.toggle('disabled', formatDecisionActive);
-                    }
-                });
-
                 window.GalleryPlusBoard.init();
+
+                overlay.querySelectorAll('[data-gp-board-overlay-dismiss]').forEach(function (button) {
+                    button.addEventListener('click', requestClose);
+                });
 
                 var close = overlay.querySelector('[data-gp-board-overlay-dismiss]');
                 if (close) {
@@ -234,7 +284,7 @@
             modal = null;
         }
 
-        if (modal && modal.globalConfirm) {
+        if (modal && typeof modal.confirm === 'function') {
             modal.confirm({
                 header: 'Fermer la planche',
                 body: 'Les modifications non enregistrées seront perdues. Fermer ?',
@@ -245,11 +295,11 @@
             return;
         }
 
-        done(window.confirm('Les modifications non enregistrées seront perdues. Fermer ?'));
+        done(false);
     }
 
     function requestClose() {
-        if (!overlay || formatDecisionActive) {
+        if (!overlay) {
             return;
         }
 
@@ -266,17 +316,35 @@
             return;
         }
 
+        var hostBoard = Array.prototype.some.call(
+            document.querySelectorAll('[data-gp-board]'),
+            function (board) {
+                return !overlay.contains(board);
+            },
+        );
+        var wasSaved = saved;
+
         if (window.GalleryPlusBoard) {
             window.GalleryPlusBoard.destroy(overlay);
         }
 
         overlay.remove();
         overlay = null;
-        formatDecisionActive = false;
+        saved = false;
         document.body.classList.remove('gp-board-overlay-open');
+        exitBrowserFullscreen();
 
         if (exported && reloadAfterExport !== false && galleryUrl !== '') {
             window.location.replace(galleryUrl);
+            return;
+        }
+
+        if (wasSaved && hostBoard) {
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', cleanHostUrl());
+            }
+
+            window.location.reload();
             return;
         }
 
@@ -285,22 +353,26 @@
         }
     }
 
-    function onPopState() {
-        var state = window.history ? window.history.state : null;
-
+    function onFullscreenChange() {
         if (!overlay) {
-            if (state && state.gpBoardOverlay) {
-                openFromState(state);
-            }
-
             return;
         }
 
-        if (formatDecisionActive) {
-            if (!(state && state.gpBoardOverlay)
-                && window.history
-                && window.history.pushState) {
-                window.history.pushState(boardState(), '', boardUrl);
+        if (document.fullscreenElement
+            || document.webkitFullscreenElement
+            || document.mozFullScreenElement
+            || document.msFullscreenElement) {
+            return;
+        }
+
+        requestClose();
+    }
+
+    function onPopState() {
+        var state = window.history ? window.history.state : null;
+        if (!overlay) {
+            if (state && state.gpBoardOverlay) {
+                openFromState(state);
             }
 
             return;
@@ -399,6 +471,10 @@
 
     window.addEventListener('popstate', onPopState);
     window.addEventListener('load', maybeAutoOpen);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    document.addEventListener('mozfullscreenchange', onFullscreenChange);
+    document.addEventListener('MSFullscreenChange', onFullscreenChange);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', bind);

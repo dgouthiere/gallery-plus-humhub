@@ -301,6 +301,12 @@ class GalleryController extends ContentContainerController
             ? Yii::t('GalleryPlusModule.base', 'Gérer la galerie')
             : Yii::t('GalleryPlusModule.base', 'Contribuer à la galerie');
 
+        $boardData = null;
+
+        if ($tab === 'board' && $canOperate && $boardEnabled) {
+            $boardData = $this->boardViewData($gallery);
+        }
+
         return $this->render('manage', [
             'gallery' => $gallery,
             'space' => $space,
@@ -311,6 +317,7 @@ class GalleryController extends ContentContainerController
             'canOperate' => $canOperate,
             'canContribute' => $canContribute,
             'boardEnabled' => $boardEnabled,
+            'boardData' => $boardData,
             'imageCount' => count($images),
             'hasCover' => $gallery->getDisplayedCoverImage() !== null,
             'csrf' => Yii::$app->request->csrfToken,
@@ -579,6 +586,30 @@ class GalleryController extends ContentContainerController
     }
 
     /**
+     * @return array{0: string|null, 1: array|null}
+     */
+    private function parseBoardLayoutPayload(): array
+    {
+        $layoutJson = (string)Yii::$app->request->post('layout', '');
+
+        if ($layoutJson === '' || strlen($layoutJson) > Gallery::BOARD_LAYOUT_MAX_BYTES) {
+            return [null, null];
+        }
+
+        $layout = json_decode($layoutJson, true);
+
+        if (!is_array($layout)
+            || !isset($layout['fabric'])
+            || !is_array($layout['fabric'])
+            || !isset($layout['fabric']['objects'])
+            || !is_array($layout['fabric']['objects'])) {
+            return [null, null];
+        }
+
+        return [$layoutJson, $layout];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function boardViewData(Gallery $gallery): array
@@ -639,7 +670,6 @@ class GalleryController extends ContentContainerController
                 [
                     'id' => $gallery->id,
                     'tab' => 'board',
-                    'gpBoardOpen' => 1,
                 ],
             ));
         }
@@ -669,19 +699,11 @@ class GalleryController extends ContentContainerController
             throw new HttpException(405);
         }
 
-        $gallery = $this->findGallery((int)$id);
-        $module = Yii::$app->getModule('gallery_plus');
+        $gallery = $this->findBoardGallery((int)$id);
 
-        if (!$gallery->canOperate()
-            || !($module instanceof Module)
-            || !$module->isBoardEnabled($this->contentContainer)) {
-            throw new HttpException(403);
-        }
+        [$layoutJson] = $this->parseBoardLayoutPayload();
 
-        $layoutJson = (string)Yii::$app->request->post('layout', '');
-        $layout = json_decode($layoutJson, true);
-
-        if ($layoutJson === '' || strlen($layoutJson) > 5_000_000 || !is_array($layout)) {
+        if ($layoutJson === null) {
             return [
                 'success' => false,
                 'message' => Yii::t('GalleryPlusModule.base', 'La disposition de la planche est invalide.'),
@@ -704,19 +726,16 @@ class GalleryController extends ContentContainerController
             throw new HttpException(405);
         }
 
-        $gallery = $this->findGallery((int)$id);
+        $gallery = $this->findBoardGallery((int)$id);
         $module = Yii::$app->getModule('gallery_plus');
 
-        if (!$gallery->canOperate()
-            || !($module instanceof Module)
-            || !$module->isBoardEnabled($this->contentContainer)) {
+        if (!($module instanceof Module)) {
             throw new HttpException(403);
         }
 
-        $layoutJson = (string)Yii::$app->request->post('layout', '');
-        $layout = json_decode($layoutJson, true);
+        [$layoutJson] = $this->parseBoardLayoutPayload();
 
-        if ($layoutJson === '' || strlen($layoutJson) > 5_000_000 || !is_array($layout)) {
+        if ($layoutJson === null) {
             return [
                 'success' => false,
                 'message' => Yii::t('GalleryPlusModule.base', 'La disposition de la planche est invalide.'),
@@ -732,7 +751,9 @@ class GalleryController extends ContentContainerController
             ];
         }
 
-        if ($upload->type !== 'image/jpeg') {
+        $imageInfo = $upload->tempName !== '' ? @getimagesize($upload->tempName) : false;
+
+        if ($imageInfo === false || ($imageInfo[2] ?? null) !== IMAGETYPE_JPEG) {
             return [
                 'success' => false,
                 'message' => Yii::t('GalleryPlusModule.base', 'Le format de la planche doit être JPEG.'),
@@ -823,14 +844,7 @@ class GalleryController extends ContentContainerController
             throw new HttpException(405);
         }
 
-        $gallery = $this->findGallery((int)$id);
-        $module = Yii::$app->getModule('gallery_plus');
-
-        if (!$gallery->canOperate()
-            || !($module instanceof Module)
-            || !$module->isBoardEnabled($this->contentContainer)) {
-            throw new HttpException(403);
-        }
+        $gallery = $this->findBoardGallery((int)$id);
 
         $gallery->updateAttributes(['board_layout' => null]);
 

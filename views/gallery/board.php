@@ -18,6 +18,10 @@ use humhub\modules\space\models\Space;
 /* @var $overlay bool */
 
 $overlay = $overlay ?? false;
+$embedded = $embedded ?? false;
+$fullBoardUrl = $fullBoardUrl ?? '';
+$overlayUrl = $overlayUrl ?? '';
+$manageBoardUrl = $manageBoardUrl ?? '';
 
 BoardAsset::register($this);
 
@@ -86,46 +90,67 @@ $formatPresets = [
 ];
 ?>
 <div
-    class="gp-board<?= $overlay ? ' gp-board--overlay' : '' ?>"
+    class="gp-board<?= $overlay ? ' gp-board--overlay' : '' ?><?= $embedded ? ' gp-board--embedded' : '' ?>"
     data-gp-board
     data-gp-board-save-url="<?= Html::encode($saveUrl) ?>"
     data-gp-board-export-url="<?= Html::encode($exportUrl) ?>"
     data-gp-board-reset-url="<?= Html::encode($resetUrl) ?>"
-    data-gp-board-gallery-url="<?= Html::encode($galleryUrl) ?>"
     data-gp-board-layout="<?= Html::encode(json_encode($boardLayout)) ?>"
     data-gp-board-images="<?= Html::encode(json_encode($imageData)) ?>"
     data-gp-board-csrf="<?= Html::encode($csrf) ?>"
     data-gp-board-csrf-param="<?= Html::encode($csrfParam) ?>"
-    data-gp-board-format-keep-title="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Nouveau format : {format}')) ?>"
-    data-gp-board-format-keep-body="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'La composition a été redimensionnée pour rester visible. Conserver ce format ?')) ?>"
-    data-gp-board-format-keep-ok="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Conserver')) ?>"
-    data-gp-board-format-revert="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Revenir à l’ancien format')) ?>"
     data-gp-board-reset-confirm-title="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Réinitialiser la planche')) ?>"
     data-gp-board-reset-confirm-body="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'La composition enregistrée sera effacée. Continuer ?')) ?>"
     data-gp-board-reset-confirm-ok="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Réinitialiser')) ?>"
     data-gp-board-confirm-cancel="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Annuler')) ?>"
 >
-    <header class="gp-board__header">
-        <div class="gp-board__heading">
-            <?php if (!$overlay): ?>
+    <header class="gp-board__header<?= $embedded ? ' gp-board__header--embedded' : '' ?>">
+        <?php if (!$embedded): ?>
+            <div class="gp-board__heading">
+                <?php if (!$overlay): ?>
+                    <?= Html::a(
+                        '<i class="fa fa-arrow-left me-1" aria-hidden="true"></i>'
+                        . Html::encode(Yii::t('GalleryPlusModule.base', 'Retour à la galerie')),
+                        $galleryUrl,
+                        $backLinkOptions,
+                    ) ?>
+                <?php endif; ?>
+
+                <div class="gp-board__heading-text">
+                    <?= $this->render('_gallery-heading', [
+                        'gallery' => $gallery,
+                        'titleTag' => 'h1',
+                        'showDescription' => false,
+                        'showCover' => false,
+                    ]) ?>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <div class="gp-board__header-actions">
+            <?php if ($embedded && $fullBoardUrl !== '' && $overlayUrl !== ''): ?>
                 <?= Html::a(
-                    '<i class="fa fa-arrow-left me-1" aria-hidden="true"></i>'
-                    . Html::encode(Yii::t('GalleryPlusModule.base', 'Retour à la galerie')),
-                    $galleryUrl,
-                    $backLinkOptions,
+                    '<i class="fa fa-expand me-1" aria-hidden="true"></i>'
+                    . Html::encode(Yii::t('GalleryPlusModule.base', 'Plein écran')),
+                    $fullBoardUrl,
+                    [
+                        'class' => 'btn btn-light btn-sm',
+                        'encode' => false,
+                        'data-gp-board-overlay-url' => $overlayUrl,
+                        'data-gp-board-gallery-url' => $manageBoardUrl !== '' ? $manageBoardUrl : $galleryUrl,
+                    ],
                 ) ?>
             <?php endif; ?>
 
-            <div class="gp-board__heading-text">
-                <?= $this->render('_gallery-heading', [
-                    'gallery' => $gallery,
-                    'titleTag' => 'h1',
-                    'showDescription' => false,
-                ]) ?>
-            </div>
-        </div>
+            <?php if ($overlay): ?>
+                <button type="button" class="btn btn-light btn-sm" data-gp-board-overlay-dismiss
+                        title="<?= Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran') ?>"
+                        aria-label="<?= Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran') ?>">
+                    <i class="fa fa-compress me-1" aria-hidden="true"></i>
+                    <?= Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran') ?>
+                </button>
+            <?php endif; ?>
 
-        <div class="gp-board__header-actions">
             <?php if (!empty($boardLayout)): ?>
                 <button type="button" class="btn btn-light btn-sm" data-gp-board-new>
                     <i class="fa fa-refresh me-1" aria-hidden="true"></i>
