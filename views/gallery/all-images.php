@@ -48,7 +48,6 @@ $listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
         'resetUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),
         'galleryId' => null,
         'filterBodyId' => 'gallery-plus-all-images-filter-body',
-        'sortNote' => Yii::t('GalleryPlusModule.base', 'Tri par Auteur, Galerie'),
         'csrf' => $csrf,
         'csrfParam' => $csrfParam,
     ]) ?>

@@ -26,10 +26,16 @@ $selectedMemberIds = $search->normalizedMemberIds();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 
 $sortOptions = [
-    'activity' => Yii::t('GalleryPlusModule.base', 'Dernière activité'),
-    'created_desc' => Yii::t('GalleryPlusModule.base', 'Date de création descendante'),
+    'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
+    'created_asc' => Yii::t('GalleryPlusModule.base', 'Plus anciennes d’abord'),
     'title_asc' => Yii::t('GalleryPlusModule.base', 'Titre A-Z'),
-    'author_asc' => Yii::t('GalleryPlusModule.base', 'Auteur A-Z'),
+    'title_desc' => Yii::t('GalleryPlusModule.base', 'Titre Z-A'),
+    'activity' => Yii::t('GalleryPlusModule.base', 'Dernière activité'),
+];
+
+$groupOptions = [
+    'none' => Yii::t('GalleryPlusModule.base', 'Aucun regroupement'),
+    'author' => Yii::t('GalleryPlusModule.base', 'Par auteur'),
 ];
 
 $currentSearchParams = Yii::$app->request->get('GallerySearch', []);
@@ -63,6 +69,8 @@ if ($search->mine) {
 $activeFilterLabel = $activeFilterCount > 1
     ? Yii::t('GalleryPlusModule.base', '{count} filtres actifs', ['count' => $activeFilterCount])
     : Yii::t('GalleryPlusModule.base', '{count} filtre actif', ['count' => $activeFilterCount]);
+
+$filterOpen = $filtered || $search->group !== 'none' || $search->sort !== 'created_desc';
 ?>
 
 <div class="gallery-plus">
@@ -82,8 +90,10 @@ $activeFilterLabel = $activeFilterCount > 1
         $space->createUrl('/gallery_plus/gallery'),
         'get',
         [
-            'class' => 'gallery-plus__filters',
+            'id' => 'gallery-plus-filter-nav',
+            'class' => 'gallery-plus__filters wallFilterPanel',
             'data-gallery-submit-once' => '1',
+            'data-gp-filter-form' => '1',
         ],
     ) ?>
 
@@ -93,33 +103,18 @@ $activeFilterLabel = $activeFilterCount > 1
 
     <div class="wall-stream-filter-root nav-tabs">
         <div class="wall-stream-filter-head clearfix">
-            <a
-                href="#"
-                class="link wall-stream-filter-toggle filter-toggle-link btn-sm"
-                data-gp-filter-toggle
-                aria-expanded="<?= $filtered ? 'true' : 'false' ?>"
-                aria-controls="gallery-plus-filter-body"
-            >
-                <i class="fa fa-filter" aria-hidden="true"></i>
-                <?= Yii::t('GalleryPlusModule.base', 'Filtrer') ?>
-            </a>
+            <div class="wall-stream-filter-bar">
+                <?php if ($activeFilterCount > 0): ?>
+                    <span class="gallery-plus-filter-count">
+                        <?= Html::encode($activeFilterLabel) ?>
+                    </span>
+                <?php endif; ?>
 
-            <?php if ($activeFilterCount > 0): ?>
-                <span class="gallery-plus-filter-count">
-                    <span aria-hidden="true">&middot;</span>
-                    <?= Html::encode($activeFilterLabel) ?>
-                </span>
-            <?php endif; ?>
-
-            <div class="gallery-plus-filter-head__right">
-                <div class="gallery-plus-toolbar__sort">
-                    <span><?= Yii::t('GalleryPlusModule.base', 'Tri par') ?></span>
-                    <?= SortFilter::widget([
-                        'name' => 'GallerySearch[sort]',
-                        'value' => $search->sort,
-                        'options' => $sortOptions,
-                    ]) ?>
-                </div>
+                <?php if ($filterOpen): ?>
+                    <a href="<?= $space->createUrl('/gallery_plus/gallery') ?>" class="btn btn-light btn-sm">
+                        <?= Yii::t('GalleryPlusModule.base', 'Réinitialiser les filtres') ?>
+                    </a>
+                <?php endif; ?>
 
                 <div class="gallery-plus-view-toggle" role="group" aria-label="<?= Yii::t('GalleryPlusModule.base', 'Affichage des galeries') ?>">
                     <button type="button" class="btn btn-sm is-active" data-gp-view-toggle="grid" title="<?= Yii::t('GalleryPlusModule.base', 'Grille') ?>" aria-label="<?= Yii::t('GalleryPlusModule.base', 'Grille') ?>">
@@ -130,17 +125,29 @@ $activeFilterLabel = $activeFilterCount > 1
                     </button>
                 </div>
             </div>
+
+            <a
+                href="#"
+                class="link wall-stream-filter-toggle filter-toggle-link btn-sm"
+                data-gp-filter-toggle
+                aria-expanded="<?= $filterOpen ? 'true' : 'false' ?>"
+                aria-controls="gallery-plus-filter-body"
+            >
+                <i class="fa fa-filter" aria-hidden="true"></i>
+                <?= Yii::t('GalleryPlusModule.base', 'Filtrer') ?>
+            </a>
         </div>
 
         <div
             id="gallery-plus-filter-body"
-            class="wall-stream-filter-body<?= $filtered ? '' : ' d-none' ?>"
+            class="wall-stream-filter-body<?= $filterOpen ? '' : ' d-none' ?>"
             data-gp-filter-body
         >
             <div class="filter-root container">
-                <div class="gallery-plus-filter-lines">
-                    <div class="gallery-plus-filter-line gallery-plus-filter-line--primary">
-                        <div class="gallery-plus-toolbar__search">
+                <div class="row">
+                    <div class="filter-panel col">
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Recherche') ?></strong>
                             <?= Html::textInput('GallerySearch[keyword]', (string)$search->keyword, [
                                 'class' => 'form-control form-control-sm',
                                 'placeholder' => Yii::t('GalleryPlusModule.base', 'Rechercher une galerie…'),
@@ -149,96 +156,114 @@ $activeFilterLabel = $activeFilterCount > 1
                         </div>
 
                         <?php if (!Yii::$app->user->isGuest): ?>
-                            <a
-                                href="<?= Html::encode($mineUrl) ?>"
-                                class="btn btn-sm gallery-plus-mine-toggle<?= $search->mine ? ' is-active' : '' ?>"
-                                aria-pressed="<?= $search->mine ? 'true' : 'false' ?>"
-                            >
-                                <i class="fa fa-user me-1" aria-hidden="true"></i>
-                                <?= Yii::t('GalleryPlusModule.base', 'Mes galeries') ?>
-                            </a>
+                            <div class="filter-block">
+                                <strong><?= Yii::t('GalleryPlusModule.base', 'Mes galeries') ?></strong>
+                                <a
+                                    href="<?= Html::encode($mineUrl) ?>"
+                                    class="filterInput<?= $search->mine ? ' is-active' : '' ?>"
+                                    aria-pressed="<?= $search->mine ? 'true' : 'false' ?>"
+                                >
+                                    <i class="fa <?= $search->mine ? 'fa-check-square-o' : 'fa-square-o' ?>" aria-hidden="true"></i>
+                                    <?= Yii::t('GalleryPlusModule.base', 'Créées par moi') ?>
+                                </a>
+                            </div>
                         <?php endif; ?>
 
-                        <div class="gallery-plus-filter-actions">
-                            <button
-                                type="submit"
-                                class="btn btn-primary btn-sm"
-                                data-loading-label="<?= Yii::t('GalleryPlusModule.base', 'Filtrage…') ?>"
-                            >
-                                <i class="fa fa-filter me-1" aria-hidden="true"></i>
-                                <?= Yii::t('GalleryPlusModule.base', 'Appliquer les filtres') ?>
-                            </button>
-
-                            <?php if ($filtered): ?>
-                                <a href="<?= $space->createUrl('/gallery_plus/gallery') ?>" class="btn btn-light btn-sm">
-                                    <?= Yii::t('GalleryPlusModule.base', 'Réinitialiser les filtres') ?>
-                                </a>
-                            <?php endif; ?>
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Statut') ?></strong>
+                            <?= MemberFilter::widget([
+                                'name' => 'GallerySearch[statuses][]',
+                                'options' => $statusOptions,
+                                'selected' => $selectedStatuses,
+                                'label' => Yii::t('GalleryPlusModule.base', 'Tous les statuts'),
+                                'icon' => 'fa-flag',
+                                'showApplyButton' => false,
+                            ]) ?>
                         </div>
                     </div>
 
-                    <div class="gallery-plus-filter-line gallery-plus-filter-line--facets">
+                    <div class="filter-panel col">
                         <?php if (!empty($genreTagOptions)): ?>
-                            <?= MemberFilter::widget([
-                                'name' => 'GallerySearch[genreTagIds][]',
-                                'options' => $genreTagOptions,
-                                'selected' => $selectedGenreTagIds,
-                                'label' => Yii::t('GalleryPlusModule.base', 'Genres'),
-                                'icon' => 'fa-th-large',
-                                'showApplyButton' => false,
-                            ]) ?>
+                            <div class="filter-block">
+                                <strong><?= Yii::t('GalleryPlusModule.base', 'Genres') ?></strong>
+                                <?= MemberFilter::widget([
+                                    'name' => 'GallerySearch[genreTagIds][]',
+                                    'options' => $genreTagOptions,
+                                    'selected' => $selectedGenreTagIds,
+                                    'label' => Yii::t('GalleryPlusModule.base', 'Tous les genres'),
+                                    'icon' => 'fa-th-large',
+                                    'showApplyButton' => false,
+                                ]) ?>
+                            </div>
                         <?php endif; ?>
 
                         <?php if (!empty($memberOptions)): ?>
-                            <?= MemberFilter::widget([
-                                'name' => 'GallerySearch[memberIds][]',
-                                'options' => $memberOptions,
-                                'selected' => $selectedMemberIds,
-                                'label' => Yii::t('GalleryPlusModule.base', 'Photos de'),
-                                'showApplyButton' => false,
-                            ]) ?>
+                            <div class="filter-block">
+                                <strong><?= Yii::t('GalleryPlusModule.base', 'Photos de') ?></strong>
+                                <?= MemberFilter::widget([
+                                    'name' => 'GallerySearch[memberIds][]',
+                                    'options' => $memberOptions,
+                                    'selected' => $selectedMemberIds,
+                                    'label' => Yii::t('GalleryPlusModule.base', 'Tous les membres'),
+                                    'showApplyButton' => false,
+                                ]) ?>
+                            </div>
                         <?php endif; ?>
+                    </div>
 
-                        <?= TypeFilter::widget([
-                            'name' => 'GallerySearch[colorMode]',
-                            'value' => $search->colorMode,
-                            'options' => [
-                                'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
-                                'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
-                                'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
-                            ],
-                            'id' => 'gallery-image-color-mode-list',
-                        ]) ?>
-
-                        <?= MemberFilter::widget([
-                            'name' => 'GallerySearch[statuses][]',
-                            'options' => $statusOptions,
-                            'selected' => $selectedStatuses,
-                            'label' => Yii::t('GalleryPlusModule.base', 'Statut'),
-                            'icon' => 'fa-flag',
-                            'showApplyButton' => false,
-                        ]) ?>
-
-                        <div class="gallery-plus-filter-period">
-                            <span class="gallery-plus-filter-period-label">
-                                <?= Yii::t('GalleryPlusModule.base', 'Ajouté') ?>
-                            </span>
-                            <span class="gallery-plus-filter-date-label">
-                                <?= Yii::t('GalleryPlusModule.base', 'entre') ?>
-                            </span>
-                            <?= Html::input('date', 'GallerySearch[dateFrom]', (string)$search->dateFrom, [
-                                'id' => 'gallery-search-date-from',
-                                'class' => 'form-control form-control-sm',
-                                'aria-label' => Yii::t('GalleryPlusModule.base', 'Date de début'),
+                    <div class="filter-panel col">
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Tri') ?></strong>
+                            <?= SortFilter::widget([
+                                'name' => 'GallerySearch[sort]',
+                                'value' => $search->sort,
+                                'options' => $sortOptions,
                             ]) ?>
-                            <span class="gallery-plus-filter-date-label">
-                                <?= Yii::t('GalleryPlusModule.base', 'et') ?>
-                            </span>
-                            <?= Html::input('date', 'GallerySearch[dateTo]', (string)$search->dateTo, [
-                                'id' => 'gallery-search-date-to',
-                                'class' => 'form-control form-control-sm',
-                                'aria-label' => Yii::t('GalleryPlusModule.base', 'Date de fin'),
+                        </div>
+
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Regrouper par') ?></strong>
+                            <?= SortFilter::widget([
+                                'name' => 'GallerySearch[group]',
+                                'value' => $search->group,
+                                'options' => $groupOptions,
                             ]) ?>
+                        </div>
+
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Couleur') ?></strong>
+                            <?= TypeFilter::widget([
+                                'name' => 'GallerySearch[colorMode]',
+                                'value' => $search->colorMode,
+                                'options' => [
+                                    'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+                                    'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
+                                    'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
+                                ],
+                                'id' => 'gallery-image-color-mode-list',
+                            ]) ?>
+                        </div>
+
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Ajouté') ?></strong>
+                            <div class="gallery-plus-filter-period">
+                                <span class="gallery-plus-filter-date-label">
+                                    <?= Yii::t('GalleryPlusModule.base', 'Depuis le') ?>
+                                </span>
+                                <?= Html::input('date', 'GallerySearch[dateFrom]', (string)$search->dateFrom, [
+                                    'id' => 'gallery-search-date-from',
+                                    'class' => 'form-control form-control-sm',
+                                    'aria-label' => Yii::t('GalleryPlusModule.base', 'Date de début'),
+                                ]) ?>
+                                <span class="gallery-plus-filter-date-label">
+                                    <?= Yii::t('GalleryPlusModule.base', 'Jusqu’au') ?>
+                                </span>
+                                <?= Html::input('date', 'GallerySearch[dateTo]', (string)$search->dateTo, [
+                                    'id' => 'gallery-search-date-to',
+                                    'class' => 'form-control form-control-sm',
+                                    'aria-label' => Yii::t('GalleryPlusModule.base', 'Date de fin'),
+                                ]) ?>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -247,6 +272,11 @@ $activeFilterLabel = $activeFilterCount > 1
     </div>
     <?= Html::endForm() ?>
 
+    <?php
+    $lastGallery = !empty($galleries) ? $galleries[count($galleries) - 1] : null;
+    $lastAuthorId = $lastGallery !== null ? (int)$lastGallery->created_by : 0;
+    ?>
+
     <div
         id="gallery-plus-list"
         class="gallery-plus-list"
@@ -254,6 +284,7 @@ $activeFilterLabel = $activeFilterCount > 1
         data-filtered="<?= $filtered ? '1' : '0' ?>"
         data-has-more="<?= $hasMore ? '1' : '0' ?>"
         data-next-offset="<?= count($galleries) ?>"
+        data-last-author-id="<?= $lastAuthorId ?>"
         data-list-url="<?= $space->createUrl('/gallery_plus/gallery/list') ?>"
         data-gp-comment-count-url="<?= Html::encode($space->createUrl('/gallery_plus/gallery/comment-count')) ?>"
     >
@@ -263,6 +294,7 @@ $activeFilterLabel = $activeFilterCount > 1
             'space' => $space,
             'isOwner' => $isOwner,
             'filtered' => $filtered,
+            'group' => $search->group,
         ]) ?>
 
         <?php if ($hasMore): ?>

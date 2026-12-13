@@ -204,15 +204,7 @@ $imageTitle = $viewer && $hasImage
 
         <div class="gp-grid__caption gp-grid__caption--on-image">
             <div class="gp-grid__caption-title" title="<?= Html::encode($captionTitle) ?>">
-                <?php if ($item['href'] !== null && $item['href'] !== '' && !$item['template']): ?>
-                    <a
-                        href="<?= Html::encode($item['href']) ?>"
-                        draggable="false"
-                        <?= Html::renderTagAttributes($item['linkAttributes']) ?>
-                    ><?= Html::encode($captionTitle) ?></a>
-                <?php else: ?>
-                    <?= Html::encode($captionTitle) ?>
-                <?php endif; ?>
+                <?= Html::encode($captionTitle) ?>
             </div>
 
             <?php if ($captionAuthor !== ''): ?>

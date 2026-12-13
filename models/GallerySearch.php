@@ -32,8 +32,11 @@ class GallerySearch extends Model
     /** @var bool Restrict to galleries created by the current user */
     public $mine = false;
 
-    /** @var string activity|created_desc|title_asc|author_asc */
-    public $sort = 'activity';
+    /** @var string activity|created_desc|created_asc|title_asc|title_desc|author_asc */
+    public $sort = 'created_desc';
+
+    /** @var string none|author */
+    public $group = 'none';
 
     public function rules()
     {
@@ -45,7 +48,8 @@ class GallerySearch extends Model
             [['genreTagIds'], 'safe'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['mine'], 'boolean'],
-            [['sort'], 'in', 'range' => ['activity', 'created_desc', 'title_asc', 'author_asc']],
+            [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
+            [['group'], 'in', 'range' => ['none', 'author']],
         ];
     }
 
@@ -164,41 +168,75 @@ class GallerySearch extends Model
             $query->andWhere(['exists', $imageQuery]);
         }
 
+        $order = [];
+        $authorJoined = false;
+
+        if ($this->group === 'author') {
+            $query->leftJoin(['gp_user' => User::tableName()], 'gp_user.id = gallery_plus_gallery.created_by');
+            $query->leftJoin(['gp_profile' => Profile::tableName()], 'gp_profile.user_id = gp_user.id');
+            $authorJoined = true;
+            $order = [
+                'gp_profile.lastname' => SORT_ASC,
+                'gp_profile.firstname' => SORT_ASC,
+                'gp_user.username' => SORT_ASC,
+                'gallery_plus_gallery.created_by' => SORT_ASC,
+            ];
+        }
+
         switch ($this->sort) {
             case 'created_desc':
-                $query->orderBy([
+                $sortOrder = [
                     'gallery_plus_gallery.created_at' => SORT_DESC,
                     'gallery_plus_gallery.id' => SORT_DESC,
-                ]);
+                ];
+                break;
+
+            case 'created_asc':
+                $sortOrder = [
+                    'gallery_plus_gallery.created_at' => SORT_ASC,
+                    'gallery_plus_gallery.id' => SORT_ASC,
+                ];
                 break;
 
             case 'title_asc':
-                $query->orderBy([
+                $sortOrder = [
                     'gallery_plus_gallery.title' => SORT_ASC,
                     'gallery_plus_gallery.id' => SORT_ASC,
-                ]);
+                ];
+                break;
+
+            case 'title_desc':
+                $sortOrder = [
+                    'gallery_plus_gallery.title' => SORT_DESC,
+                    'gallery_plus_gallery.id' => SORT_DESC,
+                ];
                 break;
 
             case 'author_asc':
-                $query->leftJoin(['gp_user' => User::tableName()], 'gp_user.id = gallery_plus_gallery.created_by');
-                $query->leftJoin(['gp_profile' => Profile::tableName()], 'gp_profile.user_id = gp_user.id');
-                $query->orderBy([
+                if (!$authorJoined) {
+                    $query->leftJoin(['gp_user' => User::tableName()], 'gp_user.id = gallery_plus_gallery.created_by');
+                    $query->leftJoin(['gp_profile' => Profile::tableName()], 'gp_profile.user_id = gp_user.id');
+                }
+
+                $sortOrder = [
                     'gp_profile.lastname' => SORT_ASC,
                     'gp_profile.firstname' => SORT_ASC,
                     'gp_user.username' => SORT_ASC,
                     'gallery_plus_gallery.title' => SORT_ASC,
                     'gallery_plus_gallery.id' => SORT_ASC,
-                ]);
+                ];
                 break;
 
             case 'activity':
             default:
-                $query->orderBy([
+                $sortOrder = [
                     'gallery_plus_gallery.updated_at' => SORT_DESC,
                     'gallery_plus_gallery.id' => SORT_DESC,
-                ]);
+                ];
                 break;
         }
+
+        $query->orderBy(array_merge($order, $sortOrder));
 
         return $query;
     }

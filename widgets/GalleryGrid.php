@@ -25,13 +25,27 @@ class GalleryGrid extends ImageGrid
 
     public bool $filtered = false;
 
+    public string $group = 'none';
+
     public function init()
     {
         parent::init();
 
-        $this->items = array_map(function (Gallery $gallery): array {
-            return self::itemFor($gallery, $this->space, $this->isOwner, $this->filtered);
-        }, $this->galleries);
+        $this->items = [];
+        $currentAuthorId = null;
+
+        foreach ($this->galleries as $gallery) {
+            if ($this->group === 'author') {
+                $authorId = (int)$gallery->created_by;
+
+                if ($authorId !== $currentAuthorId) {
+                    $this->items[] = self::sectionItem(self::authorLabel($gallery));
+                    $currentAuthorId = $authorId;
+                }
+            }
+
+            $this->items[] = self::itemFor($gallery, $this->space, $this->isOwner, $this->filtered);
+        }
 
         // Gallery order is driven by the selected sort, not by drag and drop.
         $this->draggable = false;
@@ -39,6 +53,29 @@ class GalleryGrid extends ImageGrid
         $this->emptyText = Yii::t('GalleryPlusModule.base', 'Aucune galerie pour le moment.');
 
         $this->options['class'] = trim(($this->options['class'] ?? '') . ' gallery-plus-grid');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function sectionItem(string $label): array
+    {
+        return [
+            'section' => $label,
+            'options' => [],
+        ];
+    }
+
+    public static function authorLabel(Gallery $gallery): string
+    {
+        return $gallery->creator !== null
+            ? $gallery->creator->displayName
+            : Yii::t('GalleryPlusModule.base', 'Auteur inconnu');
+    }
+
+    public static function renderSection(string $label): string
+    {
+        return ImageGrid::renderItem(self::sectionItem($label), false);
     }
 
     /**

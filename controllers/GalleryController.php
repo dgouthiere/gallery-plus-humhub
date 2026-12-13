@@ -88,8 +88,18 @@ class GalleryController extends ContentContainerController
 
         $isOwner = $user !== null && $space->isSpaceOwner($user->id);
         $html = '';
+        $currentAuthorId = (int)Yii::$app->request->get('lastAuthorId', 0);
 
         foreach ($galleries as $gallery) {
+            if ($search->group === 'author') {
+                $authorId = (int)$gallery->created_by;
+
+                if ($authorId !== $currentAuthorId) {
+                    $html .= GalleryGrid::renderSection(GalleryGrid::authorLabel($gallery));
+                    $currentAuthorId = $authorId;
+                }
+            }
+
             $html .= GalleryGrid::renderGalleryItem($gallery, $space, $isOwner, $search->hasFilters());
         }
 
@@ -97,6 +107,7 @@ class GalleryController extends ContentContainerController
             'html' => $html,
             'hasMore' => $hasMore,
             'nextOffset' => $offset + count($galleries),
+            'lastAuthorId' => $currentAuthorId,
         ];
     }
 
@@ -286,16 +297,6 @@ class GalleryController extends ContentContainerController
         }
 
         $images = $gallery->getImages()->with(['creator', 'content', 'file'])->all();
-        GalleryImage::preloadTags($images);
-
-        $imageItems = GalleryImageItems::build(
-            $images,
-            $space,
-            $gallery,
-            $gallery,
-            $canOperate,
-            true,
-        );
 
         $this->view->title = ($isOwner || $canOperate)
             ? Yii::t('GalleryPlusModule.base', 'Gérer la galerie')
@@ -311,7 +312,6 @@ class GalleryController extends ContentContainerController
             'gallery' => $gallery,
             'space' => $space,
             'images' => $images,
-            'imageItems' => $imageItems,
             'tab' => $tab,
             'isOwner' => $isOwner,
             'canOperate' => $canOperate,
@@ -406,6 +406,102 @@ class GalleryController extends ContentContainerController
             '/gallery_plus/gallery/manage',
             ['id' => $gallery->id, 'tab' => 'publication'],
         ));
+    }
+
+    public function actionUpdatePhotos($id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+        $space = $this->contentContainer;
+
+        if (!$gallery->canContribute() && !$gallery->canOperate()) {
+            throw new HttpException(403);
+        }
+
+        $returnUrl = $space->createUrl('/gallery_plus/gallery/manage', [
+            'id' => $gallery->id,
+            'tab' => 'photos',
+        ]);
+
+        $postedGallery = Yii::$app->request->post('Gallery', []);
+
+        if (!is_array($postedGallery)) {
+            $postedGallery = [];
+        }
+
+        $gallery->removeImages = (array)($postedGallery['removeImages'] ?? []);
+        $gallery->imageOrder = (array)($postedGallery['imageOrder'] ?? []);
+        $gallery->coverToken = $postedGallery['coverToken'] ?? null;
+        $gallery->authorId = $postedGallery['authorId'] ?? null;
+        $gallery->imageUploads = UploadedFile::getInstances($gallery, 'imageUploads');
+
+        if (!$gallery->canContribute()) {
+            $gallery->imageUploads = [];
+        }
+
+        if (!$gallery->canOperate()) {
+            $gallery->removeImages = [];
+            $gallery->imageOrder = [];
+            $gallery->coverToken = null;
+        }
+
+        $authorId = $this->resolveUploadAuthorId($gallery, $space);
+
+        try {
+            if (!empty($gallery->imageUploads) && !$gallery->validate(['imageUploads'])) {
+                Yii::$app->session->setFlash(
+                    'error',
+                    $this->firstModelError($gallery)
+                    ?? Yii::t('GalleryPlusModule.base', 'Impossible d’ajouter ces photos.'),
+                );
+
+                return $this->redirect($returnUrl);
+            }
+
+            if ($gallery->canOperate()) {
+                $this->removeImages($gallery);
+            }
+
+            $publishImages = (bool)$gallery->publish_to_stream
+                && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
+            $newImageIds = $this->saveImages($gallery, $gallery->imageUploads, $publishImages, $authorId);
+
+            if (!empty($gallery->imageUploads) && empty($newImageIds)) {
+                Yii::$app->session->setFlash(
+                    'error',
+                    Yii::t('GalleryPlusModule.base', 'Aucune photo n’a pu être ajoutée.'),
+                );
+
+                return $this->redirect($returnUrl);
+            }
+
+            if ($gallery->canOperate()) {
+                $this->reorderImages($gallery, $gallery->imageOrder, $newImageIds);
+                $this->applyCoverSelection($gallery, $gallery->coverToken, $newImageIds);
+            }
+
+            $gallery->updateAttributes([
+                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_by' => Yii::$app->user->id,
+            ]);
+            $gallery->content->updateAttributes([
+                'updated_at' => date('Y-m-d H:i:s'),
+                'updated_by' => Yii::$app->user->id,
+            ]);
+
+            Yii::$app->session->setFlash(
+                'success',
+                Yii::t('GalleryPlusModule.base', 'Les photos ont été mises à jour.'),
+            );
+        } catch (\Throwable $e) {
+            Yii::error($e, 'gallery_plus');
+            Yii::$app->session->setFlash('error', $e->getMessage());
+        }
+
+        return $this->redirect($returnUrl);
     }
 
     public function actionContribute($id)
@@ -918,10 +1014,18 @@ class GalleryController extends ContentContainerController
         }
 
         GalleryImage::preloadTags($images);
-        $imageItems = GalleryImageItems::buildForAllImages($images, $space);
-        $lastAuthorId = !empty($images)
-            ? (int)($images[count($images) - 1]->created_by ?? 0)
-            : 0;
+        $imageItems = GalleryImageItems::buildForAllImages($images, $space, null, $search->group);
+        $lastAuthorId = 0;
+
+        if (!empty($images)) {
+            $lastImage = $images[count($images) - 1];
+
+            if ($search->group === 'author') {
+                $lastAuthorId = (int)($lastImage->created_by ?? 0);
+            } elseif ($search->group === 'gallery') {
+                $lastAuthorId = (int)($lastImage->gallery_id ?? 0);
+            }
+        }
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Toutes les photos');
 
@@ -966,10 +1070,25 @@ class GalleryController extends ContentContainerController
 
         GalleryImage::preloadTags($images);
         $lastAuthorParam = Yii::$app->request->get('lastAuthorId', null);
-        $lastAuthorId = $lastAuthorParam !== null && $lastAuthorParam !== ''
+        $lastGroupValue = $lastAuthorParam !== null && $lastAuthorParam !== ''
             ? (int)$lastAuthorParam
             : null;
-        $items = GalleryImageItems::buildForAllImages($images, $space, $lastAuthorId);
+        $lastGroupKey = $lastGroupValue !== null && $search->group !== 'none'
+            ? $search->group . ':' . $lastGroupValue
+            : null;
+        $items = GalleryImageItems::buildForAllImages($images, $space, $lastGroupKey, $search->group);
+        $newLastAuthorId = 0;
+
+        if (!empty($images)) {
+            $lastImage = $images[count($images) - 1];
+
+            if ($search->group === 'author') {
+                $newLastAuthorId = (int)($lastImage->created_by ?? 0);
+            } elseif ($search->group === 'gallery') {
+                $newLastAuthorId = (int)($lastImage->gallery_id ?? 0);
+            }
+        }
+
         $html = '';
 
         foreach ($items as $item) {
@@ -980,9 +1099,7 @@ class GalleryController extends ContentContainerController
             'html' => $html,
             'hasMore' => $hasMore,
             'nextOffset' => $offset + count($images),
-            'lastAuthorId' => !empty($images)
-                ? (int)($images[count($images) - 1]->created_by ?? 0)
-                : ($lastAuthorId ?? 0),
+            'lastAuthorId' => $newLastAuthorId,
         ];
     }
 

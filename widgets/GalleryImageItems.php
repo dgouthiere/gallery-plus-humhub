@@ -28,14 +28,23 @@ class GalleryImageItems
         ?Gallery $coverGallery = null,
         bool $allowCover = false,
         bool $manageMode = false,
+        string $group = 'none',
     ): array {
         $coverImage = $allowCover && $coverGallery !== null
             ? $coverGallery->getDisplayedCoverImage()
             : null;
 
         $items = [];
+        $currentGroupKey = null;
 
         foreach ($images as $image) {
+            $groupInfo = self::imageGroup($image, $group);
+
+            if ($groupInfo !== null && $groupInfo['key'] !== $currentGroupKey) {
+                $items[] = self::sectionItem($groupInfo['label']);
+                $currentGroupKey = $groupInfo['key'];
+            }
+
             $item = self::buildItem(
                 $image,
                 $space,
@@ -56,8 +65,7 @@ class GalleryImageItems
     }
 
     /**
-     * Build the space-wide image list with a full-width author separator before
-     * each author group.
+     * Build the space-wide image list with an optional full-width group separator.
      *
      * @param GalleryImage[] $images
      * @return array<int, array<string, mixed>>
@@ -65,35 +73,69 @@ class GalleryImageItems
     public static function buildForAllImages(
         array $images,
         Space $space,
-        ?int $lastAuthorId = null,
+        ?string $lastGroupKey = null,
+        string $group = 'author',
     ): array {
         $items = [];
-        $currentAuthorId = $lastAuthorId;
+        $currentGroupKey = $lastGroupKey;
 
         foreach ($images as $image) {
+            $groupInfo = self::imageGroup($image, $group);
+
+            if ($groupInfo !== null && $groupInfo['key'] !== $currentGroupKey) {
+                $items[] = self::sectionItem($groupInfo['label']);
+                $currentGroupKey = $groupInfo['key'];
+            }
+
             $item = self::buildItem($image, $space, null, null, false, null, true);
 
-            if ($item === null) {
-                continue;
+            if ($item !== null) {
+                $items[] = $item;
             }
-
-            $authorId = (int)($image->created_by ?? 0);
-
-            if ($authorId !== (int)$currentAuthorId) {
-                $author = $image->creator;
-                $items[] = [
-                    'section' => $author !== null
-                        ? $author->displayName
-                        : Yii::t('GalleryPlusModule.base', 'Auteur inconnu'),
-                ];
-
-                $currentAuthorId = $authorId;
-            }
-
-            $items[] = $item;
         }
 
         return $items;
+    }
+
+    /**
+     * @return array{key: string, label: string}|null
+     */
+    private static function imageGroup(GalleryImage $image, string $group): ?array
+    {
+        if ($group === 'author') {
+            $author = $image->creator;
+
+            return [
+                'key' => 'author:' . (int)($image->created_by ?? 0),
+                'label' => $author !== null
+                    ? $author->displayName
+                    : Yii::t('GalleryPlusModule.base', 'Auteur inconnu'),
+            ];
+        }
+
+        if ($group === 'gallery') {
+            $gallery = $image->gallery;
+
+            return [
+                'key' => 'gallery:' . (int)($image->gallery_id ?? 0),
+                'label' => $gallery !== null
+                    ? $gallery->title
+                    : Yii::t('GalleryPlusModule.base', 'Galerie inconnue'),
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function sectionItem(string $label): array
+    {
+        return [
+            'section' => $label,
+            'options' => [],
+        ];
     }
 
     /**
@@ -181,6 +223,7 @@ class GalleryImageItems
         ];
 
         $displayName = $image->getDisplayName();
+        $authorName = $image->creator !== null ? $image->creator->displayName : '';
 
         if ($manageMode && $isOwner) {
             $deleteUrl = $space->createUrl('/gallery_plus/gallery/delete-image', [
@@ -208,7 +251,10 @@ class GalleryImageItems
         return [
             'id' => (string)$image->id,
             'title' => $displayName,
-            'galleryTitle' => $includeGallery ? $gallery->title : '',
+            'galleryTitle' => '',
+            'caption' => $includeGallery,
+            'captionTitle' => $includeGallery ? $gallery->title : '',
+            'captionSubtitle' => $includeGallery ? $authorName : '',
             'imageUrl' => $image->getThumbUrl(800),
             'viewerUrl' => $image->getThumbUrl(1600),
             'viewerFullUrl' => $image->getFullUrl(),

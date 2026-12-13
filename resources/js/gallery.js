@@ -15,6 +15,7 @@
         initFileDropGuard();
         initSubmitOnce();
         initFilterToggle();
+        initFilterAutoSubmit();
         initGalleryViewToggle();
         initGallerySort();
         initCommentCounts();
@@ -68,6 +69,75 @@
             event.preventDefault();
             var collapsed = body.classList.toggle('d-none');
             toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+    }
+
+    function initFilterAutoSubmit() {
+        document.querySelectorAll('form[data-gp-filter-form]').forEach(function (form) {
+            if (form.dataset.gpFilterAutoInitialized === '1') {
+                return;
+            }
+
+            form.dataset.gpFilterAutoInitialized = '1';
+
+            var submit = function () {
+                if (form.dataset.gallerySubmitting === '1') {
+                    return;
+                }
+
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            };
+
+            form.addEventListener('change', function (event) {
+                var target = event.target;
+
+                if (!target || target.matches('[data-gp-sort-option]')) {
+                    return;
+                }
+
+                var dropdown = target.closest('.dropdown');
+
+                if (dropdown) {
+                    dropdown.dataset.gpFilterDirty = '1';
+                    return;
+                }
+
+                submit();
+            });
+
+            form.querySelectorAll('.dropdown').forEach(function (dropdown) {
+                dropdown.addEventListener('hidden.bs.dropdown', function () {
+                    if (dropdown.dataset.gpFilterDirty !== '1') {
+                        return;
+                    }
+
+                    delete dropdown.dataset.gpFilterDirty;
+                    submit();
+                });
+            });
+
+            form.addEventListener('keydown', function (event) {
+                if (event.key !== 'Enter') {
+                    return;
+                }
+
+                var target = event.target;
+
+                if (!target || !/^(INPUT|SELECT)$/.test(target.tagName)) {
+                    return;
+                }
+
+                if (target.type === 'checkbox' || target.type === 'radio') {
+                    return;
+                }
+
+                event.preventDefault();
+                submit();
+            });
         });
     }
 
@@ -1016,6 +1086,7 @@
             var url = new URL(list.dataset.listUrl, window.location.origin);
             var params = new URLSearchParams(window.location.search);
             params.set('offset', offset);
+            params.set('lastAuthorId', list.dataset.lastAuthorId || '0');
             url.search = params.toString();
 
             fetch(url.toString(), {
@@ -1049,6 +1120,7 @@
 
                     list.dataset.nextOffset = String(data.nextOffset || offset);
                     list.dataset.hasMore = data.hasMore ? '1' : '0';
+                    list.dataset.lastAuthorId = String(data.lastAuthorId ?? 0);
 
                     if (!data.hasMore) {
                         sentinel.remove();

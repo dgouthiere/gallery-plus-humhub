@@ -10,7 +10,6 @@ use humhub\widgets\bootstrap\Button;
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
 /* @var $images GalleryImage[] */
-/* @var $imageItems array<int, array<string, mixed>> */
 /* @var $tab string */
 /* @var $isOwner bool */
 /* @var $canOperate bool */
@@ -101,8 +100,7 @@ $roleVariant = $isOwner ? 'owner' : ($canOperate ? 'admin' : 'contributor');
             <?= $this->render('_manage-photos', [
                 'gallery' => $gallery,
                 'space' => $space,
-                'imageItems' => $imageItems,
-                'imageCount' => $imageCount,
+                'images' => $images,
                 'isOwner' => $isOwner,
                 'canOperate' => $canOperate,
                 'canContribute' => $canContribute,

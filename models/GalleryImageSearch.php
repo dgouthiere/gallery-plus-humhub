@@ -25,6 +25,12 @@ class GalleryImageSearch extends Model
     /** @var array<int, int|string> Selected genre tag IDs */
     public $genreTagIds = [];
 
+    /** @var string created_desc|created_asc|title_asc|title_desc|sort_order */
+    public $sort = 'created_desc';
+
+    /** @var string none|author|gallery */
+    public $group = 'none';
+
     public function rules()
     {
         return [
@@ -34,6 +40,8 @@ class GalleryImageSearch extends Model
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
+            [['sort'], 'in', 'range' => ['created_desc', 'created_asc', 'title_asc', 'title_desc', 'sort_order']],
+            [['group'], 'in', 'range' => ['none', 'author', 'gallery']],
         ];
     }
 
@@ -51,7 +59,24 @@ class GalleryImageSearch extends Model
 
     public function buildQuery(Gallery $gallery, bool $applyMemberFilter = true)
     {
-        return $this->applyFilters($gallery->getImages(), $applyMemberFilter);
+        $query = $this->applyFilters($gallery->getImages(), $applyMemberFilter);
+        $groupOrder = [];
+
+        if ($this->group === 'author') {
+            $query->leftJoin(
+                ['gp_image_author' => User::tableName()],
+                'gp_image_author.id = gallery_plus_image.created_by',
+            );
+            $query->leftJoin(
+                ['gp_image_profile' => Profile::tableName()],
+                'gp_image_profile.user_id = gp_image_author.id',
+            );
+            $groupOrder = $this->buildGroupOrder();
+        }
+
+        $query->orderBy(array_merge($groupOrder, $this->buildSortOrder()));
+
+        return $query;
     }
 
     /**
@@ -84,16 +109,72 @@ class GalleryImageSearch extends Model
             ['gp_image_gallery' => Gallery::tableName()],
             'gp_image_gallery.id = gallery_plus_image.gallery_id',
         );
-        $query->orderBy([
-            'gp_image_profile.lastname' => SORT_ASC,
-            'gp_image_profile.firstname' => SORT_ASC,
-            'gp_image_author.username' => SORT_ASC,
-            'gp_image_gallery.title' => SORT_ASC,
-            'gallery_plus_image.sort_order' => SORT_ASC,
-            'gallery_plus_image.id' => SORT_ASC,
-        ]);
+        $query->orderBy(array_merge($this->buildGroupOrder(), $this->buildSortOrder()));
 
         return $query;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function buildGroupOrder(): array
+    {
+        if ($this->group === 'author') {
+            return [
+                'gp_image_profile.lastname' => SORT_ASC,
+                'gp_image_profile.firstname' => SORT_ASC,
+                'gp_image_author.username' => SORT_ASC,
+                'gallery_plus_image.created_by' => SORT_ASC,
+            ];
+        }
+
+        if ($this->group === 'gallery') {
+            return [
+                'gp_image_gallery.title' => SORT_ASC,
+                'gp_image_gallery.id' => SORT_ASC,
+            ];
+        }
+
+        return [];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function buildSortOrder(): array
+    {
+        switch ($this->sort) {
+            case 'created_asc':
+                return [
+                    'gallery_plus_image.created_at' => SORT_ASC,
+                    'gallery_plus_image.id' => SORT_ASC,
+                ];
+
+            case 'title_asc':
+                return [
+                    'gallery_plus_image.title' => SORT_ASC,
+                    'gallery_plus_image.id' => SORT_ASC,
+                ];
+
+            case 'title_desc':
+                return [
+                    'gallery_plus_image.title' => SORT_DESC,
+                    'gallery_plus_image.id' => SORT_DESC,
+                ];
+
+            case 'sort_order':
+                return [
+                    'gallery_plus_image.sort_order' => SORT_ASC,
+                    'gallery_plus_image.id' => SORT_ASC,
+                ];
+
+            case 'created_desc':
+            default:
+                return [
+                    'gallery_plus_image.created_at' => SORT_DESC,
+                    'gallery_plus_image.id' => SORT_DESC,
+                ];
+        }
     }
 
     private function applyFilters($query, bool $applyMemberFilter)
