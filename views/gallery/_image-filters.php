@@ -31,6 +31,16 @@ $groupOptions = [
     'author' => Yii::t('GalleryPlusModule.base', 'Par auteur'),
     'gallery' => Yii::t('GalleryPlusModule.base', 'Par galerie'),
 ];
+$sourceOptions = [
+    'all' => Yii::t('GalleryPlusModule.base', 'Toutes les photos'),
+    'feed' => Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),
+    'gallery' => Yii::t('GalleryPlusModule.base', 'Galeries'),
+];
+$photoTypeOptions = [
+    'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+    'photo' => Yii::t('GalleryPlusModule.base', 'Photos'),
+    'board' => Yii::t('GalleryPlusModule.base', 'Planches'),
+];
 $filterBodyId = $filterBodyId ?? 'gallery-plus-photo-filter-body';
 $filterOpen = $filtered || $search->group !== 'none' || $search->sort !== 'created_desc';
 $csrf = $csrf ?? '';
@@ -38,6 +48,12 @@ $csrfParam = $csrfParam ?? '_csrf';
 
 $activeFilterCount = 0;
 
+if ($search->source !== 'all') {
+    $activeFilterCount++;
+}
+if ($search->source !== 'feed' && $search->photoType !== 'all') {
+    $activeFilterCount++;
+}
 if (trim((string)$search->keyword) !== '') {
     $activeFilterCount++;
 }
@@ -54,9 +70,12 @@ if ($search->hasComments) {
     $activeFilterCount++;
 }
 $activeFilterCount += count($selectedMemberIds);
-$activeFilterCount += count($selectedGenreTagIds);
-if ($search->colorMode !== 'all') {
-    $activeFilterCount++;
+if ($search->source !== 'feed') {
+    $activeFilterCount += count($selectedGenreTagIds);
+
+    if ($search->colorMode !== 'all') {
+        $activeFilterCount++;
+    }
 }
 
 $activeFilterLabel = $activeFilterCount > 1
@@ -162,7 +181,7 @@ $activeFilterLabel = $activeFilterCount > 1
                 </div>
 
                 <div class="filter-panel col">
-                    <?php if (!empty($genreTagOptions)): ?>
+                    <?php if (!empty($genreTagOptions) && $search->source !== 'feed'): ?>
                         <div class="filter-block">
                             <strong><?= Yii::t('GalleryPlusModule.base', 'Genres') ?></strong>
                             <?= MemberFilter::widget([
@@ -188,6 +207,36 @@ $activeFilterLabel = $activeFilterCount > 1
                             ]) ?>
                         </div>
                     <?php endif; ?>
+
+                    <?php if ($galleryId === null): ?>
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Source') ?></strong>
+                            <?= TypeFilter::widget([
+                                'name' => 'GalleryImageSearch[source]',
+                                'value' => $search->source,
+                                'options' => $sourceOptions,
+                                'label' => Yii::t('GalleryPlusModule.base', 'Source'),
+                                'icon' => 'fa-code-fork',
+                                'showSelected' => true,
+                                'id' => 'gallery-image-source',
+                            ]) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if ($search->source !== 'feed'): ?>
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Photos / Planches') ?></strong>
+                            <?= TypeFilter::widget([
+                                'name' => 'GalleryImageSearch[photoType]',
+                                'value' => $search->photoType,
+                                'options' => $photoTypeOptions,
+                                'label' => Yii::t('GalleryPlusModule.base', 'Photos / Planches'),
+                                'icon' => 'fa-object-group',
+                                'showSelected' => true,
+                                'id' => 'gallery-image-photo-type',
+                            ]) ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="filter-panel col">
@@ -209,19 +258,21 @@ $activeFilterLabel = $activeFilterCount > 1
                         ]) ?>
                     </div>
 
-                    <div class="filter-block">
-                        <strong><?= Yii::t('GalleryPlusModule.base', 'Couleur') ?></strong>
-                        <?= TypeFilter::widget([
-                            'name' => 'GalleryImageSearch[colorMode]',
-                            'value' => $search->colorMode,
-                            'options' => [
-                                'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
-                                'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
-                                'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
-                            ],
-                            'id' => 'gallery-image-color-mode-photo',
-                        ]) ?>
-                    </div>
+                    <?php if ($search->source !== 'feed'): ?>
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Couleur') ?></strong>
+                            <?= TypeFilter::widget([
+                                'name' => 'GalleryImageSearch[colorMode]',
+                                'value' => $search->colorMode,
+                                'options' => [
+                                    'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+                                    'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
+                                    'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
+                                ],
+                                'id' => 'gallery-image-color-mode-photo',
+                            ]) ?>
+                        </div>
+                    <?php endif; ?>
 
                     <?php
                     $interactionOptions = [

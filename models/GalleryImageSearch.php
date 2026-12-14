@@ -32,6 +32,12 @@ class GalleryImageSearch extends Model
     /** @var array<int, int|string> Selected genre tag IDs */
     public $genreTagIds = [];
 
+    /** @var string all|feed|gallery */
+    public $source = 'all';
+
+    /** @var string all|photo|board */
+    public $photoType = 'all';
+
     /** @var string created_desc|created_asc|title_asc|title_desc|sort_order */
     public $sort = 'created_desc';
 
@@ -47,6 +53,8 @@ class GalleryImageSearch extends Model
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
+            [['source'], 'in', 'range' => ['all', 'feed', 'gallery']],
+            [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
             [['sort'], 'in', 'range' => ['created_desc', 'created_asc', 'title_asc', 'title_desc', 'sort_order']],
             [['group'], 'in', 'range' => ['none', 'author', 'gallery']],
         ];
@@ -54,19 +62,24 @@ class GalleryImageSearch extends Model
 
     public function hasFilters(): bool
     {
+        $feedOnly = $this->source === 'feed';
+
         return ($this->keyword !== null && trim($this->keyword) !== '')
             || ($this->dateFrom !== null && $this->dateFrom !== '')
             || ($this->dateTo !== null && $this->dateTo !== '')
             || $this->hasLikes
             || $this->hasComments
-            || $this->colorMode !== 'all'
+            || $this->source !== 'all'
+            || (!$feedOnly && $this->photoType !== 'all')
+            || (!$feedOnly && $this->colorMode !== 'all')
             || !empty($this->normalizedMemberIds())
-            || !empty($this->normalizedGenreTagIds());
+            || (!$feedOnly && !empty($this->normalizedGenreTagIds()));
     }
 
     public function buildQuery(Gallery $gallery, bool $applyMemberFilter = true)
     {
         $query = $this->applyFilters($gallery->getImages(), $applyMemberFilter);
+        $query = $this->applyPhotoTypeFilter($query);
         $groupOrder = [];
 
         if ($this->group === 'author') {
@@ -131,20 +144,25 @@ class GalleryImageSearch extends Model
     public function fetchAllPhotosPage(Space $space, array $galleryIds, int $offset, int $limit): array
     {
         $queries = [];
+        $boardsOnly = $this->photoType === 'board' && $this->source !== 'feed';
 
-        $galleryRows = $this->buildGalleryPhotoRowsQuery($galleryIds);
-        if ($galleryRows !== null) {
-            $queries[] = $galleryRows;
+        if ($this->source !== 'feed') {
+            $galleryRows = $this->buildGalleryPhotoRowsQuery($galleryIds);
+            if ($galleryRows !== null) {
+                $queries[] = $galleryRows;
+            }
         }
 
-        $streamRows = $this->buildStreamPhotoRowsQuery($space);
-        if ($streamRows !== null) {
-            $queries[] = $streamRows;
-        }
+        if ($this->source !== 'gallery' && !$boardsOnly) {
+            $streamRows = $this->buildStreamPhotoRowsQuery($space);
+            if ($streamRows !== null) {
+                $queries[] = $streamRows;
+            }
 
-        $commentRows = $this->buildCommentPhotoRowsQuery($space, $galleryIds);
-        if ($commentRows !== null) {
-            $queries[] = $commentRows;
+            $commentRows = $this->buildCommentPhotoRowsQuery($space, $galleryIds);
+            if ($commentRows !== null) {
+                $queries[] = $commentRows;
+            }
         }
 
         if (empty($queries)) {
@@ -199,13 +217,28 @@ class GalleryImageSearch extends Model
             ->leftJoin(['gp_image_profile' => Profile::tableName()], 'gp_image_profile.user_id = gp_image_author.id')
             ->where(['gallery_plus_image.gallery_id' => $galleryIds]);
 
-        return $this->applyFilters($query, true, false);
+        $query = $this->applyFilters($query, true, false);
+
+        return $this->applyPhotoTypeFilter($query);
+    }
+
+    private function applyPhotoTypeFilter($query)
+    {
+        if ($this->photoType === 'board') {
+            $query->andWhere(['gallery_plus_image.is_board_export' => 1]);
+        } elseif ($this->photoType === 'photo') {
+            $query->andWhere(['gallery_plus_image.is_board_export' => 0]);
+        }
+
+        return $query;
     }
 
     private function buildStreamPhotoRowsQuery(Space $space): ?Query
     {
         // Stream photos have no gallery tags or stored color information.
-        if ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds())) {
+        // In feed-only mode those gallery filters do not apply at all.
+        if ($this->source !== 'feed'
+            && ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds()))) {
             return null;
         }
 
@@ -295,7 +328,8 @@ class GalleryImageSearch extends Model
      */
     private function buildCommentPhotoRowsQuery(Space $space, array $galleryIds): ?Query
     {
-        if ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds())) {
+        if ($this->source !== 'feed'
+            && ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds()))) {
             return null;
         }
 

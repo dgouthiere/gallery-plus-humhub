@@ -19,6 +19,10 @@ class TypeFilter extends Widget
 
     public string $label = '';
 
+    public ?string $icon = null;
+
+    public bool $showSelected = false;
+
     public ?string $id = null;
 
     public function run()
@@ -32,6 +36,8 @@ class TypeFilter extends Widget
             'value' => $this->value,
             'options' => $this->options,
             'label' => $this->label,
+            'icon' => $this->icon,
+            'showSelected' => $this->showSelected,
             'id' => $this->id ?? $this->getId(),
         ]);
     }

@@ -6,9 +6,12 @@ use humhub\helpers\Html;
 /* @var $value string */
 /* @var $options array<string, string> */
 /* @var $label string */
+/* @var $icon string|null */
+/* @var $showSelected bool */
 /* @var $id string */
 
 $selectedLabel = $options[$value] ?? '';
+$buttonLabel = !empty($showSelected) && $selectedLabel !== '' ? $selectedLabel : $label;
 ?>
 <div
     class="dropdown gp-member-filter gp-type-filter"
@@ -23,8 +26,12 @@ $selectedLabel = $options[$value] ?? '';
         aria-label="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
         title="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
     >
-        <span class="gp-type-icon" aria-hidden="true"></span>
-        <span><?= Html::encode($label) ?></span>
+        <?php if (!empty($icon)): ?>
+            <i class="fa <?= Html::encode($icon) ?>" aria-hidden="true"></i>
+        <?php else: ?>
+            <span class="gp-type-icon" aria-hidden="true"></span>
+        <?php endif; ?>
+        <span><?= Html::encode($buttonLabel) ?></span>
     </button>
 
     <div class="dropdown-menu gp-member-filter__menu">

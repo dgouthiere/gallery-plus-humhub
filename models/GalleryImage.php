@@ -24,6 +24,7 @@ use yii\db\Query;
  * @property int $sort_order
  * @property int $stream_batch_size
  * @property int $is_black_white
+ * @property int $is_board_export
  * @property string|null $created_at
  * @property int|null $created_by
  * @property-read Gallery $gallery
@@ -51,7 +52,7 @@ class GalleryImage extends ContentActiveRecord
         return [
             [['gallery_id'], 'required'],
             [['gallery_id', 'file_id', 'width', 'height', 'sort_order', 'stream_batch_size', 'created_by'], 'integer'],
-            [['is_black_white'], 'boolean'],
+            [['is_black_white', 'is_board_export'], 'boolean'],
             [['title'], 'string', 'max' => 255],
             [['title'], 'trim'],
             [['description'], 'string'],

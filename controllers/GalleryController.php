@@ -883,6 +883,10 @@ class GalleryController extends ContentContainerController
         $imageId = (int)reset($newImageIds);
         $image = GalleryImage::findOne($imageId);
 
+        if ($image !== null) {
+            $image->updateAttributes(['is_board_export' => 1]);
+        }
+
         return [
             'success' => true,
             'message' => Yii::t(
