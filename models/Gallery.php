@@ -4,6 +4,7 @@ namespace humhub\modules\gallery_plus\models;
 
 use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
+use humhub\modules\file\models\File;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\permissions\ContributeGallery;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
@@ -13,6 +14,7 @@ use humhub\modules\space\models\Space;
 use humhub\modules\user\helpers\UserHelper;
 use humhub\modules\user\models\User;
 use Yii;
+use yii\db\Query;
 
 /**
  * @property int $id
@@ -101,6 +103,10 @@ class Gallery extends ContentActiveRecord
             'skipOnEmpty' => true,
             'extensions' => 'png, jpg, jpeg, webp, gif',
             'maxSize' => $imageMaxSize,
+            'tooBig' => Yii::t(
+                'GalleryPlusModule.base',
+                'Le fichier « {file} » dépasse la limite de {formattedLimit}.',
+            ),
         ];
 
         if ($maxImages > 0) {
@@ -196,6 +202,38 @@ class Gallery extends ContentActiveRecord
     {
         return $this->hasMany(GalleryImage::class, ['gallery_id' => 'id'])
             ->orderBy(['sort_order' => SORT_ASC, 'id' => SORT_ASC]);
+    }
+
+    /**
+     * SHA1 hashes of the images already stored in this gallery.
+     *
+     * @return string[]
+     */
+    public function getImageHashes(): array
+    {
+        if ($this->isNewRecord) {
+            return [];
+        }
+
+        $hashes = (new Query())
+            ->select('f.hash_sha1')
+            ->from(['gi' => GalleryImage::tableName()])
+            ->innerJoin(['f' => File::tableName()], 'f.id = gi.file_id')
+            ->where(['gi.gallery_id' => $this->id])
+            ->andWhere(['not', ['f.hash_sha1' => null]])
+            ->column();
+
+        $result = [];
+
+        foreach ($hashes as $hash) {
+            $hash = strtolower(trim((string)$hash));
+
+            if ($hash !== '') {
+                $result[] = $hash;
+            }
+        }
+
+        return array_values(array_unique($result));
     }
 
     /**

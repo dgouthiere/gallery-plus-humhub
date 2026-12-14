@@ -113,6 +113,7 @@ $uploadLimit = $canContribute ? $maxImages : 1;
         'accept' => 'image/*',
         'maxSize' => $imageMaxSize,
         'existingItems' => $existingItems,
+        'existingHashes' => $gallery->getImageHashes(),
         'existingRemoveName' => $canOperate ? 'Gallery[removeImages][]' : null,
         'orderName' => $canOperate ? 'Gallery[imageOrder]' : null,
         'coverName' => $canOperate ? 'Gallery[coverToken]' : null,
@@ -130,7 +131,7 @@ $uploadLimit = $canContribute ? $maxImages : 1;
                 : Yii::t('GalleryPlusModule.base', 'Le nombre de photos est illimité.')),
     ]) ?>
 
-    <?= Html::error($gallery, 'imageUploads', ['class' => 'invalid-feedback d-block']) ?>
+    <?= $this->render('_upload-errors', ['model' => $gallery]) ?>
 
     <?php if ($canManageUploadAuthor && !empty($uploadAuthorOptions)): ?>
         <div class="mb-3">

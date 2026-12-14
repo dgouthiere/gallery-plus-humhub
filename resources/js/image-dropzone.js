@@ -23,11 +23,325 @@
         return 'image.' + fallback.replace(/[^a-z0-9]/gi, '');
     }
 
+    function zoneMessage(zone, name, fallback) {
+        var key = name.replace(/([A-Z])/g, '-$1').toLowerCase();
+
+        return zone.getAttribute('data-gp-msg-' + key) || fallback;
+    }
+
+    function toHex(buffer) {
+        var bytes = new Uint8Array(buffer);
+        var result = '';
+
+        for (var i = 0; i < bytes.length; i++) {
+            var part = bytes[i].toString(16);
+            result += part.length === 1 ? '0' + part : part;
+        }
+
+        return result;
+    }
+
+    function sha1File(file) {
+        if (!window.crypto
+            || !window.crypto.subtle
+            || typeof window.crypto.subtle.digest !== 'function'
+            || typeof file.arrayBuffer !== 'function') {
+            return Promise.reject(new Error('Web Crypto unavailable'));
+        }
+
+        return file.arrayBuffer()
+            .then(function (buffer) {
+                return window.crypto.subtle.digest('SHA-1', buffer);
+            })
+            .then(toHex);
+    }
+
+    function existingHashesFor(zone) {
+        var result = {};
+
+        try {
+            var hashes = JSON.parse(zone.getAttribute('data-gp-existing-hashes') || '[]');
+
+            (hashes || []).forEach(function (hash) {
+                result[String(hash).toLowerCase()] = true;
+            });
+        } catch (exception) {
+            // Ignore malformed hash data and fall back to server-side detection.
+        }
+
+        return result;
+    }
+
+    function duplicateFileNames(files, existingHashes) {
+        var seen = {};
+        var seenNames = {};
+        var duplicates = [];
+        var index = 0;
+
+        function next() {
+            if (index >= files.length) {
+                return Promise.resolve(duplicates);
+            }
+
+            var file = files[index++];
+
+            return sha1File(file).then(function (hash) {
+                if ((existingHashes[hash] || seen[hash]) && !seenNames[file.name]) {
+                    seenNames[file.name] = true;
+                    duplicates.push({ name: file.name, file: file });
+                }
+
+                seen[hash] = true;
+                return next();
+            });
+        }
+
+        return next();
+    }
+
+    function duplicateThumbnailFor(zone, file) {
+        var previews = zone.querySelectorAll('[data-gp-preview]');
+
+        for (var i = 0; i < previews.length; i++) {
+            var preview = previews[i];
+
+            if (preview._gpFile !== file) {
+                continue;
+            }
+
+            var image = preview.querySelector('.gp-grid__image');
+
+            if (!image
+                || !image.complete
+                || image.naturalWidth <= 0
+                || image.naturalHeight <= 0) {
+                return '';
+            }
+
+            try {
+                var maxSide = 80;
+                var ratio = image.naturalWidth / image.naturalHeight;
+                var width = ratio >= 1 ? maxSide : Math.max(1, Math.round(maxSide * ratio));
+                var height = ratio >= 1 ? Math.max(1, Math.round(maxSide / ratio)) : maxSide;
+                var canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+
+                var context = canvas.getContext('2d');
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, width, height);
+                context.drawImage(
+                    image,
+                    0,
+                    0,
+                    image.naturalWidth,
+                    image.naturalHeight,
+                    0,
+                    0,
+                    width,
+                    height,
+                );
+
+                return canvas.toDataURL('image/jpeg', 0.8);
+            } catch (exception) {
+                return '';
+            }
+        }
+
+        return '';
+    }
+
+    function duplicateModalBody(zone, duplicates) {
+        var wrapper = document.createElement('div');
+        var intro = document.createElement('p');
+        intro.textContent = zoneMessage(
+            zone,
+            'duplicateBody',
+            'Ces photos existent déjà dans cette galerie. Voulez-vous vraiment les ajouter ?'
+        );
+        wrapper.appendChild(intro);
+
+        var list = document.createElement('ul');
+        list.className = 'gp-duplicate-list';
+
+        duplicates.forEach(function (duplicate) {
+            var item = document.createElement('li');
+            item.className = 'gp-duplicate-item';
+
+            var thumbUrl = duplicateThumbnailFor(zone, duplicate.file);
+
+            if (thumbUrl !== '') {
+                var thumb = document.createElement('img');
+                thumb.className = 'gp-duplicate-thumb';
+                thumb.alt = '';
+                thumb.src = thumbUrl;
+                item.appendChild(thumb);
+            }
+
+            var name = document.createElement('span');
+            name.className = 'gp-duplicate-name';
+            name.textContent = duplicate.name;
+
+            item.appendChild(name);
+            list.appendChild(item);
+        });
+
+        wrapper.appendChild(list);
+
+        return wrapper.innerHTML;
+    }
+
+    function submitForm(form) {
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    }
+
+    function initDuplicateConfirmation() {
+        if (!document.body) {
+            document.addEventListener('DOMContentLoaded', initDuplicateConfirmation);
+            return;
+        }
+
+        if (document.body.dataset.gpDuplicateConfirmationBound === '1') {
+            return;
+        }
+
+        document.body.dataset.gpDuplicateConfirmationBound = '1';
+
+        document.addEventListener('submit', function (event) {
+            var form = event.target && event.target.closest ? event.target.closest('form') : null;
+
+            if (!form || form.dataset.gpDuplicateConfirmed === '1') {
+                return;
+            }
+
+            if (form.dataset.gpDuplicateChecking === '1') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+
+            var zone = form.querySelector('[data-gp-dropzone]');
+            var input = zone ? zone.querySelector('[data-gp-dropzone-input]') : null;
+            var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+
+            if (!zone || !files.length) {
+                return;
+            }
+
+            if (!window.crypto
+                || !window.crypto.subtle
+                || typeof window.crypto.subtle.digest !== 'function') {
+                return;
+            }
+
+            var modal = null;
+
+            try {
+                modal = window.humhub && window.humhub.require
+                    ? window.humhub.require('ui.modal')
+                    : null;
+            } catch (exception) {
+                modal = null;
+            }
+
+            if (!modal || typeof modal.confirm !== 'function') {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            form.dataset.gpDuplicateChecking = '1';
+
+            var buttons = Array.prototype.slice.call(
+                form.querySelectorAll('button[type="submit"], input[type="submit"]')
+            );
+            var restoreButtons = function () {
+                buttons.forEach(function (button) {
+                    button.disabled = false;
+                });
+            };
+
+            buttons.forEach(function (button) {
+                button.disabled = true;
+            });
+
+            duplicateFileNames(files, existingHashesFor(zone))
+                .then(function (duplicates) {
+                    delete form.dataset.gpDuplicateChecking;
+                    restoreButtons();
+
+                    if (!duplicates.length) {
+                        form.dataset.gpDuplicateConfirmed = '1';
+                        submitForm(form);
+                        return;
+                    }
+
+                    var duplicateBody = duplicateModalBody(zone, duplicates);
+
+                    return modal.confirm({
+                        header: zoneMessage(zone, 'duplicateTitle', 'Photos déjà présentes'),
+                        body: duplicateBody,
+                        confirmText: zoneMessage(zone, 'duplicateConfirm', 'Ajouter quand même'),
+                        cancelText: zoneMessage(zone, 'duplicateCancel', 'Retirer les doublons')
+                    }).then(function (confirmed) {
+                        if (!confirmed) {
+                            var duplicateInput = form.querySelector('input[name="confirmDuplicates"]');
+
+                            if (duplicateInput) {
+                                duplicateInput.parentNode.removeChild(duplicateInput);
+                            }
+
+                            zone.dispatchEvent(new CustomEvent('gp:dropzone:remove-files', {
+                                detail: {
+                                    files: duplicates.map(function (duplicate) {
+                                        return duplicate.file;
+                                    })
+                                }
+                            }));
+
+                            return;
+                        }
+
+                        var hidden = form.querySelector('input[name="confirmDuplicates"]');
+
+                        if (!hidden) {
+                            hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = 'confirmDuplicates';
+                            form.appendChild(hidden);
+                        }
+
+                        hidden.value = '1';
+                        form.dataset.gpDuplicateConfirmed = '1';
+                        submitForm(form);
+                    });
+                })
+                .catch(function () {
+                    delete form.dataset.gpDuplicateChecking;
+                    restoreButtons();
+                    form.dataset.gpDuplicateConfirmed = '1';
+                    submitForm(form);
+                });
+        }, true);
+    }
+
     function init(zone) {
         if (!zone || zone.getAttribute('data-gp-initialized') === '1') {
             return;
         }
         zone.setAttribute('data-gp-initialized', '1');
+
+        var form = zone.closest('form');
+
+        if (form) {
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+                button.setAttribute('data-gp-skip-submit-lock', '1');
+            });
+        }
 
         var input = zone.querySelector('[data-gp-dropzone-input]');
         var area = zone.querySelector('[data-gp-dropzone-zone]');
@@ -62,7 +376,7 @@
         }
 
         function message(name, fallback) {
-            return zone.getAttribute('data-gp-msg-' + name) || fallback;
+            return zoneMessage(zone, name, fallback);
         }
 
         function setError(text) {
@@ -73,6 +387,63 @@
 
         function clearError() {
             setError('');
+        }
+
+        function formatSize(bytes) {
+            var value = bytes / 1000000;
+            var locale = document.documentElement.lang || 'fr';
+
+            try {
+                return value.toLocaleString(locale, { maximumFractionDigits: 1 }) + ' Mo';
+            } catch (exception) {
+                return value.toFixed(1).replace('.', ',') + ' Mo';
+            }
+        }
+
+        function renderRejected(rejected, extraMessages) {
+            if (!errorBox) {
+                return;
+            }
+
+            var hasIssues = rejected.length > 0 || (extraMessages && extraMessages.length > 0);
+
+            errorBox.innerHTML = '';
+
+            if (!hasIssues) {
+                return;
+            }
+
+            if (rejected.length) {
+                var header = document.createElement('div');
+                header.className = 'gp-dropzone__error-title';
+                header.textContent = rejected.length === 1
+                    ? message('rejectedOne', '1 fichier n’a pas été ajouté :')
+                    : message('rejectedMany', '{count} fichiers n’ont pas été ajoutés :')
+                        .replace('{count}', rejected.length);
+                errorBox.appendChild(header);
+            }
+
+            rejected.forEach(function (item) {
+                var line = document.createElement('div');
+
+                if (item.type === 'size') {
+                    line.textContent = message('sizeItem', '{name} — {size} (maximum : {max})')
+                        .replace('{name}', item.name)
+                        .replace('{size}', formatSize(item.size))
+                        .replace('{max}', maxSizeLabel);
+                } else {
+                    line.textContent = message('invalidItem', '{name} — fichier non pris en charge.')
+                        .replace('{name}', item.name);
+                }
+
+                errorBox.appendChild(line);
+            });
+
+            (extraMessages || []).forEach(function (text) {
+                var line = document.createElement('div');
+                line.textContent = text;
+                errorBox.appendChild(line);
+            });
         }
 
         function existingItems() {
@@ -457,24 +828,24 @@
             clearError();
 
             var accepted = [];
+            var rejected = [];
+            var extraMessages = [];
 
             incoming.forEach(function (file) {
                 if (maxSize > 0 && file.size > maxSize) {
-                    setError(
-                        message('size', 'Ce fichier dépasse la limite de {size} Mo.')
-                            .replace('{size}', maxSizeLabel)
-                    );
+                    rejected.push({ type: 'size', name: file.name, size: file.size });
                     return;
                 }
 
                 if (isAccepted(file)) {
                     accepted.push(file);
                 } else {
-                    setError(message('invalid', 'Le fichier sélectionné n’est pas une image.'));
+                    rejected.push({ type: 'invalid', name: file.name });
                 }
             });
 
             if (!accepted.length) {
+                renderRejected(rejected, extraMessages);
                 syncInput();
                 render();
                 return;
@@ -489,17 +860,25 @@
                 var room = max > 0 ? max - total() : Infinity;
 
                 if (max > 0 && room <= 0) {
-                    setError(message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max));
+                    extraMessages.push(
+                        message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max)
+                    );
+                    renderRejected(rejected, extraMessages);
+                    syncInput();
+                    render();
                     return;
                 }
 
                 (max > 0 ? accepted.slice(0, room) : accepted).forEach(createPreview);
 
                 if (max > 0 && accepted.length > room) {
-                    setError(message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max));
+                    extraMessages.push(
+                        message('max', 'Vous pouvez ajouter au maximum {max} image(s).').replace('{max}', max)
+                    );
                 }
             }
 
+            renderRejected(rejected, extraMessages);
             syncInput();
             render();
         }
@@ -688,6 +1067,31 @@
             syncInput();
         });
 
+        zone.addEventListener('gp:dropzone:remove-files', function (event) {
+            var files = event.detail && event.detail.files ? event.detail.files : [];
+
+            if (!files.length) {
+                return;
+            }
+
+            var removed = false;
+
+            previewItems().forEach(function (item) {
+                if (files.indexOf(item._gpFile) !== -1) {
+                    removePreview(item);
+                    removed = true;
+                }
+            });
+
+            if (removed) {
+                syncInput();
+                render();
+                syncOrderInput();
+                syncCoverInput();
+                ensureDefaultCover();
+            }
+        });
+
         ensureDefaultCover();
         syncCoverInput();
         syncOrderInput();
@@ -702,6 +1106,7 @@
         }
 
         scope.querySelectorAll('[data-gp-dropzone]').forEach(init);
+        initDuplicateConfirmation();
     }
 
     GalleryPlus.ImageDropZone = {

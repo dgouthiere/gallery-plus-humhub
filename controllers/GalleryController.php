@@ -153,7 +153,16 @@ class GalleryController extends ContentContainerController
                 }
 
                 if (!$model->hasErrors() && $model->save()) {
-                    $newImageIds = $this->saveImages($model, $model->imageUploads, false, $authorId);
+                    $duplicates = [];
+                    $newImageIds = $this->saveImages(
+                        $model,
+                        $model->imageUploads,
+                        false,
+                        $authorId,
+                        $duplicates,
+                        !$this->confirmDuplicateUploads(),
+                    );
+                    $this->flashDuplicateUploads($duplicates);
                     $this->reorderImages($model, $model->imageOrder, $newImageIds);
                     $this->applyCoverSelection($model, $model->coverToken, $newImageIds);
                     Yii::$app->session->remove(self::CREATE_TOKEN_KEY);
@@ -207,7 +216,16 @@ class GalleryController extends ContentContainerController
                         && (bool)$model->publish_to_stream;
 
                     $this->removeImages($model);
-                    $newImageIds = $this->saveImages($model, $model->imageUploads, $publishImages, $authorId);
+                    $duplicates = [];
+                    $newImageIds = $this->saveImages(
+                        $model,
+                        $model->imageUploads,
+                        $publishImages,
+                        $authorId,
+                        $duplicates,
+                        !$this->confirmDuplicateUploads(),
+                    );
+                    $this->flashDuplicateUploads($duplicates);
                     $this->reorderImages($model, $model->imageOrder, $newImageIds);
                     $this->applyCoverSelection($model, $model->coverToken, $newImageIds);
 
@@ -456,10 +474,11 @@ class GalleryController extends ContentContainerController
 
         try {
             if (!empty($gallery->imageUploads) && !$gallery->validate(['imageUploads'])) {
-                Yii::$app->session->setFlash(
-                    'error',
-                    $this->firstModelError($gallery)
-                    ?? Yii::t('GalleryPlusModule.base', 'Impossible d’ajouter ces photos.'),
+                $uploadErrors = $gallery->getErrors('imageUploads');
+                $this->view->error(
+                    !empty($uploadErrors)
+                        ? implode(' ', $uploadErrors)
+                        : Yii::t('GalleryPlusModule.base', 'Impossible d’ajouter ces photos.'),
                 );
 
                 return $this->redirect($returnUrl);
@@ -471,11 +490,19 @@ class GalleryController extends ContentContainerController
 
             $publishImages = (bool)$gallery->publish_to_stream
                 && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
-            $newImageIds = $this->saveImages($gallery, $gallery->imageUploads, $publishImages, $authorId);
+            $duplicates = [];
+            $newImageIds = $this->saveImages(
+                $gallery,
+                $gallery->imageUploads,
+                $publishImages,
+                $authorId,
+                $duplicates,
+                !$this->confirmDuplicateUploads(),
+            );
+            $this->flashDuplicateUploads($duplicates);
 
-            if (!empty($gallery->imageUploads) && empty($newImageIds)) {
-                Yii::$app->session->setFlash(
-                    'error',
+            if (!empty($gallery->imageUploads) && empty($newImageIds) && empty($duplicates)) {
+                $this->view->error(
                     Yii::t('GalleryPlusModule.base', 'Aucune photo n’a pu être ajoutée.'),
                 );
 
@@ -496,13 +523,14 @@ class GalleryController extends ContentContainerController
                 'updated_by' => Yii::$app->user->id,
             ]);
 
-            Yii::$app->session->setFlash(
-                'success',
-                Yii::t('GalleryPlusModule.base', 'Les photos ont été mises à jour.'),
-            );
+            if (empty($duplicates) || !empty($newImageIds)) {
+                $this->view->success(
+                    Yii::t('GalleryPlusModule.base', 'Les photos ont été mises à jour.'),
+                );
+            }
         } catch (\Throwable $e) {
             Yii::error($e, 'gallery_plus');
-            Yii::$app->session->setFlash('error', $e->getMessage());
+            $this->view->error($e->getMessage());
         }
 
         return $this->redirect($returnUrl);
@@ -554,7 +582,16 @@ class GalleryController extends ContentContainerController
                 } elseif ($gallery->validate(['imageUploads'])) {
                     $publishImages = (bool)$gallery->publish_to_stream
                         && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
-                    $newImageIds = $this->saveImages($gallery, $gallery->imageUploads, $publishImages, $authorId);
+                    $duplicates = [];
+                    $newImageIds = $this->saveImages(
+                        $gallery,
+                        $gallery->imageUploads,
+                        $publishImages,
+                        $authorId,
+                        $duplicates,
+                        !$this->confirmDuplicateUploads(),
+                    );
+                    $this->flashDuplicateUploads($duplicates);
                     $this->applyCoverSelection($gallery, null, $newImageIds);
 
                     $gallery->updateAttributes([
@@ -869,7 +906,8 @@ class GalleryController extends ContentContainerController
 
         $publish = (bool)$gallery->publish_to_stream
             && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
-        $newImageIds = $this->saveImages($gallery, [$upload], $publish);
+        $duplicates = [];
+        $newImageIds = $this->saveImages($gallery, [$upload], $publish, null, $duplicates, false);
 
         if (empty($newImageIds)) {
             return [
@@ -1762,14 +1800,26 @@ class GalleryController extends ContentContainerController
         return $authorId;
     }
 
+    private function confirmDuplicateUploads(): bool
+    {
+        return (int)Yii::$app->request->post('confirmDuplicates', 0) === 1;
+    }
+
     /**
      * @param array<int, \yii\web\UploadedFile> $uploads
      * @param bool $publishToStream publish the first uploaded image as one stream entry
      * @return array<int, int> Created image IDs keyed by upload index
      */
-    private function saveImages(Gallery $gallery, array $uploads, bool $publishToStream = false, ?int $authorId = null): array
-    {
+    private function saveImages(
+        Gallery $gallery,
+        array $uploads,
+        bool $publishToStream = false,
+        ?int $authorId = null,
+        ?array &$duplicateNames = null,
+        bool $detectDuplicates = true,
+    ): array {
         $created = [];
+        $duplicateNames = [];
 
         if (empty($uploads)) {
             return $created;
@@ -1777,12 +1827,27 @@ class GalleryController extends ContentContainerController
 
         $authorId = $authorId !== null && $authorId > 0 ? $authorId : (int)Yii::$app->user->id;
 
+        $existingHashes = $detectDuplicates ? $this->galleryImageHashes($gallery) : [];
+        $seenHashes = [];
+
         $maxSort = GalleryImage::find()
             ->where(['gallery_id' => $gallery->id])
             ->max('sort_order');
         $position = $maxSort === null ? 0 : ((int)$maxSort + 1);
 
         foreach ($uploads as $index => $upload) {
+            $hash = $upload->tempName !== '' && is_file($upload->tempName)
+                ? @sha1_file($upload->tempName)
+                : false;
+            $hash = is_string($hash) ? strtolower($hash) : null;
+
+            if ($detectDuplicates
+                && $hash !== null
+                && (isset($existingHashes[$hash]) || isset($seenHashes[$hash]))) {
+                $duplicateNames[] = (string)$upload->name;
+                continue;
+            }
+
             $image = new GalleryImage([
                 'gallery_id' => $gallery->id,
                 'sort_order' => $position,
@@ -1810,6 +1875,14 @@ class GalleryController extends ContentContainerController
                 $file->setStoredFile($upload);
             }
 
+            if ($hash !== null) {
+                if (strtolower((string)$file->hash_sha1) !== $hash) {
+                    $file->updateAttributes(['hash_sha1' => $hash]);
+                }
+
+                $seenHashes[$hash] = true;
+            }
+
             $originalContent = $file->getStore()->getContent();
             $dimensions = @getimagesizefromstring($originalContent);
 
@@ -1835,6 +1908,49 @@ class GalleryController extends ContentContainerController
         }
 
         return $created;
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function galleryImageHashes(Gallery $gallery): array
+    {
+        return array_fill_keys($gallery->getImageHashes(), true);
+    }
+
+    /**
+     * @param string[] $names
+     */
+    private function flashDuplicateUploads(array $names): void
+    {
+        if (empty($names)) {
+            return;
+        }
+
+        $names = array_values(array_unique(array_map('strval', $names)));
+        $count = count($names);
+        $shown = array_slice($names, 0, 5);
+        $files = implode(', ', array_map(static function (string $name): string {
+            return '« ' . $name . ' »';
+        }, $shown));
+
+        if ($count > count($shown)) {
+            $files .= '…';
+        }
+
+        $message = $count === 1
+            ? Yii::t(
+                'GalleryPlusModule.base',
+                '1 image ignorée car déjà présente dans cette galerie : {files}',
+                ['files' => $files],
+            )
+            : Yii::t(
+                'GalleryPlusModule.base',
+                '{count} images ignorées car déjà présentes dans cette galerie : {files}',
+                ['count' => $count, 'files' => $files],
+            );
+
+        $this->view->warn($message);
     }
 
     /**

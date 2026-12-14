@@ -304,7 +304,8 @@
                     // Let the confirmation handler run before showing the loading
                     // overlay. Otherwise cancelling the confirmation leaves the
                     // form locked with a full-page overlay.
-                    if (button.hasAttribute('data-gp-confirm')) {
+                    if (button.hasAttribute('data-gp-confirm')
+                        || button.hasAttribute('data-gp-skip-submit-lock')) {
                         return;
                     }
 

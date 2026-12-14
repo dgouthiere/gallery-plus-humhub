@@ -11,6 +11,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $accept string */
 /* @var $maxSize int|null */
 /* @var $existingItems array<int, array<string, mixed>> */
+/* @var $existingHashes string[] */
 /* @var $menu array<int, array<string, mixed>> */
 /* @var $draggable bool */
 /* @var $viewer bool */
@@ -50,6 +51,10 @@ $attributes = array_merge([
     'data-gp-viewer' => $viewer ? '1' : '0',
     'data-gp-add-label' => Yii::t('GalleryPlusModule.base', 'Ajouter des images'),
     'data-gp-msg-invalid' => Yii::t('GalleryPlusModule.base', 'Le fichier sélectionné n’est pas une image.'),
+    'data-gp-msg-rejected-one' => Yii::t('GalleryPlusModule.base', '1 fichier n’a pas été ajouté :'),
+    'data-gp-msg-rejected-many' => Yii::t('GalleryPlusModule.base', '{count} fichiers n’ont pas été ajoutés :'),
+    'data-gp-msg-size-item' => Yii::t('GalleryPlusModule.base', '{name} — {size} (maximum : {max} Mo)'),
+    'data-gp-msg-invalid-item' => Yii::t('GalleryPlusModule.base', '{name} — fichier non pris en charge.'),
     'data-gp-msg-max' => Yii::t('GalleryPlusModule.base', 'Vous pouvez ajouter au maximum {max} image(s).'),
     'data-gp-msg-none' => Yii::t('GalleryPlusModule.base', 'Aucune image détectée dans le glisser-déposer.'),
     'data-gp-msg-prepare' => Yii::t('GalleryPlusModule.base', 'Impossible de préparer cette image pour l’envoi.'),
@@ -58,6 +63,14 @@ $attributes = array_merge([
     'data-gp-msg-scheme' => Yii::t('GalleryPlusModule.base', 'Le lien glissé ne pointe pas vers une image importable.'),
     'data-gp-msg-importing' => Yii::t('GalleryPlusModule.base', 'Import de l’image…'),
     'data-gp-msg-viewer' => Yii::t('GalleryPlusModule.base', 'Voir la photo'),
+    'data-gp-msg-duplicate-title' => Yii::t('GalleryPlusModule.base', 'Photos déjà présentes'),
+    'data-gp-msg-duplicate-body' => Yii::t(
+        'GalleryPlusModule.base',
+        'Ces photos existent déjà dans cette galerie. Voulez-vous vraiment les ajouter ?',
+    ),
+    'data-gp-msg-duplicate-confirm' => Yii::t('GalleryPlusModule.base', 'Ajouter quand même'),
+    'data-gp-msg-duplicate-cancel' => Yii::t('GalleryPlusModule.base', 'Retirer les doublons'),
+    'data-gp-existing-hashes' => json_encode(array_values($existingHashes)) ?: '[]',
 ], $options);
 
 if ($existingRemoveSelector !== null && $existingRemoveSelector !== '') {
@@ -138,7 +151,7 @@ if ($multiple) {
                 <div class="gp-dropzone__help"><?= $help ?></div>
             <?php endif; ?>
 
-            <div class="gp-dropzone__error" data-gp-dropzone-error></div>
+            <div class="gp-dropzone__error" data-gp-dropzone-error role="alert"></div>
         </div>
 
         <?php if ($maxFiles !== 1): ?>

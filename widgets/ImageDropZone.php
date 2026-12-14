@@ -34,6 +34,9 @@ class ImageDropZone extends Widget
     /** @var array<int, array<string, mixed>> Already stored grid items */
     public array $existingItems = [];
 
+    /** @var string[] SHA1 hashes of the images already stored in the gallery */
+    public array $existingHashes = [];
+
     /** @var array<int, array<string, mixed>> Context menu options for every item */
     public array $menu = [];
 
@@ -110,6 +113,7 @@ class ImageDropZone extends Widget
             'accept' => $this->accept,
             'maxSize' => $this->maxSize,
             'existingItems' => array_map([ImageGrid::class, 'normalizeItem'], $this->existingItems),
+            'existingHashes' => $this->existingHashes,
             'menu' => $this->menu,
             'draggable' => $this->draggable,
             'viewer' => $this->viewer,

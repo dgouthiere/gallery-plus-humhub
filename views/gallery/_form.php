@@ -154,6 +154,7 @@ if ($modalForm !== null) {
             'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0,
             'accept' => 'image/*',
             'maxSize' => $imageMaxSize,
+            'existingHashes' => $model->getImageHashes(),
             'placeholder' => Yii::t(
                 'GalleryPlusModule.base',
                 'Glissez des images ici ou cliquez pour choisir des fichiers.',
@@ -179,7 +180,7 @@ if ($modalForm !== null) {
             ],
         ]) ?>
 
-        <?= Html::error($model, 'imageUploads', ['class' => 'invalid-feedback d-block']) ?>
+        <?= $this->render('_upload-errors', ['model' => $model]) ?>
     </div>
 
     <?php if ($canManageUploadAuthor && !empty($uploadAuthorOptions)): ?>

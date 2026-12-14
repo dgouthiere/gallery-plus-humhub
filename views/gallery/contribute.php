@@ -82,6 +82,7 @@ $returnUrl = $returnToManage
             'maxFiles' => $remaining,
             'accept' => 'image/*',
             'maxSize' => $imageMaxSize,
+            'existingHashes' => $gallery->getImageHashes(),
             'placeholder' => Yii::t(
                 'GalleryPlusModule.base',
                 'Glissez des images ici ou cliquez pour choisir des fichiers.',
@@ -98,7 +99,7 @@ $returnUrl = $returnToManage
             ],
         ]) ?>
 
-        <?= Html::error($gallery, 'imageUploads', ['class' => 'invalid-feedback d-block']) ?>
+        <?= $this->render('_upload-errors', ['model' => $gallery]) ?>
 
         <?php if ($canManageUploadAuthor && !empty($uploadAuthorOptions)): ?>
             <div class="mb-3">
