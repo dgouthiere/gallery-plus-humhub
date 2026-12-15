@@ -9,6 +9,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $search \humhub\modules\gallery_plus\models\GalleryImageSearch */
 /* @var $memberOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
+/* @var $keywordTagOptions array<int, string> */
 /* @var $filtered bool */
 /* @var $actionUrl string */
 /* @var $resetUrl string */
@@ -18,6 +19,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $csrfParam string */
 
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
+$selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedMemberIds = $search->normalizedMemberIds();
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
@@ -72,6 +74,7 @@ if ($search->hasComments) {
 $activeFilterCount += count($selectedMemberIds);
 if ($search->source !== 'feed') {
     $activeFilterCount += count($selectedGenreTagIds);
+    $activeFilterCount += count($selectedKeywordTagIds);
 
     if ($search->colorMode !== 'all') {
         $activeFilterCount++;
@@ -191,6 +194,18 @@ $activeFilterLabel = $activeFilterCount > 1
                                 'label' => Yii::t('GalleryPlusModule.base', 'Tous les genres'),
                                 'icon' => 'fa-th-large',
                                 'showApplyButton' => false,
+                            ]) ?>
+                        </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($keywordTagOptions) && $search->source !== 'feed'): ?>
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Mots-clés') ?></strong>
+                            <?= $this->render('_keyword-tag-filter', [
+                                'space' => $space,
+                                'fieldName' => 'GalleryImageSearch[keywordTagIds][]',
+                                'selectedIds' => $selectedKeywordTagIds,
+                                'options' => $keywordTagOptions,
                             ]) ?>
                         </div>
                     <?php endif; ?>

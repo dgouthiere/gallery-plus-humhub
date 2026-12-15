@@ -27,6 +27,7 @@ use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
 use humhub\modules\user\models\User;
 use Yii;
+use yii\db\Expression;
 use yii\db\Query;
 use yii\helpers\Url;
 use yii\web\HttpException;
@@ -56,6 +57,7 @@ class GalleryController extends ContentContainerController
             : $query->limit(self::PAGE_SIZE)->all();
         $memberOptions = $search->getDepositingMembers($space, $user);
         $genreTagOptions = GalleryImageTag::getOptions('genre');
+        $keywordTagOptions = GalleryImageTag::getOptions('keyword');
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Galeries');
 
@@ -69,6 +71,7 @@ class GalleryController extends ContentContainerController
             'canCreate' => $this->canCreate(),
             'memberOptions' => $memberOptions,
             'genreTagOptions' => $genreTagOptions,
+            'keywordTagOptions' => $keywordTagOptions,
         ]);
     }
 
@@ -1035,6 +1038,7 @@ class GalleryController extends ContentContainerController
             'memberOptions' => GallerySearch::getMemberOptions($gallery->getDepositorIds()),
             'selectedMemberIds' => $selectedMemberIds,
             'genreTagOptions' => GalleryImageTag::getOptions('genre'),
+            'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
             'csrf' => Yii::$app->request->csrfToken,
             'csrfParam' => Yii::$app->request->csrfParam,
         ]);
@@ -1069,6 +1073,7 @@ class GalleryController extends ContentContainerController
             'lastAuthorId' => $this->lastPhotoGroupValue($rows, $search->group),
             'memberOptions' => $this->imageMemberOptions($galleryIds, $space),
             'genreTagOptions' => GalleryImageTag::getOptions('genre'),
+            'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
             'filtered' => $search->hasFilters(),
             'hasMore' => $hasMore,
             'nextOffset' => count($rows),
@@ -1593,6 +1598,125 @@ class GalleryController extends ContentContainerController
         ]);
     }
 
+    public function actionBulkImageTagsForm($id)
+    {
+        $gallery = $this->findGallery((int)$id);
+        $isOwner = $gallery->canManageContent();
+        $canOperate = $gallery->canOperate();
+        $canContribute = $gallery->canContribute();
+
+        if (!$isOwner && !$canOperate && !$canContribute) {
+            throw new HttpException(403);
+        }
+
+        return $this->renderAjax('image-bulk-tags', [
+            'tags' => GalleryImageTag::findByCategory('genre')->with('addition')->all(),
+            'suggestionsUrl' => $this->contentContainer->createUrl('/gallery_plus/gallery/tag-suggestions'),
+            'tagsUrl' => $this->contentContainer->createUrl(
+                '/gallery_plus/gallery/bulk-image-tags',
+                ['id' => $gallery->id],
+            ),
+        ]);
+    }
+
+    public function actionBulkImageTags($id)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+        $isOwner = $gallery->canManageContent();
+        $canOperate = $gallery->canOperate();
+        $canContribute = $gallery->canContribute();
+
+        if (!$isOwner && !$canOperate && !$canContribute) {
+            throw new HttpException(403);
+        }
+
+        $imageIds = array_map('intval', (array)Yii::$app->request->post('imageIds', []));
+        $imageIds = array_values(array_unique(array_filter($imageIds, static function (int $imageId): bool {
+            return $imageId > 0;
+        })));
+
+        if (empty($imageIds)) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'Aucune image sélectionnée.'),
+            ];
+        }
+
+        $tagIds = array_map('intval', (array)Yii::$app->request->post('tagIds', []));
+        $tagIds = array_values(array_unique(array_filter($tagIds, static function (int $tagId): bool {
+            return $tagId > 0;
+        })));
+
+        $selectedTags = empty($tagIds)
+            ? []
+            : GalleryImageTag::findByCategory('genre')->andWhere(['content_tag.id' => $tagIds])->all();
+        $keywordNames = (array)Yii::$app->request->post('keywords', []);
+        $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($keywordNames));
+
+        $uniqueTags = [];
+        foreach ($selectedTags as $tag) {
+            $uniqueTags[(int)$tag->id] = $tag;
+        }
+        $selectedTags = array_values($uniqueTags);
+
+        if (empty($selectedTags)) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'Sélectionnez au moins un tag.'),
+            ];
+        }
+
+        $images = GalleryImage::find()
+            ->where(['gallery_id' => $gallery->id, 'id' => $imageIds])
+            ->with('content')
+            ->all();
+
+        $updated = 0;
+        $skipped = count($imageIds) - count($images);
+
+        foreach ($images as $image) {
+            if ($image->content === null || !$image->canEditImage(null, $gallery)) {
+                $skipped++;
+                continue;
+            }
+
+            (new ContentTagService($image->content))->addTags($selectedTags);
+            $updated++;
+        }
+
+        if ($updated === 0) {
+            return [
+                'success' => false,
+                'message' => Yii::t('GalleryPlusModule.base', 'Aucune image modifiable dans la sélection.'),
+            ];
+        }
+
+        $message = $updated === 1
+            ? Yii::t('GalleryPlusModule.base', '1 image mise à jour.')
+            : Yii::t('GalleryPlusModule.base', '{count} images mises à jour.', ['count' => $updated]);
+
+        if ($skipped > 0) {
+            $message .= ' ' . ($skipped === 1
+                ? Yii::t('GalleryPlusModule.base', '1 image ignorée car non modifiable.')
+                : Yii::t('GalleryPlusModule.base', '{count} images ignorées car non modifiables.', ['count' => $skipped]));
+        }
+
+        $this->view->success($message);
+
+        return [
+            'success' => true,
+            'message' => $message,
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ];
+    }
+
     private function resolveKeywordTags(array $names): array
     {
         $tags = [];
@@ -1643,25 +1767,74 @@ class GalleryController extends ContentContainerController
         return $tags;
     }
 
-    public function actionTagSuggestions($q = '')
+    public function actionTagSuggestions($q = '', $category = 'keyword')
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
 
         $term = trim((string)$q);
+        $category = (string)$category;
 
-        if ($term === '') {
-            return ['results' => []];
+        if (!array_key_exists($category, GalleryImageTag::getCategories())) {
+            $category = 'keyword';
         }
 
-        $tags = GalleryImageTag::findByCategory('keyword')
+        $query = GalleryImageTag::findByCategory($category)
             ->andWhere([
                 'content_tag.module_id' => 'gallery_plus',
                 'content_tag.type' => GalleryImageTag::class,
-            ])
-            ->andWhere(['like', 'content_tag.name', $term])
-            ->orderBy(['content_tag.name' => SORT_ASC])
-            ->limit(20)
+            ]);
+
+        if ($term !== '') {
+            $query->andWhere(['like', 'content_tag.name', $term]);
+            $query->orderBy([
+                new Expression(
+                    'CASE WHEN content_tag.name LIKE :gpPrefix THEN 0 ELSE 1 END',
+                    [':gpPrefix' => $term . '%'],
+                ),
+                'content_tag.name' => SORT_ASC,
+            ]);
+        } else {
+            $query->orderBy(['content_tag.name' => SORT_ASC]);
+        }
+
+        $tags = $query
+            ->limit($term === '' ? 100 : 20)
             ->all();
+
+        if (empty($tags)) {
+            return ['results' => []];
+        }
+
+        $tagIds = array_map(static function (GalleryImageTag $tag): int {
+            return (int)$tag->id;
+        }, $tags);
+
+        $counts = [];
+        $contentContainer = $this->contentContainer;
+        $contentContainerId = $contentContainer !== null && $contentContainer->contentContainerRecord !== null
+            ? (int)$contentContainer->contentContainerRecord->id
+            : 0;
+
+        if ($contentContainerId > 0) {
+            $rows = (new Query())
+                ->select([
+                    'ctr.tag_id',
+                    'image_count' => new Expression('COUNT(DISTINCT ctr.content_id)'),
+                ])
+                ->from(['ctr' => 'content_tag_relation'])
+                ->innerJoin(['c' => Content::tableName()], 'c.id = ctr.content_id')
+                ->where([
+                    'ctr.tag_id' => $tagIds,
+                    'c.object_model' => GalleryImage::class,
+                    'c.contentcontainer_id' => $contentContainerId,
+                ])
+                ->groupBy('ctr.tag_id')
+                ->all();
+
+            foreach ($rows as $row) {
+                $counts[(int)$row['tag_id']] = (int)$row['image_count'];
+            }
+        }
 
         $results = [];
 
@@ -1669,7 +1842,7 @@ class GalleryController extends ContentContainerController
             $results[] = [
                 'id' => (int)$tag->id,
                 'name' => (string)$tag->name,
-                'count' => $tag->getUsageCount(),
+                'count' => $counts[(int)$tag->id] ?? 0,
             ];
         }
 

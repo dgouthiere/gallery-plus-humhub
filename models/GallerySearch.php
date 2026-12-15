@@ -26,6 +26,9 @@ class GallerySearch extends Model
     /** @var array<int, int|string> Selected genre tag IDs */
     public $genreTagIds = [];
 
+    /** @var array<int, int|string> Selected keyword tag IDs */
+    public $keywordTagIds = [];
+
     /** @var string all|color|bw */
     public $colorMode = 'all';
 
@@ -46,6 +49,7 @@ class GallerySearch extends Model
             [['statuses'], 'safe'],
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
+            [['keywordTagIds'], 'safe'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['mine'], 'boolean'],
             [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
@@ -61,6 +65,7 @@ class GallerySearch extends Model
             || !empty($this->normalizedStatuses())
             || !empty($this->normalizedMemberIds())
             || !empty($this->normalizedGenreTagIds())
+            || !empty($this->normalizedKeywordTagIds())
             || $this->colorMode !== 'all'
             || (bool)$this->mine;
     }
@@ -146,8 +151,9 @@ class GallerySearch extends Model
         }
 
         $genreTagIds = $this->normalizedGenreTagIds();
+        $keywordTagIds = $this->normalizedKeywordTagIds();
 
-        if (!empty($genreTagIds) || $this->colorMode !== 'all') {
+        if (!empty($genreTagIds) || !empty($keywordTagIds) || $this->colorMode !== 'all') {
             $imageQuery = (new Query())
                 ->select('gi.id')
                 ->from(['gi' => 'gallery_plus_image'])
@@ -157,6 +163,10 @@ class GallerySearch extends Model
 
             if (!empty($genreTagIds)) {
                 $imageQuery->andWhere(['exists', $this->tagExistsQuery($genreTagIds, 'genre')]);
+            }
+
+            if (!empty($keywordTagIds)) {
+                $imageQuery->andWhere(['exists', $this->tagExistsQuery($keywordTagIds, 'keyword')]);
             }
 
             if ($this->colorMode === 'bw') {
@@ -271,6 +281,14 @@ class GallerySearch extends Model
     public function normalizedGenreTagIds(): array
     {
         return $this->normalizeIds($this->genreTagIds);
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedKeywordTagIds(): array
+    {
+        return $this->normalizeIds($this->keywordTagIds);
     }
 
     /**

@@ -17,6 +17,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $canCreate bool */
 /* @var $memberOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
+/* @var $keywordTagOptions array<int, string> */
 
 GalleryAsset::register($this);
 
@@ -24,6 +25,7 @@ $statusOptions = Gallery::getVisibilityShortOptions();
 $selectedStatuses = array_map('intval', (array)$search->statuses);
 $selectedMemberIds = $search->normalizedMemberIds();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
+$selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
@@ -59,6 +61,7 @@ if ((string)$search->dateTo !== '') {
 $activeFilterCount += count($selectedStatuses);
 $activeFilterCount += count($selectedMemberIds);
 $activeFilterCount += count($selectedGenreTagIds);
+$activeFilterCount += count($selectedKeywordTagIds);
 if ($search->colorMode !== 'all') {
     $activeFilterCount++;
 }
@@ -193,6 +196,18 @@ $filterOpen = $filtered || $search->group !== 'none' || $search->sort !== 'creat
                                     'label' => Yii::t('GalleryPlusModule.base', 'Tous les genres'),
                                     'icon' => 'fa-th-large',
                                     'showApplyButton' => false,
+                                ]) ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <?php if (!empty($keywordTagOptions)): ?>
+                            <div class="filter-block">
+                                <strong><?= Yii::t('GalleryPlusModule.base', 'Mots-clés') ?></strong>
+                                <?= $this->render('_keyword-tag-filter', [
+                                    'space' => $space,
+                                    'fieldName' => 'GallerySearch[keywordTagIds][]',
+                                    'selectedIds' => $selectedKeywordTagIds,
+                                    'options' => $keywordTagOptions,
                                 ]) ?>
                             </div>
                         <?php endif; ?>

@@ -19,6 +19,7 @@ use humhub\widgets\bootstrap\Button;
 /* @var $memberOptions array<int, string> */
 /* @var $selectedMemberIds int[] */
 /* @var $genreTagOptions array<int, string> */
+/* @var $keywordTagOptions array<int, string> */
 /* @var $csrf string */
 /* @var $csrfParam string */
 
@@ -85,6 +86,7 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
         'search' => $search,
         'memberOptions' => $memberOptions,
         'genreTagOptions' => $genreTagOptions,
+        'keywordTagOptions' => $keywordTagOptions,
         'filtered' => $filtered,
         'actionUrl' => $space->createUrl('/gallery_plus/gallery/view'),
         'resetUrl' => $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]),

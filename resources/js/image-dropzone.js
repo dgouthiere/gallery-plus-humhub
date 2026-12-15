@@ -930,10 +930,19 @@
         }
 
         input.addEventListener('change', function () {
+            if (zone.closest('[data-gp-selection-mode="1"]')) {
+                input.value = '';
+                return;
+            }
+
             addFiles(input.files);
         });
 
         area.addEventListener('click', function (event) {
+            if (zone.closest('[data-gp-selection-mode="1"]')) {
+                return;
+            }
+
             if (event.target.closest('.dropdown, [data-gp-action], [data-gp-dropzone-add]')) {
                 return;
             }
@@ -951,6 +960,10 @@
         });
 
         area.addEventListener('keydown', function (event) {
+            if (zone.closest('[data-gp-selection-mode="1"]')) {
+                return;
+            }
+
             if (event.target.closest('.dropdown') || (viewer && event.target.closest('[data-gp-item]'))) {
                 return;
             }
@@ -965,11 +978,21 @@
             area.addEventListener(eventName, function (event) {
                 event.preventDefault();
                 event.stopPropagation();
+
+                if (zone.closest('[data-gp-selection-mode="1"]')) {
+                    return;
+                }
+
                 area.classList.add('is-dragover');
             });
         });
 
         area.addEventListener('dragleave', function (event) {
+            if (zone.closest('[data-gp-selection-mode="1"]')) {
+                area.classList.remove('is-dragover');
+                return;
+            }
+
             if (event.relatedTarget && area.contains(event.relatedTarget)) {
                 return;
             }
@@ -985,6 +1008,10 @@
             event.preventDefault();
             event.stopPropagation();
             area.classList.remove('is-dragover');
+
+            if (zone.closest('[data-gp-selection-mode="1"]')) {
+                return;
+            }
 
             var dataTransfer = event.dataTransfer;
 

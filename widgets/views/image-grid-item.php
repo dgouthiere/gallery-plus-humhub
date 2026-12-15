@@ -90,6 +90,18 @@ $imageTitle = $viewer && $hasImage
     : '';
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>
+    <?php if (!empty($item['selectable'])): ?>
+        <label class="gp-grid__select" data-gp-select-wrap>
+            <input
+                type="checkbox"
+                class="form-check-input gp-grid__select-input"
+                data-gp-select-image
+                value="<?= Html::encode((string)$item['id']) ?>"
+                aria-label="<?= Yii::t('GalleryPlusModule.base', 'Sélectionner cette image') ?>"
+            >
+        </label>
+    <?php endif; ?>
+
     <div class="gp-grid__media">
         <?php if ($hasImage || $item['template']): ?>
         <?php if ($item['href'] !== null && $item['href'] !== '' && !$item['template']): ?>

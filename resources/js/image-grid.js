@@ -19,7 +19,7 @@
 
     function isExcludedTarget(target) {
         return !!target.closest(
-            '.gp-grid__toggle, .dropdown-menu, [data-gp-action], [data-gp-no-drag]'
+            '.gp-grid__toggle, .dropdown-menu, [data-gp-action], [data-gp-no-drag], [data-gp-select-wrap]'
         );
     }
 
@@ -274,6 +274,10 @@
             }
 
             if (event.button !== 0) {
+                return;
+            }
+
+            if (event.target.closest('[data-gp-selection-mode="1"]')) {
                 return;
             }
 

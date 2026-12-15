@@ -32,6 +32,9 @@ class GalleryImageSearch extends Model
     /** @var array<int, int|string> Selected genre tag IDs */
     public $genreTagIds = [];
 
+    /** @var array<int, int|string> Selected keyword tag IDs */
+    public $keywordTagIds = [];
+
     /** @var string all|feed|gallery */
     public $source = 'all';
 
@@ -52,6 +55,7 @@ class GalleryImageSearch extends Model
             [['hasLikes', 'hasComments'], 'boolean'],
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
+            [['keywordTagIds'], 'safe'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['source'], 'in', 'range' => ['all', 'feed', 'gallery']],
             [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
@@ -73,7 +77,8 @@ class GalleryImageSearch extends Model
             || (!$feedOnly && $this->photoType !== 'all')
             || (!$feedOnly && $this->colorMode !== 'all')
             || !empty($this->normalizedMemberIds())
-            || (!$feedOnly && !empty($this->normalizedGenreTagIds()));
+            || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
+            || (!$feedOnly && !empty($this->normalizedKeywordTagIds()));
     }
 
     public function buildQuery(Gallery $gallery, bool $applyMemberFilter = true)
@@ -238,7 +243,9 @@ class GalleryImageSearch extends Model
         // Stream photos have no gallery tags or stored color information.
         // In feed-only mode those gallery filters do not apply at all.
         if ($this->source !== 'feed'
-            && ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds()))) {
+            && ($this->colorMode !== 'all'
+                || !empty($this->normalizedGenreTagIds())
+                || !empty($this->normalizedKeywordTagIds()))) {
             return null;
         }
 
@@ -329,7 +336,9 @@ class GalleryImageSearch extends Model
     private function buildCommentPhotoRowsQuery(Space $space, array $galleryIds): ?Query
     {
         if ($this->source !== 'feed'
-            && ($this->colorMode !== 'all' || !empty($this->normalizedGenreTagIds()))) {
+            && ($this->colorMode !== 'all'
+                || !empty($this->normalizedGenreTagIds())
+                || !empty($this->normalizedKeywordTagIds()))) {
             return null;
         }
 
@@ -601,6 +610,11 @@ class GalleryImageSearch extends Model
             $query->andWhere(['exists', $this->tagExistsQuery($genreTagIds, 'genre')]);
         }
 
+        $keywordTagIds = $this->normalizedKeywordTagIds();
+        if (!empty($keywordTagIds)) {
+            $query->andWhere(['exists', $this->tagExistsQuery($keywordTagIds, 'keyword')]);
+        }
+
         if ($this->colorMode === 'bw') {
             $query->andWhere(['gallery_plus_image.is_black_white' => 1]);
         } elseif ($this->colorMode === 'color') {
@@ -637,6 +651,14 @@ class GalleryImageSearch extends Model
     public function normalizedGenreTagIds(): array
     {
         return $this->normalizeIds($this->genreTagIds);
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedKeywordTagIds(): array
+    {
+        return $this->normalizeIds($this->keywordTagIds);
     }
 
     /**

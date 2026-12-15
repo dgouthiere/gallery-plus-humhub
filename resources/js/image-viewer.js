@@ -121,6 +121,10 @@
         grid.setAttribute('data-gp-viewer-initialized', '1');
 
         grid.addEventListener('click', function (event) {
+            if (grid.closest('[data-gp-selection-mode="1"]')) {
+                return;
+            }
+
             if (event.target.closest('.dropdown, [data-gp-action], [data-gp-no-viewer]')) {
                 return;
             }

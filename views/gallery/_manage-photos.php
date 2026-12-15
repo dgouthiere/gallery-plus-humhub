@@ -28,6 +28,7 @@ $selectedUploadAuthor = (int)($gallery->authorId ?: ($currentUser !== null ? $cu
 $isFull = $maxImages > 0 && count($images) >= $maxImages;
 
 $existingItems = [];
+$hasEditableImages = false;
 
 foreach ($images as $image) {
     if ($image->file === null) {
@@ -35,7 +36,13 @@ foreach ($images as $image) {
     }
 
     $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', ['id' => $image->id]);
-    $menu = $image->canEditImage(null, $gallery)
+    $canEditImage = $image->canEditImage(null, $gallery);
+
+    if ($canEditImage) {
+        $hasEditableImages = true;
+    }
+
+    $menu = $canEditImage
         ? [[
             'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
             'icon' => 'fa-pencil',
@@ -56,6 +63,7 @@ foreach ($images as $image) {
         'ratio' => $image->getRatio(),
         'alt' => $image->getDisplayName(),
         'existing' => true,
+        'selectable' => $canEditImage,
         'data' => $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [],
         'meta' => $image->getInfoHtml(),
         'menu' => $menu,
@@ -94,6 +102,41 @@ $uploadLimit = $canContribute ? $maxImages : 1;
     <?php if ($isFull): ?>
         <div class="alert alert-info">
             <?= Yii::t('GalleryPlusModule.base', 'Cette galerie est pleine. Retirez une photo pour en ajouter une autre.') ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($hasEditableImages): ?>
+        <?php $bulkTagsFormUrl = $space->createUrl('/gallery_plus/gallery/bulk-image-tags-form', ['id' => $gallery->id]); ?>
+        <div
+            class="gp-bulk-tags"
+            data-gp-bulk-tags="1"
+            data-gp-msg-selected-one="<?= Html::encode(Yii::t('GalleryPlusModule.base', '1 image sélectionnée')) ?>"
+            data-gp-msg-selected-many="<?= Html::encode(Yii::t('GalleryPlusModule.base', '{count} images sélectionnées')) ?>"
+        >
+            <button type="button" class="btn btn-light btn-sm" data-gp-bulk-toggle aria-pressed="false">
+                <i class="fa fa-check-square-o me-1" aria-hidden="true"></i>
+                <span><?= Yii::t('GalleryPlusModule.base', 'Sélectionner') ?></span>
+            </button>
+
+            <div class="gp-bulk-tags__bar" data-gp-bulk-bar hidden>
+                <span class="gp-bulk-tags__count" data-gp-bulk-count></span>
+
+                <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-gp-bulk-assign
+                    data-action-click="ui.modal.load"
+                    data-action-url="<?= Html::encode($bulkTagsFormUrl) ?>"
+                    disabled
+                >
+                    <i class="fa fa-tag me-1" aria-hidden="true"></i>
+                    <?= Yii::t('GalleryPlusModule.base', 'Assigner un tag') ?>
+                </button>
+
+                <button type="button" class="btn btn-light btn-sm" data-gp-bulk-clear disabled>
+                    <?= Yii::t('GalleryPlusModule.base', 'Tout désélectionner') ?>
+                </button>
+            </div>
         </div>
     <?php endif; ?>
 

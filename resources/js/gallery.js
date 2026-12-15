@@ -21,8 +21,10 @@
         initCommentCounts();
         initMemberFilters();
         initImageTagForms();
+        initBulkTagSelection();
         initGalleryEditModal();
         initKeywordInputs();
+        initFilterTagInputs();
         initPublishStreamField();
         initAllImagesLoadMore();
 
@@ -563,6 +565,318 @@
         }, true);
     }
 
+    function initBulkTagSelection() {
+        if (document.body.dataset.gpBulkTagsBound === '1') {
+            return;
+        }
+
+        document.body.dataset.gpBulkTagsBound = '1';
+
+        function findRoot(element) {
+            return element && element.closest ? element.closest('.gp-manage-photos') : null;
+        }
+
+        function selectedBoxes(root) {
+            return root
+                ? Array.prototype.slice.call(root.querySelectorAll('[data-gp-select-image]:checked'))
+                : [];
+        }
+
+        function setBox(box, checked) {
+            box.checked = checked;
+
+            var item = box.closest('[data-gp-item]');
+
+            if (item) {
+                item.classList.toggle('is-selected', checked);
+            }
+        }
+
+        function countMessage(toolbar, count) {
+            if (!toolbar) {
+                return '';
+            }
+
+            var template = toolbar.getAttribute(
+                count === 1 ? 'data-gp-msg-selected-one' : 'data-gp-msg-selected-many'
+            ) || '{count}';
+
+            return template.replace('{count}', String(count));
+        }
+
+        function updateSelection(root) {
+            var toolbar = root ? root.querySelector('[data-gp-bulk-tags]') : null;
+
+            if (!toolbar) {
+                return;
+            }
+
+            var count = selectedBoxes(root).length;
+            var countEl = toolbar.querySelector('[data-gp-bulk-count]');
+
+            if (countEl) {
+                countEl.textContent = countMessage(toolbar, count);
+            }
+
+            var assign = toolbar.querySelector('[data-gp-bulk-assign]');
+            if (assign) {
+                assign.disabled = count === 0;
+            }
+
+            var clear = toolbar.querySelector('[data-gp-bulk-clear]');
+            if (clear) {
+                clear.disabled = count === 0;
+            }
+
+            var modalCount = document.querySelector('[data-gp-bulk-modal-count]');
+            if (modalCount) {
+                var modalText = countMessage(toolbar, count);
+
+                if (modalCount.textContent !== modalText) {
+                    modalCount.textContent = modalText;
+                }
+            }
+        }
+
+        function setSelectionMode(root, enabled) {
+            root.classList.toggle('is-selecting', enabled);
+
+            if (enabled) {
+                root.setAttribute('data-gp-selection-mode', '1');
+            } else {
+                root.removeAttribute('data-gp-selection-mode');
+            }
+
+            var toolbar = root.querySelector('[data-gp-bulk-tags]');
+
+            if (toolbar) {
+                var toggle = toolbar.querySelector('[data-gp-bulk-toggle]');
+                var bar = toolbar.querySelector('[data-gp-bulk-bar]');
+
+                if (toggle) {
+                    toggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+                    toggle.hidden = enabled;
+                }
+
+                if (bar) {
+                    bar.hidden = !enabled;
+                }
+            }
+
+            if (!enabled) {
+                root.querySelectorAll('[data-gp-select-image]').forEach(function (box) {
+                    setBox(box, false);
+                });
+            }
+
+            updateSelection(root);
+        }
+
+        document.addEventListener('click', function (event) {
+            var toggle = event.target.closest('[data-gp-bulk-toggle]');
+
+            if (toggle) {
+                event.preventDefault();
+                var toggleRoot = findRoot(toggle);
+
+                if (toggleRoot) {
+                    setSelectionMode(
+                        toggleRoot,
+                        toggleRoot.getAttribute('data-gp-selection-mode') !== '1'
+                    );
+                }
+
+                return;
+            }
+
+            var clear = event.target.closest('[data-gp-bulk-clear]');
+
+            if (clear) {
+                event.preventDefault();
+                var clearRoot = findRoot(clear);
+
+                if (clearRoot) {
+                    setSelectionMode(clearRoot, false);
+                }
+            }
+        });
+
+        // In selection mode a click on a tile selects it instead of opening the
+        // viewer or starting a drag. Checkbox/label, menu and button clicks keep
+        // their own behaviour.
+        document.addEventListener('click', function (event) {
+            var root = findRoot(event.target);
+
+            if (!root || root.getAttribute('data-gp-selection-mode') !== '1') {
+                return;
+            }
+
+            if (event.target.closest(
+                '.dropdown, [data-gp-action], [data-gp-select-wrap], input, button, a, label, [data-gp-no-select]'
+            )) {
+                return;
+            }
+
+            var item = event.target.closest('[data-gp-item]');
+
+            if (!item || !root.contains(item)) {
+                return;
+            }
+
+            var box = item.querySelector('[data-gp-select-image]');
+
+            if (!box) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+            setBox(box, !box.checked);
+            updateSelection(root);
+        }, true);
+
+        document.addEventListener('change', function (event) {
+            var box = event.target.closest('[data-gp-select-image]');
+
+            if (!box) {
+                return;
+            }
+
+            setBox(box, box.checked);
+            updateSelection(findRoot(box));
+        });
+
+        document.addEventListener('gp:grid:action', function (event) {
+            var root = findRoot(event.target);
+
+            if (root) {
+                window.setTimeout(function () {
+                    updateSelection(root);
+                }, 0);
+            }
+        });
+
+        document.addEventListener('shown.bs.modal', function () {
+            var form = document.querySelector('[data-gp-bulk-tags-form]');
+            var root = document.querySelector('.gp-manage-photos');
+
+            if (form && root) {
+                updateSelection(root);
+            }
+        });
+
+        // HumHub loads the modal content after the modal is shown, so watch
+        // for the form insertion to fill in the selected image count.
+        if (window.MutationObserver) {
+            var modalObserver = new MutationObserver(function () {
+                var modalCount = document.querySelector('[data-gp-bulk-modal-count]');
+
+                if (!modalCount) {
+                    return;
+                }
+
+                var root = document.querySelector('.gp-manage-photos');
+                var toolbar = root ? root.querySelector('[data-gp-bulk-tags]') : null;
+
+                if (!toolbar) {
+                    return;
+                }
+
+                var text = countMessage(toolbar, selectedBoxes(root).length);
+
+                if (modalCount.textContent !== text) {
+                    modalCount.textContent = text;
+                }
+            });
+
+            modalObserver.observe(document.body, { childList: true, subtree: true });
+        }
+
+        document.addEventListener('submit', function (event) {
+            var form = event.target.closest('form[data-gp-bulk-tags-form]');
+
+            if (!form) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            var root = document.querySelector('.gp-manage-photos');
+            var boxes = selectedBoxes(root);
+            var error = form.querySelector('[data-gp-bulk-tags-error]');
+            var buttons = form.querySelectorAll('button[type="submit"]');
+            var genericError = form.getAttribute('data-gp-msg-generic-error')
+                || 'Impossible d’assigner les tags.';
+
+            if (error) {
+                error.textContent = '';
+            }
+
+            if (!boxes.length) {
+                if (error) {
+                    error.textContent = form.getAttribute('data-gp-msg-no-selection')
+                        || 'Aucune image sélectionnée.';
+                }
+
+                return;
+            }
+
+            form.querySelectorAll('[data-gp-tag-input]').forEach(function (input) {
+                if (typeof input.gpFlushKeyword === 'function') {
+                    input.gpFlushKeyword();
+                }
+            });
+
+            buttons.forEach(function (button) {
+                button.disabled = true;
+            });
+
+            var body = new FormData(form);
+
+            boxes.forEach(function (box) {
+                body.append('imageIds[]', box.value);
+            });
+
+            fetch(form.action, {
+                method: 'POST',
+                body: body,
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            })
+                .then(function (response) {
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!data || !data.success) {
+                        throw new Error((data && data.message) || genericError);
+                    }
+
+                    var modal = form.closest('.modal');
+
+                    if (modal && window.bootstrap && window.bootstrap.Modal) {
+                        var instance = window.bootstrap.Modal.getInstance(modal)
+                            || window.bootstrap.Modal.getOrCreateInstance(modal);
+                        instance.hide();
+                    }
+
+                    window.location.reload();
+                })
+                .catch(function (exception) {
+                    if (error) {
+                        error.textContent = exception.message || genericError;
+                    }
+
+                    buttons.forEach(function (button) {
+                        button.disabled = false;
+                    });
+                });
+        }, true);
+    }
+
     function initGalleryEditModal() {
         if (document.body.dataset.gpGalleryEditBound === '1') {
             return;
@@ -676,12 +990,14 @@
         var timer = null;
         var controller = null;
         var activeIndex = -1;
+        var requestId = 0;
 
         if (!chips || !suggestions) {
             return;
         }
 
         function hideSuggestions() {
+            requestId++;
             suggestions.hidden = true;
             suggestions.innerHTML = '';
             activeIndex = -1;
@@ -751,35 +1067,60 @@
             suggestions.innerHTML = '';
             activeIndex = -1;
 
+            var normalizedTerm = (term || '').trim().toLowerCase();
+            var visible = [];
+
             results.forEach(function (result) {
+                var resultName = String(result.name || '');
+
+                if (!hasKeyword(resultName)) {
+                    visible.push(result);
+                }
+            });
+
+            visible.forEach(function (result) {
                 var item = document.createElement('button');
                 item.type = 'button';
                 item.className = 'gp-tag-suggestion';
                 item.setAttribute('data-gp-tag-suggestion', '');
                 item.setAttribute('data-gp-tag-name', result.name);
-                item.textContent = result.name + (result.count ? ' (' + result.count + ')' : '');
+
+                var name = document.createElement('span');
+                name.className = 'gp-tag-suggestion__name';
+                name.textContent = result.name;
+
+                var count = document.createElement('span');
+                count.className = 'gp-tag-suggestion__count';
+                count.textContent = String(result.count || 0);
+
+                item.appendChild(name);
+                item.appendChild(count);
                 suggestions.appendChild(item);
             });
 
-            if (!results.length && term !== '') {
+            // Only offer creation when no existing tag matches the search,
+            // so a partial prefix such as "Lu" does not invite the user to
+            // create an incomplete keyword.
+            if (normalizedTerm !== '' && results.length === 0) {
                 var create = document.createElement('button');
                 create.type = 'button';
                 create.className = 'gp-tag-suggestion gp-tag-suggestion--create';
                 create.setAttribute('data-gp-tag-create', '');
-                create.textContent = 'Créer « ' + term + ' »';
+                create.textContent = 'Créer « ' + term.trim() + ' »';
                 suggestions.appendChild(create);
             }
 
             suggestions.hidden = suggestions.children.length === 0;
+
+            if (!suggestions.hidden && normalizedTerm !== '') {
+                activeIndex = 0;
+                suggestions.children[0].classList.add('is-active');
+            }
         }
 
         function fetchSuggestions() {
             var term = input.value.trim();
-
-            if (term === '') {
-                hideSuggestions();
-                return;
-            }
+            var currentRequest = ++requestId;
 
             if (controller) {
                 controller.abort();
@@ -811,6 +1152,12 @@
                     return response.json();
                 })
                 .then(function (data) {
+                    // Ignore out-of-date responses: the field was edited or a
+                    // newer request was started while this one was in flight.
+                    if (currentRequest !== requestId || input.value.trim() !== term) {
+                        return;
+                    }
+
                     renderSuggestions((data && data.results) || [], term);
                 })
                 .catch(function (error) {
@@ -831,6 +1178,16 @@
         input.addEventListener('input', function () {
             window.clearTimeout(timer);
             timer = window.setTimeout(fetchSuggestions, 180);
+        });
+
+        input.addEventListener('focus', function () {
+            fetchSuggestions();
+        });
+
+        input.addEventListener('click', function () {
+            if (suggestions.hidden) {
+                fetchSuggestions();
+            }
         });
 
         input.addEventListener('keydown', function (event) {
@@ -863,9 +1220,13 @@
                 if (activeIndex >= 0 && items[activeIndex]) {
                     event.preventDefault();
                     selectItem(items[activeIndex]);
-                } else if (input.value.trim() !== '') {
+                    return;
+                }
+
+                if (input.value.trim() !== '') {
                     event.preventDefault();
-                    addKeyword(input.value);
+                    window.clearTimeout(timer);
+                    fetchSuggestions();
                 }
 
                 return;
@@ -886,8 +1247,11 @@
         });
 
         input.addEventListener('blur', function () {
+            if (controller) {
+                controller.abort();
+            }
+
             window.setTimeout(function () {
-                input.gpFlushKeyword();
                 hideSuggestions();
             }, 150);
         });
@@ -909,6 +1273,301 @@
             if (item) {
                 selectItem(item);
             }
+        });
+
+        // The listener is attached while the focusin event is already being
+        // dispatched, so the focus listener above will not receive this event.
+        // Load the suggestions right away when the field is already focused.
+        if (document.activeElement === input) {
+            fetchSuggestions();
+        }
+    }
+
+    function initFilterTagInputs() {
+        document.querySelectorAll('[data-gp-filter-tag]').forEach(function (root) {
+            if (root.dataset.gpFilterTagInitialized === '1') {
+                return;
+            }
+
+            root.dataset.gpFilterTagInitialized = '1';
+
+            var input = root.querySelector('[data-gp-filter-tag-input]');
+            var chips = root.querySelector('[data-gp-filter-tag-chips]');
+            var suggestions = root.querySelector('[data-gp-filter-tag-suggestions]');
+            var url = root.getAttribute('data-gp-filter-tag-suggestions-url');
+            var fieldName = root.getAttribute('data-gp-filter-tag-name');
+
+            if (!input || !chips || !suggestions || !url || !fieldName) {
+                return;
+            }
+
+            var timer = null;
+            var controller = null;
+            var activeIndex = -1;
+            var requestId = 0;
+
+            function hideSuggestions() {
+                requestId++;
+                suggestions.hidden = true;
+                suggestions.innerHTML = '';
+                activeIndex = -1;
+            }
+
+            function submitFilter() {
+                var form = root.closest('form');
+
+                if (!form || form.dataset.gallerySubmitting === '1') {
+                    return;
+                }
+
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+
+            function hasTag(id, name) {
+                var normalizedName = (name || '').trim().toLowerCase();
+                var found = false;
+
+                chips.querySelectorAll('[data-gp-filter-tag-chip]').forEach(function (chip) {
+                    if ((chip.getAttribute('data-gp-filter-tag-id') || '') === String(id)
+                        || (chip.getAttribute('data-gp-filter-tag-label') || '').trim().toLowerCase()
+                            === normalizedName) {
+                        found = true;
+                    }
+                });
+
+                return found;
+            }
+
+            function addTag(id, name) {
+                id = parseInt(id, 10);
+                name = (name || '').trim();
+
+                if (!id || !name || hasTag(id, name)) {
+                    return;
+                }
+
+                var chip = document.createElement('span');
+                chip.className = 'gp-tag-chip';
+                chip.setAttribute('data-gp-filter-tag-chip', '');
+                chip.setAttribute('data-gp-filter-tag-id', String(id));
+                chip.setAttribute('data-gp-filter-tag-label', name);
+
+                var label = document.createElement('span');
+                label.textContent = name;
+
+                var remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'gp-tag-chip__remove';
+                remove.setAttribute('data-gp-filter-tag-remove', '');
+                remove.setAttribute('aria-label', 'Retirer ce mot-clé');
+                remove.innerHTML = '&times;';
+
+                var hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = fieldName;
+                hidden.value = String(id);
+
+                chip.appendChild(label);
+                chip.appendChild(remove);
+                chip.appendChild(hidden);
+                chips.appendChild(chip);
+
+                input.value = '';
+                hideSuggestions();
+                submitFilter();
+            }
+
+            function renderSuggestions(results, term) {
+                suggestions.innerHTML = '';
+                activeIndex = -1;
+
+                results.forEach(function (result) {
+                    if (!result || parseInt(result.count, 10) <= 0 || hasTag(result.id, result.name)) {
+                        return;
+                    }
+
+                    var item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'gp-tag-suggestion';
+                    item.setAttribute('data-gp-filter-tag-suggestion', '');
+                    item.setAttribute('data-gp-filter-tag-id', String(result.id));
+                    item.setAttribute('data-gp-filter-tag-label', String(result.name));
+
+                    var name = document.createElement('span');
+                    name.className = 'gp-tag-suggestion__name';
+                    name.textContent = result.name;
+
+                    var count = document.createElement('span');
+                    count.className = 'gp-tag-suggestion__count';
+                    count.textContent = String(result.count || 0);
+
+                    item.appendChild(name);
+                    item.appendChild(count);
+                    suggestions.appendChild(item);
+                });
+
+                suggestions.hidden = suggestions.children.length === 0;
+
+                if (!suggestions.hidden && term !== '') {
+                    activeIndex = 0;
+                    suggestions.children[0].classList.add('is-active');
+                }
+            }
+
+            function fetchSuggestions() {
+                var term = input.value.trim();
+                var currentRequest = ++requestId;
+
+                if (controller) {
+                    controller.abort();
+                }
+
+                controller = window.AbortController ? new AbortController() : null;
+
+                var separator = url.indexOf('?') === -1 ? '?' : '&';
+                var options = {
+                    credentials: 'same-origin',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    }
+                };
+
+                if (controller) {
+                    options.signal = controller.signal;
+                }
+
+                fetch(url + separator + 'q=' + encodeURIComponent(term), options)
+                    .then(function (response) {
+                        return response.json();
+                    })
+                    .then(function (data) {
+                        if (currentRequest !== requestId || input.value.trim() !== term) {
+                            return;
+                        }
+
+                        renderSuggestions((data && data.results) || [], term);
+                    })
+                    .catch(function (error) {
+                        if (error && error.name === 'AbortError') {
+                            return;
+                        }
+
+                        hideSuggestions();
+                    });
+            }
+
+            function selectItem(item) {
+                if (!item) {
+                    return;
+                }
+
+                addTag(
+                    item.getAttribute('data-gp-filter-tag-id'),
+                    item.getAttribute('data-gp-filter-tag-label')
+                );
+            }
+
+            input.addEventListener('input', function () {
+                window.clearTimeout(timer);
+                timer = window.setTimeout(fetchSuggestions, 180);
+            });
+
+            input.addEventListener('focus', function () {
+                fetchSuggestions();
+            });
+
+            input.addEventListener('click', function () {
+                if (suggestions.hidden) {
+                    fetchSuggestions();
+                }
+            });
+
+            input.addEventListener('keydown', function (event) {
+                var items = Array.prototype.slice.call(
+                    suggestions.querySelectorAll('.gp-tag-suggestion')
+                );
+
+                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    if (!items.length) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    activeIndex += event.key === 'ArrowDown' ? 1 : -1;
+
+                    if (activeIndex < 0) {
+                        activeIndex = items.length - 1;
+                    } else if (activeIndex >= items.length) {
+                        activeIndex = 0;
+                    }
+
+                    items.forEach(function (item, index) {
+                        item.classList.toggle('is-active', index === activeIndex);
+                    });
+
+                    return;
+                }
+
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    if (activeIndex >= 0 && items[activeIndex]) {
+                        selectItem(items[activeIndex]);
+                    }
+
+                    return;
+                }
+
+                if (event.key === 'Escape') {
+                    hideSuggestions();
+                }
+            });
+
+            input.addEventListener('blur', function () {
+                if (controller) {
+                    controller.abort();
+                }
+
+                window.setTimeout(function () {
+                    hideSuggestions();
+                }, 150);
+            });
+
+            suggestions.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+            });
+
+            suggestions.addEventListener('click', function (event) {
+                var item = event.target.closest('[data-gp-filter-tag-suggestion]');
+
+                if (item) {
+                    selectItem(item);
+                }
+            });
+
+            chips.addEventListener('click', function (event) {
+                var remove = event.target.closest('[data-gp-filter-tag-remove]');
+
+                if (!remove) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                var chip = remove.closest('[data-gp-filter-tag-chip]');
+
+                if (chip) {
+                    chip.remove();
+                    hideSuggestions();
+                    submitFilter();
+                }
+            });
         });
     }
 

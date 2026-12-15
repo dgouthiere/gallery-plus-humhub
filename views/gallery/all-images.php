@@ -11,6 +11,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $lastAuthorId int */
 /* @var $memberOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
+/* @var $keywordTagOptions array<int, string> */
 /* @var $filtered bool */
 /* @var $hasMore bool */
 /* @var $nextOffset int */
@@ -43,6 +44,7 @@ $listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
         'search' => $search,
         'memberOptions' => $memberOptions,
         'genreTagOptions' => $genreTagOptions,
+        'keywordTagOptions' => $keywordTagOptions,
         'filtered' => $filtered,
         'actionUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),
         'resetUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),

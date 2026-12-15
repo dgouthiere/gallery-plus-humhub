@@ -26,6 +26,7 @@ use yii\base\Widget;
  *  - data:        extra data-* attributes
  *  - options:     extra item HTML attributes
  *  - existing:    true for an item already stored on the server
+ *  - selectable:  true to render a bulk-selection checkbox (manage view)
  *  - template:    true to render a preview template (empty <img>)
  *
  * Menu option keys:
@@ -114,6 +115,7 @@ class ImageGrid extends Widget
             'options' => [],
             'linkAttributes' => [],
             'existing' => false,
+            'selectable' => false,
             'template' => false,
         ], $item);
 
