@@ -16,6 +16,7 @@ class TagAdminAsset extends AssetBundle
 
     public $js = [
         'js/tag-order.js',
+        'js/tag-merge.js',
     ];
 
     public $depends = [

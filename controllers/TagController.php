@@ -9,6 +9,8 @@ use humhub\modules\gallery_plus\models\GalleryImageTagAddition;
 use humhub\widgets\modal\ModalClose;
 use Yii;
 use yii\data\ActiveDataProvider;
+use yii\db\Expression;
+use yii\db\Query;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
@@ -139,15 +141,45 @@ class TagController extends Controller
     public function actionMerge($id)
     {
         $source = $this->findTag((int)$id);
+        $category = (string)$source->getCategoryValue();
 
-        if ($source->getCategoryValue() !== 'keyword') {
+        if (!array_key_exists($category, GalleryImageTag::getCategories())) {
             throw new NotFoundHttpException();
         }
 
-        $targets = GalleryImageTag::findByCategory('keyword')
+        $targets = GalleryImageTag::findByCategory($category)
             ->andWhere(['!=', 'content_tag.id', $source->id])
             ->orderBy(['content_tag.name' => SORT_ASC])
             ->all();
+
+        $sourceCount = (int)ContentTagRelation::find()
+            ->where(['tag_id' => $source->id])
+            ->count();
+
+        $targetCounts = [];
+        $targetIds = array_map(static function (GalleryImageTag $tag): int {
+            return (int)$tag->id;
+        }, $targets);
+
+        if (!empty($targetIds)) {
+            $usageRows = (new Query())
+                ->select(['tag_id', 'usage_count' => new Expression('COUNT(*)')])
+                ->from(ContentTagRelation::tableName())
+                ->where(['tag_id' => $targetIds])
+                ->groupBy('tag_id')
+                ->all();
+
+            foreach ($targetIds as $targetId) {
+                $targetCounts[$targetId] = 0;
+            }
+
+            foreach ($usageRows as $row) {
+                $targetId = (int)$row['tag_id'];
+                if (array_key_exists($targetId, $targetCounts)) {
+                    $targetCounts[$targetId] = (int)$row['usage_count'];
+                }
+            }
+        }
 
         $error = null;
 
@@ -163,11 +195,19 @@ class TagController extends Controller
             }
 
             if ($target === null) {
-                $error = Yii::t('GalleryPlusModule.base', 'Sélectionnez un mot-clé cible.');
+                $error = Yii::t('GalleryPlusModule.base', 'Sélectionnez un tag cible.');
+            } elseif (!Yii::$app->request->post('confirmIrreversible', false)) {
+                $error = Yii::t(
+                    'GalleryPlusModule.base',
+                    'Vous devez confirmer que cette fusion est irréversible.',
+                );
             } else {
                 $transaction = Yii::$app->db->beginTransaction();
 
                 try {
+                    $moved = 0;
+                    $duplicates = 0;
+
                     foreach (ContentTagRelation::find()->where(['tag_id' => $source->id])->all() as $relation) {
                         $conflict = ContentTagRelation::find()
                             ->where([
@@ -178,8 +218,10 @@ class TagController extends Controller
 
                         if ($conflict) {
                             $relation->delete();
+                            $duplicates++;
                         } else {
                             $relation->updateAttributes(['tag_id' => $target->id]);
+                            $moved++;
                         }
                     }
 
@@ -187,8 +229,19 @@ class TagController extends Controller
                     $source->delete();
                     $transaction->commit();
 
+                    $message = Yii::t(
+                        'GalleryPlusModule.base',
+                        '« {source} » fusionné dans « {target} » : {moved} image(s) mise(s) à jour, {duplicates} doublon(s) supprimé(s).',
+                        [
+                            'source' => $source->name,
+                            'target' => $target->name,
+                            'moved' => $moved,
+                            'duplicates' => $duplicates,
+                        ],
+                    );
+
                     return ModalClose::widget([
-                        'saved' => true,
+                        'success' => $message,
                         'script' => 'window.location.reload();',
                     ]);
                 } catch (\Throwable $e) {
@@ -201,6 +254,8 @@ class TagController extends Controller
         return $this->renderAjax('merge', [
             'source' => $source,
             'targets' => $targets,
+            'targetCounts' => $targetCounts,
+            'sourceCount' => $sourceCount,
             'error' => $error,
         ]);
     }

@@ -42,37 +42,43 @@ TagAdminAsset::register($this);
         <p class="text-body-secondary">
             <?= Yii::t(
                 'GalleryPlusModule.base',
-                'Ces mots-clés sont communs à toutes les galeries. Seul un administrateur peut les créer, les renommer ou les supprimer.',
+                'Ces mots-clés sont communs à toutes les galeries d’un espace. Seul un administrateur peut les créer, les renommer, les fusionner ou les supprimer.',
             ) ?>
         </p>
 
         <?php $form = ActiveForm::begin(['action' => Url::to(['/gallery_plus/tag', 'category' => $category])]); ?>
-        <div class="mb-3">
-            <label class="form-label" for="gallery-image-tag-name">
-                <?= Yii::t('GalleryPlusModule.base', 'Nom du mot-clé') ?>
-            </label>
-            <?= Html::activeTextInput($addModel, 'name', [
-                'id' => 'gallery-image-tag-name',
-                'class' => 'form-control',
-                'maxlength' => 100,
-                'placeholder' => Yii::t('GalleryPlusModule.base', 'Nom du mot-clé'),
-            ]) ?>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <div class="mb-3">
+                    <label class="form-label" for="gallery-image-tag-name">
+                        <?= Yii::t('GalleryPlusModule.base', 'Nom du mot-clé') ?>
+                    </label>
+                    <?= Html::activeTextInput($addModel, 'name', [
+                        'id' => 'gallery-image-tag-name',
+                        'class' => 'form-control',
+                        'maxlength' => 100,
+                        'placeholder' => Yii::t('GalleryPlusModule.base', 'Nom du mot-clé'),
+                    ]) ?>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="mb-3">
+                    <label class="form-label" for="gallery-image-tag-description">
+                        <?= Yii::t('GalleryPlusModule.base', 'Description courte') ?>
+                    </label>
+                    <?= Html::activeTextArea($addModel, 'description', [
+                        'id' => 'gallery-image-tag-description',
+                        'class' => 'form-control',
+                        'rows' => 2,
+                        'maxlength' => 255,
+                        'placeholder' => Yii::t('GalleryPlusModule.base', 'Description facultative'),
+                    ]) ?>
+                </div>
+            </div>
         </div>
 
-        <div class="mb-3">
-            <label class="form-label" for="gallery-image-tag-description">
-                <?= Yii::t('GalleryPlusModule.base', 'Description courte') ?>
-            </label>
-            <?= Html::activeTextArea($addModel, 'description', [
-                'id' => 'gallery-image-tag-description',
-                'class' => 'form-control',
-                'rows' => 3,
-                'maxlength' => 255,
-                'placeholder' => Yii::t('GalleryPlusModule.base', 'Description facultative'),
-            ]) ?>
-        </div>
-
-        <?= Button::light(Yii::t('GalleryPlusModule.base', 'Nouveau mot-clé image'))
+        <?= Button::light(Yii::t('GalleryPlusModule.base', 'Enregistrer'))
             ->submit() ?>
         <?php ActiveForm::end(); ?>
 
@@ -140,7 +146,7 @@ TagAdminAsset::register($this);
                 [
                     'header' => Yii::t('base', 'Actions'),
                     'class' => ActionColumn::class,
-                    'options' => ['width' => '160px'],
+                    'options' => ['width' => '230px'],
                     'template' => '{update} {merge} {delete}',
                     'buttons' => [
                         'update' => static function ($url, GalleryImageTag $model): string {
@@ -151,15 +157,10 @@ TagAdminAsset::register($this);
                                 ->sm()
                                 ->loader(false);
                         },
-                        'merge' => static function ($url, GalleryImageTag $model) use ($category): string {
-                            if ($category !== 'keyword') {
-                                return '';
-                            }
-
-                            return ModalButton::light()
+                        'merge' => static function ($url, GalleryImageTag $model): string {
+                            return ModalButton::light(Yii::t('GalleryPlusModule.base', 'Fusionner'))
                                 ->load(Url::to(['/gallery_plus/tag/merge', 'id' => $model->id]))
                                 ->icon('exchange')
-                                ->options(['aria-label' => Yii::t('GalleryPlusModule.base', 'Fusionner')])
                                 ->sm()
                                 ->loader(false);
                         },

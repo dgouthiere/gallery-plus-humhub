@@ -849,7 +849,7 @@
 
     /* 3-5 cards per row, 16px gaps, 1.5 ratio */
     --gp-card-h: 200px;
-    --gp-card-h: clamp(140px, calc((100cqw - 48px) / 5), 320px);
+    --gp-card-h: clamp(120px, calc((100cqw - 64px) / 7.5), 200px);
 
     display: flex;
     flex-wrap: wrap;
@@ -861,7 +861,7 @@
 
 .gp-grid--dropzone .gp-grid__rows {
     /* 3 landscape cards per row: larger previews in forms */
-    --gp-card-h: clamp(120px, calc((100cqw - 32px) / 4.5), 260px);
+    --gp-card-h: clamp(120px, calc((100cqw - 48px) / 5.5), 200px);
 }
 
 .gp-grid__item {
