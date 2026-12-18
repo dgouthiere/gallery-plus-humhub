@@ -367,8 +367,9 @@ class GalleryImage extends ContentActiveRecord
      * The author is rendered as plain text on purpose: the image menu is an
      * information panel, not a set of links.
      */
-    public function getInfoHtml(bool $includeGallery = false): string
+    public function getInfoHtml(bool $includeGallery = false, ?Gallery $gallery = null): string
     {
+        $gallery = $gallery ?? $this->gallery;
         $creator = $this->creator;
         $createdAt = $this->created_at
             ? Yii::$app->formatter->asDate($this->created_at, 'short')
@@ -380,11 +381,11 @@ class GalleryImage extends ContentActiveRecord
 
         $html = '';
 
-        if ($includeGallery && $this->gallery !== null) {
+        if ($includeGallery && $gallery !== null) {
             $html .= '<div class="gp-grid__meta-gallery">'
                 . Yii::t('GalleryPlusModule.base', 'Galerie')
                 . ' '
-                . Html::encode($this->gallery->title)
+                . Html::encode($gallery->title)
                 . '</div>';
         }
 
@@ -416,6 +417,19 @@ class GalleryImage extends ContentActiveRecord
         ]);
 
         $html .= '<div class="gp-grid__meta-date">' . $dateLine . '</div>';
+
+        $project = $gallery !== null ? $gallery->project : null;
+
+        if ($project !== null && $project->isActive()) {
+            $html .= '<div class="gp-grid__meta-project">'
+                . '<i class="fa fa-folder-o me-1" aria-hidden="true"></i>'
+                . '<span class="gp-grid__meta-project-label">'
+                . Yii::t('GalleryPlusModule.base', 'Projet :')
+                . '</span> '
+                . '<strong>' . Html::encode($project->name) . '</strong>'
+                . '</div>';
+        }
+
         $html .= $this->getInfoBadgesHtml();
 
         return $html;

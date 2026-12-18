@@ -433,7 +433,7 @@ class GalleryImageItems
             'ratio' => $image->getRatio(),
             'alt' => $displayName,
             'data' => $isCover ? ['gp-cover' => '1'] : [],
-            'meta' => $image->getInfoHtml($includeGallery),
+            'meta' => $image->getInfoHtml($includeGallery, $gallery),
             'menu' => $menu,
             'addons' => ContentObjectLinks::widget([
                 'object' => $image,

@@ -89,7 +89,7 @@ foreach ($images as $image) {
         'existing' => true,
         'selectable' => $canEditImage,
         'data' => $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [],
-        'meta' => $image->getInfoHtml(),
+        'meta' => $image->getInfoHtml(false, $gallery),
         'menu' => $menu,
     ];
 }

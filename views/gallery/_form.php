@@ -67,7 +67,7 @@ if (!$model->isNewRecord && !$metadataOnly) {
             'alt' => $image->getDisplayName(),
             'existing' => true,
             'data' => $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [],
-            'meta' => $image->getInfoHtml(),
+            'meta' => $image->getInfoHtml(false, $model),
             'menu' => $menu,
         ];
     }

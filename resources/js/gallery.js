@@ -94,9 +94,7 @@
                 }
             };
 
-            form.addEventListener('change', function (event) {
-                var target = event.target;
-
+            var handleFilterChange = function (target) {
                 if (!target || target.matches('[data-gp-sort-option]')) {
                     return;
                 }
@@ -109,7 +107,23 @@
                 }
 
                 submit();
+            };
+
+            form.addEventListener('change', function (event) {
+                handleFilterChange(event.target);
             });
+
+            // HumHub turns selects into Select2 widgets, which trigger a jQuery
+            // change event that does not reach native change listeners.
+            if (window.jQuery) {
+                window.jQuery(form).on('change', function (event) {
+                    if (event.target === form) {
+                        return;
+                    }
+
+                    handleFilterChange(event.target);
+                });
+            }
 
             form.querySelectorAll('.dropdown').forEach(function (dropdown) {
                 dropdown.addEventListener('hidden.bs.dropdown', function () {

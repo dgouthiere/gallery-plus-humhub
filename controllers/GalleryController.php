@@ -1299,7 +1299,7 @@ class GalleryController extends ContentContainerController
         $galleryImages = empty($galleryImageIds)
             ? []
             : GalleryImage::find()
-                ->with(['creator.profile', 'content', 'file', 'gallery'])
+                ->with(['creator.profile', 'content', 'file', 'gallery.project'])
                 ->where(['id' => $galleryImageIds])
                 ->indexBy('id')
                 ->all();
