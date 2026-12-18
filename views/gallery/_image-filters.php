@@ -165,23 +165,8 @@ if (!empty($keywordTagOptions) && $search->source !== 'feed') {
     );
 }
 
-if (!empty($memberOptions)) {
-    $taxonomyBlocks[] = GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Photos de'),
-        MemberFilter::widget([
-            'name' => 'GalleryImageSearch[memberIds][]',
-            'options' => $memberOptions,
-            'selected' => $selectedMemberIds,
-            'label' => Yii::t('GalleryPlusModule.base', 'Tous les membres'),
-            'showApplyButton' => false,
-        ]),
-    );
-}
-
-$appearanceBlocks = [];
-
 if ($search->source !== 'feed') {
-    $appearanceBlocks[] = GalleryFilterHelper::block(
+    $taxonomyBlocks[] = GalleryFilterHelper::block(
         Yii::t('GalleryPlusModule.base', 'Couleur'),
         TypeFilter::widget([
             'name' => 'GalleryImageSearch[colorMode]',
@@ -194,6 +179,21 @@ if ($search->source !== 'feed') {
             'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
             'showSelected' => true,
             'id' => 'gallery-image-color-mode-photo',
+        ]),
+    );
+}
+
+$appearanceBlocks = [];
+
+if (!empty($memberOptions)) {
+    $appearanceBlocks[] = GalleryFilterHelper::block(
+        Yii::t('GalleryPlusModule.base', 'Photos de'),
+        MemberFilter::widget([
+            'name' => 'GalleryImageSearch[memberIds][]',
+            'options' => $memberOptions,
+            'selected' => $selectedMemberIds,
+            'label' => Yii::t('GalleryPlusModule.base', 'Tous les membres'),
+            'showApplyButton' => false,
         ]),
     );
 }
@@ -264,6 +264,11 @@ $sortingBlocks = [
     'activeFilterLabel' => $activeFilterLabel,
     'filterBodyId' => $filterBodyId,
     'formClass' => 'gallery-plus-view__filters',
-    'panels' => [$searchBlocks, $taxonomyBlocks, $appearanceBlocks, $sortingBlocks],
+    'panels' => [
+        'search' => $searchBlocks,
+        'taxonomy' => $taxonomyBlocks,
+        'appearance' => $appearanceBlocks,
+        'sorting' => $sortingBlocks,
+    ],
     'hiddenInputs' => $galleryId !== null ? ['id' => (string)$galleryId] : [],
 ]) ?>

@@ -175,7 +175,7 @@
 
 .gallery-plus__filters .wall-stream-filter-body {
     overflow: visible;
-    padding: 10px;
+    padding: 10px 12px;
     background-color: var(--gp-filter-surface);
     border: 1px solid var(--gp-filter-border);
     border-top: 0;
@@ -192,16 +192,16 @@
 .gallery-plus__filters .gallery-plus-filter-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 10px;
+    align-items: stretch;
+    gap: 12px 0;
 }
 
 .gallery-plus__filters .filter-panel {
     min-width: 0;
-    padding: 10px 12px;
-    border: 1px solid var(--gp-filter-border);
-    border-radius: var(--gp-filter-radius);
-    background: var(--gp-filter-bg);
+    padding: 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
 }
 
 .gallery-plus__filters .filter-block {
@@ -505,12 +505,47 @@
 @media (min-width: 768px) {
     .gallery-plus__filters .gallery-plus-filter-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 0;
+        row-gap: 12px;
+    }
+
+    .gallery-plus__filters .filter-panel {
+        padding: 2px 14px;
+    }
+
+    .gallery-plus__filters .filter-panel:nth-child(odd) {
+        padding-left: 2px;
+        border-left: 0;
+    }
+
+    .gallery-plus__filters .filter-panel:nth-child(even) {
+        padding-right: 2px;
+        border-left: 1px solid var(--gp-filter-border);
     }
 }
 
 @media (min-width: 1200px) {
     .gallery-plus__filters .gallery-plus-filter-grid {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.1fr);
+        row-gap: 0;
+    }
+
+    .gallery-plus__filters .gallery-plus-filter-grid.gallery-plus-filter-grid--no-taxonomy {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.1fr);
+    }
+
+    .gallery-plus__filters .filter-panel:nth-child(n) {
+        padding: 2px 14px;
+        border-left: 1px solid var(--gp-filter-border);
+    }
+
+    .gallery-plus__filters .filter-panel:nth-child(1) {
+        padding-left: 2px;
+        border-left: 0;
+    }
+
+    .gallery-plus__filters .filter-panel:last-child {
+        padding-right: 2px;
     }
 }
 

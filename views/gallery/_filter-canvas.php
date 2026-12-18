@@ -10,7 +10,7 @@ use humhub\helpers\Html;
 /* @var $filterBodyId string */
 /* @var $formId string */
 /* @var $formClass string */
-/* @var $panels array<int, array<int, array{title: string, html: string, options?: array<string, mixed>}>> */
+/* @var $panels array<string, array<int, array{title: string, html: string, options?: array<string, mixed>}>> */
 /* @var $hiddenInputs array<string, string> */
 /* @var $headerExtra string */
 
@@ -20,12 +20,17 @@ $hiddenInputs = $hiddenInputs ?? [];
 $headerExtra = $headerExtra ?? '';
 
 $visiblePanels = [];
-foreach ((array)$panels as $blocks) {
+foreach ((array)$panels as $panelName => $blocks) {
     $blocks = array_values(array_filter((array)$blocks));
 
     if (!empty($blocks)) {
-        $visiblePanels[] = $blocks;
+        $visiblePanels[(string)$panelName] = $blocks;
     }
+}
+
+$gridClass = 'gallery-plus-filter-grid';
+if (!isset($visiblePanels['taxonomy'])) {
+    $gridClass .= ' gallery-plus-filter-grid--no-taxonomy';
 }
 ?>
 
@@ -80,9 +85,9 @@ foreach ((array)$panels as $blocks) {
         data-gp-filter-body
     >
         <div class="filter-root">
-            <div class="gallery-plus-filter-grid">
-                <?php foreach ($visiblePanels as $blocks): ?>
-                    <div class="filter-panel">
+            <div class="<?= Html::encode($gridClass) ?>">
+                <?php foreach ($visiblePanels as $panelName => $blocks): ?>
+                    <div class="filter-panel filter-panel--<?= Html::encode($panelName) ?>">
                         <?php foreach ($blocks as $block): ?>
                             <?php
                             $options = $block['options'] ?? [];

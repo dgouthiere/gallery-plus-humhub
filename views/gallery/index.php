@@ -151,8 +151,26 @@ if (!empty($keywordTagOptions)) {
     );
 }
 
+$taxonomyBlocks[] = GalleryFilterHelper::block(
+    Yii::t('GalleryPlusModule.base', 'Couleur'),
+    TypeFilter::widget([
+        'name' => 'GallerySearch[colorMode]',
+        'value' => $search->colorMode,
+        'options' => [
+            'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+            'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
+            'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
+        ],
+        'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+        'showSelected' => true,
+        'id' => 'gallery-image-color-mode-list',
+    ]),
+);
+
+$appearanceBlocks = [];
+
 if (!empty($memberOptions)) {
-    $taxonomyBlocks[] = GalleryFilterHelper::block(
+    $appearanceBlocks[] = GalleryFilterHelper::block(
         Yii::t('GalleryPlusModule.base', 'Photos de'),
         MemberFilter::widget([
             'name' => 'GallerySearch[memberIds][]',
@@ -164,31 +182,14 @@ if (!empty($memberOptions)) {
     );
 }
 
-$appearanceBlocks = [
-    GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Couleur'),
-        TypeFilter::widget([
-            'name' => 'GallerySearch[colorMode]',
-            'value' => $search->colorMode,
-            'options' => [
-                'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
-                'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
-                'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
-            ],
-            'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
-            'showSelected' => true,
-            'id' => 'gallery-image-color-mode-list',
-        ]),
-    ),
-    GalleryFilterHelper::dateRange(
-        'GallerySearch[dateFrom]',
-        'GallerySearch[dateTo]',
-        (string)$search->dateFrom,
-        (string)$search->dateTo,
-        'gallery-search-date-from',
-        'gallery-search-date-to',
-    ),
-];
+$appearanceBlocks[] = GalleryFilterHelper::dateRange(
+    'GallerySearch[dateFrom]',
+    'GallerySearch[dateTo]',
+    (string)$search->dateFrom,
+    (string)$search->dateTo,
+    'gallery-search-date-from',
+    'gallery-search-date-to',
+);
 
 $sortingBlocks = [
     GalleryFilterHelper::block(
@@ -230,7 +231,12 @@ $sortingBlocks = [
         'activeFilterCount' => $activeFilterCount,
         'activeFilterLabel' => $activeFilterLabel,
         'filterBodyId' => 'gallery-plus-filter-body',
-        'panels' => [$searchBlocks, $taxonomyBlocks, $appearanceBlocks, $sortingBlocks],
+        'panels' => [
+            'search' => $searchBlocks,
+            'taxonomy' => $taxonomyBlocks,
+            'appearance' => $appearanceBlocks,
+            'sorting' => $sortingBlocks,
+        ],
         'hiddenInputs' => $search->mine ? ['GallerySearch[mine]' => '1'] : [],
         'headerExtra' => $this->render('_filter-view-toggle'),
     ]) ?>
