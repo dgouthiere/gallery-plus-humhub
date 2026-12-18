@@ -177,9 +177,8 @@
     overflow: visible;
     padding: 10px 12px;
     background-color: var(--gp-filter-surface);
-    border: 1px solid var(--gp-filter-border);
-    border-top: 0;
-    border-radius: 0 0 var(--gp-filter-radius) var(--gp-filter-radius);
+    border: 0;
+    border-radius: 0;
 }
 
 .gallery-plus__filters .filter-root {
