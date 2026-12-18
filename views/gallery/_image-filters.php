@@ -77,15 +77,14 @@ if ($search->hasComments) {
 }
 $activeFilterCount += count($selectedMemberIds);
 $activeFilterCount += count($selectedFormats);
+if ($search->colorMode !== 'all') {
+    $activeFilterCount++;
+}
 if ($search->source !== 'feed') {
     $activeFilterCount += count($selectedGenreTagIds);
     $activeFilterCount += count($selectedKeywordTagIds);
 
     if ($selectedProjectId > 0) {
-        $activeFilterCount++;
-    }
-
-    if ($search->colorMode !== 'all') {
         $activeFilterCount++;
     }
 }
@@ -170,23 +169,21 @@ if (!empty($keywordTagOptions) && $search->source !== 'feed') {
     );
 }
 
-if ($search->source !== 'feed') {
-    $taxonomyBlocks[] = GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Couleur'),
-        TypeFilter::widget([
-            'name' => 'GalleryImageSearch[colorMode]',
-            'value' => $search->colorMode,
-            'options' => [
-                'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
-                'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
-                'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
-            ],
-            'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
-            'showSelected' => true,
-            'id' => 'gallery-image-color-mode-photo',
-        ]),
-    );
-}
+$taxonomyBlocks[] = GalleryFilterHelper::block(
+    Yii::t('GalleryPlusModule.base', 'Couleur'),
+    TypeFilter::widget([
+        'name' => 'GalleryImageSearch[colorMode]',
+        'value' => $search->colorMode,
+        'options' => [
+            'all' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+            'color' => Yii::t('GalleryPlusModule.base', 'Couleur'),
+            'bw' => Yii::t('GalleryPlusModule.base', 'N/B'),
+        ],
+        'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+        'showSelected' => true,
+        'id' => 'gallery-image-color-mode-photo',
+    ]),
+);
 
 $taxonomyBlocks[] = GalleryFilterHelper::block(
     Yii::t('GalleryPlusModule.base', 'Format'),

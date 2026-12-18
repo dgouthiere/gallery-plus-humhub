@@ -84,7 +84,7 @@ class GalleryImageSearch extends Model
             || $this->hasComments
             || $this->source !== 'all'
             || (!$feedOnly && $this->photoType !== 'all')
-            || (!$feedOnly && $this->colorMode !== 'all')
+            || $this->colorMode !== 'all'
             || !empty($this->normalizedFormats())
             || !empty($this->normalizedMemberIds())
             || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
@@ -251,11 +251,11 @@ class GalleryImageSearch extends Model
 
     private function buildStreamPhotoRowsQuery(Space $space): ?Query
     {
-        // Stream photos have no gallery tags or stored color information.
-        // In feed-only mode those gallery filters do not apply at all.
+        // Stream photos have no gallery tags. Color and format are resolved
+        // from the file index. In feed-only mode gallery-only filters do not
+        // apply at all.
         if ($this->source !== 'feed'
-            && ($this->colorMode !== 'all'
-                || !empty($this->normalizedGenreTagIds())
+            && (!empty($this->normalizedGenreTagIds())
                 || !empty($this->normalizedKeywordTagIds())
                 || $this->normalizedProjectId() > 0)) {
             return null;
@@ -305,15 +305,7 @@ class GalleryImageSearch extends Model
             ))
             ->andWhere(['in', 'stream_post.id', $readablePosts]);
 
-        $formats = $this->normalizedFormats();
-        if (!empty($formats)) {
-            $query
-                ->innerJoin(
-                    ['gp_file_format' => ImageFileFormat::tableName()],
-                    'gp_file_format.file_id = file.id',
-                )
-                ->andWhere(['gp_file_format.format' => $formats]);
-        }
+        $this->applyFileIndexFilters($query);
 
         $keyword = trim((string)$this->keyword);
         if ($keyword !== '') {
@@ -358,8 +350,7 @@ class GalleryImageSearch extends Model
     private function buildCommentPhotoRowsQuery(Space $space, array $galleryIds): ?Query
     {
         if ($this->source !== 'feed'
-            && ($this->colorMode !== 'all'
-                || !empty($this->normalizedGenreTagIds())
+            && (!empty($this->normalizedGenreTagIds())
                 || !empty($this->normalizedKeywordTagIds())
                 || $this->normalizedProjectId() > 0)) {
             return null;
@@ -437,15 +428,7 @@ class GalleryImageSearch extends Model
                 ],
             ]);
 
-        $formats = $this->normalizedFormats();
-        if (!empty($formats)) {
-            $query
-                ->innerJoin(
-                    ['gp_file_format' => ImageFileFormat::tableName()],
-                    'gp_file_format.file_id = file.id',
-                )
-                ->andWhere(['gp_file_format.format' => $formats]);
-        }
+        $this->applyFileIndexFilters($query);
 
         $keyword = trim((string)$this->keyword);
         if ($keyword !== '') {
@@ -736,6 +719,36 @@ class GalleryImageSearch extends Model
         }
 
         return array_values(array_unique($formats));
+    }
+
+    /**
+     * Filters stream/comment rows through the cached file image index.
+     */
+    private function applyFileIndexFilters(Query $query): Query
+    {
+        $formats = $this->normalizedFormats();
+        $hasColorFilter = in_array($this->colorMode, ['bw', 'color'], true);
+
+        if (empty($formats) && !$hasColorFilter) {
+            return $query;
+        }
+
+        $query->innerJoin(
+            ['gp_file_format' => ImageFileFormat::tableName()],
+            'gp_file_format.file_id = file.id',
+        );
+
+        if (!empty($formats)) {
+            $query->andWhere(['gp_file_format.format' => $formats]);
+        }
+
+        if ($this->colorMode === 'bw') {
+            $query->andWhere(['gp_file_format.is_black_white' => 1]);
+        } elseif ($this->colorMode === 'color') {
+            $query->andWhere(['gp_file_format.is_black_white' => 0]);
+        }
+
+        return $query;
     }
 
     /**
