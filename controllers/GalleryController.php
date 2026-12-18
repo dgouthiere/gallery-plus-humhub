@@ -12,6 +12,7 @@ use humhub\modules\file\models\FileUpload;
 use humhub\modules\post\models\Post;
 use humhub\modules\gallery_plus\components\ImageBlackWhiteDetector;
 use humhub\modules\gallery_plus\components\ImageExif;
+use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\models\Gallery;
@@ -2188,6 +2189,7 @@ class GalleryController extends ContentContainerController
 
             $originalContent = $file->getStore()->getContent();
             $dimensions = @getimagesizefromstring($originalContent);
+            $format = ImageFormat::detectFromContent((string)$originalContent)['format'];
 
             [$variantContent] = ImageVariant::getFromContent($file, $originalContent, 1000, 'images');
             // The board strip uses 240px thumbnails, so create this variant
@@ -2199,6 +2201,7 @@ class GalleryController extends ContentContainerController
                 'file_id' => $file->id,
                 'width' => $dimensions[0] ?? null,
                 'height' => $dimensions[1] ?? null,
+                'format' => $format,
                 'is_black_white' => $isBlackWhite ? 1 : 0,
             ]);
 

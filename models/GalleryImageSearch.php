@@ -5,6 +5,7 @@ namespace humhub\modules\gallery_plus\models;
 use humhub\modules\comment\models\Comment;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\post\models\Post;
 use humhub\modules\space\models\Space;
 use humhub\modules\user\models\Profile;
@@ -25,6 +26,9 @@ class GalleryImageSearch extends Model
 
     /** @var string all|color|bw */
     public $colorMode = 'all';
+
+    /** @var string all|panorama|landscape|portrait|square */
+    public $format = 'all';
 
     /** @var array<int, int|string> Selected depositing member IDs */
     public $memberIds = [];
@@ -61,6 +65,7 @@ class GalleryImageSearch extends Model
             [['keywordTagIds'], 'safe'],
             [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
+            [['format'], 'in', 'range' => ImageFormat::values()],
             [['source'], 'in', 'range' => ['all', 'feed', 'gallery']],
             [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
             [['sort'], 'in', 'range' => ['created_desc', 'created_asc', 'title_asc', 'title_desc', 'sort_order']],
@@ -80,6 +85,7 @@ class GalleryImageSearch extends Model
             || $this->source !== 'all'
             || (!$feedOnly && $this->photoType !== 'all')
             || (!$feedOnly && $this->colorMode !== 'all')
+            || $this->normalizedFormat() !== ImageFormat::ALL
             || !empty($this->normalizedMemberIds())
             || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
             || (!$feedOnly && !empty($this->normalizedKeywordTagIds()))
@@ -299,6 +305,16 @@ class GalleryImageSearch extends Model
             ))
             ->andWhere(['in', 'stream_post.id', $readablePosts]);
 
+        $format = $this->normalizedFormat();
+        if ($format !== ImageFormat::ALL) {
+            $query
+                ->innerJoin(
+                    ['gp_file_format' => ImageFileFormat::tableName()],
+                    'gp_file_format.file_id = file.id',
+                )
+                ->andWhere(['gp_file_format.format' => $format]);
+        }
+
         $keyword = trim((string)$this->keyword);
         if ($keyword !== '') {
             $query->andWhere([
@@ -420,6 +436,16 @@ class GalleryImageSearch extends Model
                     ['in', 'parent_content.object_id', $accessibleGalleryImages],
                 ],
             ]);
+
+        $format = $this->normalizedFormat();
+        if ($format !== ImageFormat::ALL) {
+            $query
+                ->innerJoin(
+                    ['gp_file_format' => ImageFileFormat::tableName()],
+                    'gp_file_format.file_id = file.id',
+                )
+                ->andWhere(['gp_file_format.format' => $format]);
+        }
 
         $keyword = trim((string)$this->keyword);
         if ($keyword !== '') {
@@ -640,6 +666,11 @@ class GalleryImageSearch extends Model
             $query->andWhere(['gallery_plus_image.is_black_white' => 0]);
         }
 
+        $format = $this->normalizedFormat();
+        if ($format !== ImageFormat::ALL) {
+            $query->andWhere(['gallery_plus_image.format' => $format]);
+        }
+
         if ($applyMemberFilter) {
             $memberIds = $this->normalizedMemberIds();
 
@@ -685,6 +716,11 @@ class GalleryImageSearch extends Model
         $id = (int)$this->projectId;
 
         return $id > 0 ? $id : 0;
+    }
+
+    public function normalizedFormat(): string
+    {
+        return ImageFormat::normalize($this->format);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace humhub\modules\gallery_plus\models;
 
 use humhub\modules\content\models\Content;
+use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
 use humhub\modules\user\models\Profile;
@@ -35,6 +36,9 @@ class GallerySearch extends Model
     /** @var string all|color|bw */
     public $colorMode = 'all';
 
+    /** @var string all|panorama|landscape|portrait|square */
+    public $format = 'all';
+
     /** @var bool Restrict to galleries created by the current user */
     public $mine = false;
 
@@ -55,6 +59,7 @@ class GallerySearch extends Model
             [['keywordTagIds'], 'safe'],
             [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
+            [['format'], 'in', 'range' => ImageFormat::values()],
             [['mine'], 'boolean'],
             [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
             [['group'], 'in', 'range' => ['none', 'author']],
@@ -72,6 +77,7 @@ class GallerySearch extends Model
             || !empty($this->normalizedKeywordTagIds())
             || $this->normalizedProjectId() > 0
             || $this->colorMode !== 'all'
+            || $this->normalizedFormat() !== ImageFormat::ALL
             || (bool)$this->mine;
     }
 
@@ -162,8 +168,12 @@ class GallerySearch extends Model
 
         $genreTagIds = $this->normalizedGenreTagIds();
         $keywordTagIds = $this->normalizedKeywordTagIds();
+        $format = $this->normalizedFormat();
 
-        if (!empty($genreTagIds) || !empty($keywordTagIds) || $this->colorMode !== 'all') {
+        if (!empty($genreTagIds)
+            || !empty($keywordTagIds)
+            || $this->colorMode !== 'all'
+            || $format !== ImageFormat::ALL) {
             $imageQuery = (new Query())
                 ->select('gi.id')
                 ->from(['gi' => 'gallery_plus_image'])
@@ -183,6 +193,10 @@ class GallerySearch extends Model
                 $imageQuery->andWhere(['gi.is_black_white' => 1]);
             } elseif ($this->colorMode === 'color') {
                 $imageQuery->andWhere(['gi.is_black_white' => 0]);
+            }
+
+            if ($format !== ImageFormat::ALL) {
+                $imageQuery->andWhere(['gi.format' => $format]);
             }
 
             $query->andWhere(['exists', $imageQuery]);
@@ -306,6 +320,11 @@ class GallerySearch extends Model
         $id = (int)$this->projectId;
 
         return $id > 0 ? $id : 0;
+    }
+
+    public function normalizedFormat(): string
+    {
+        return ImageFormat::normalize($this->format);
     }
 
     /**

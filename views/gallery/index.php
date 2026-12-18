@@ -3,6 +3,7 @@
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
 use humhub\modules\gallery_plus\components\GalleryFilterHelper;
+use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\widgets\GalleryGrid;
 use humhub\modules\gallery_plus\widgets\MemberFilter;
@@ -29,6 +30,9 @@ $selectedMemberIds = $search->normalizedMemberIds();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedProjectId = $search->normalizedProjectId();
+$selectedFormat = $search->normalizedFormat();
+$formatOptions = ImageFormat::options();
+$formatLabel = $formatOptions[ImageFormat::ALL];
 
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
@@ -69,6 +73,9 @@ if ($selectedProjectId > 0) {
     $activeFilterCount++;
 }
 if ($search->colorMode !== 'all') {
+    $activeFilterCount++;
+}
+if ($selectedFormat !== ImageFormat::ALL) {
     $activeFilterCount++;
 }
 if ($search->mine) {
@@ -164,6 +171,19 @@ $taxonomyBlocks[] = GalleryFilterHelper::block(
         'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
         'showSelected' => true,
         'id' => 'gallery-image-color-mode-list',
+    ]),
+);
+
+$taxonomyBlocks[] = GalleryFilterHelper::block(
+    Yii::t('GalleryPlusModule.base', 'Format'),
+    TypeFilter::widget([
+        'name' => 'GallerySearch[format]',
+        'value' => $selectedFormat,
+        'options' => $formatOptions,
+        'label' => $formatLabel,
+        'icon' => 'fa-expand',
+        'showSelected' => true,
+        'id' => 'gallery-search-format',
     ]),
 );
 

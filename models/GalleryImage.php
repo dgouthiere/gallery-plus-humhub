@@ -24,6 +24,7 @@ use yii\db\Query;
  * @property int $sort_order
  * @property int $stream_batch_size
  * @property int $is_black_white
+ * @property string|null $format
  * @property int $is_board_export
  * @property string|null $created_at
  * @property int|null $created_by

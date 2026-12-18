@@ -1,6 +1,7 @@
 <?php
 
 use humhub\modules\gallery_plus\components\GalleryFilterHelper;
+use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\widgets\MemberFilter;
 use humhub\modules\gallery_plus\widgets\SortFilter;
 use humhub\modules\gallery_plus\widgets\TypeFilter;
@@ -23,6 +24,9 @@ $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedProjectId = $search->normalizedProjectId();
 $selectedMemberIds = $search->normalizedMemberIds();
+$selectedFormat = $search->normalizedFormat();
+$formatOptions = ImageFormat::options();
+$formatLabel = $formatOptions[ImageFormat::ALL];
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
     'created_asc' => Yii::t('GalleryPlusModule.base', 'Plus anciennes d’abord'),
@@ -72,6 +76,9 @@ if ($search->hasComments) {
     $activeFilterCount++;
 }
 $activeFilterCount += count($selectedMemberIds);
+if ($selectedFormat !== ImageFormat::ALL) {
+    $activeFilterCount++;
+}
 if ($search->source !== 'feed') {
     $activeFilterCount += count($selectedGenreTagIds);
     $activeFilterCount += count($selectedKeywordTagIds);
@@ -182,6 +189,19 @@ if ($search->source !== 'feed') {
         ]),
     );
 }
+
+$taxonomyBlocks[] = GalleryFilterHelper::block(
+    Yii::t('GalleryPlusModule.base', 'Format'),
+    TypeFilter::widget([
+        'name' => 'GalleryImageSearch[format]',
+        'value' => $selectedFormat,
+        'options' => $formatOptions,
+        'label' => $formatLabel,
+        'icon' => 'fa-expand',
+        'showSelected' => true,
+        'id' => 'gallery-image-format',
+    ]),
+);
 
 $appearanceBlocks = [];
 
