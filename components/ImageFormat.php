@@ -32,6 +32,19 @@ class ImageFormat
     }
 
     /**
+     * @return string[]
+     */
+    public static function concreteValues(): array
+    {
+        return [
+            self::PANORAMA,
+            self::LANDSCAPE,
+            self::PORTRAIT,
+            self::SQUARE,
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function options(): array
@@ -43,6 +56,17 @@ class ImageFormat
             self::PORTRAIT => Yii::t('GalleryPlusModule.base', 'Portrait'),
             self::SQUARE => Yii::t('GalleryPlusModule.base', 'Carré'),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function filterOptions(): array
+    {
+        $options = self::options();
+        unset($options[self::ALL]);
+
+        return $options;
     }
 
     /**

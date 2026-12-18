@@ -3,10 +3,10 @@
 use humhub\helpers\Html;
 
 /* @var $name string */
-/* @var $options array<int, string> */
-/* @var $selected int[] */
+/* @var $options array<int|string, string> */
+/* @var $selected string[] */
 /* @var $selectedCount int */
-/* @var $optionNames array<int, string> */
+/* @var $optionNames array<int|string, string> */
 /* @var $label string */
 /* @var $icon string */
 /* @var $applyLabel string */
@@ -28,16 +28,16 @@ use humhub\helpers\Html;
     </button>
 
     <div class="dropdown-menu gp-member-filter__menu">
-        <?php foreach ($options as $memberId => $memberName): ?>
+        <?php foreach ($options as $optionValue => $optionLabel): ?>
             <label class="dropdown-item gp-member-filter__option">
                 <input
                     type="checkbox"
                     class="form-check-input"
-                    name="<?= Html::encode($optionNames[(int)$memberId] ?? $name) ?>"
-                    value="<?= (int)$memberId ?>"
-                    <?= in_array((int)$memberId, $selected, true) ? 'checked' : '' ?>
+                    name="<?= Html::encode($optionNames[$optionValue] ?? $name) ?>"
+                    value="<?= Html::encode((string)$optionValue) ?>"
+                    <?= in_array((string)$optionValue, $selected, true) ? 'checked' : '' ?>
                 >
-                <span><?= Html::encode($memberName) ?></span>
+                <span><?= Html::encode($optionLabel) ?></span>
             </label>
         <?php endforeach; ?>
 

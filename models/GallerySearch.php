@@ -36,8 +36,8 @@ class GallerySearch extends Model
     /** @var string all|color|bw */
     public $colorMode = 'all';
 
-    /** @var string all|panorama|landscape|portrait|square */
-    public $format = 'all';
+    /** @var array<int, string> Selected formats */
+    public $formats = [];
 
     /** @var bool Restrict to galleries created by the current user */
     public $mine = false;
@@ -59,7 +59,7 @@ class GallerySearch extends Model
             [['keywordTagIds'], 'safe'],
             [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
-            [['format'], 'in', 'range' => ImageFormat::values()],
+            [['formats'], 'safe'],
             [['mine'], 'boolean'],
             [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
             [['group'], 'in', 'range' => ['none', 'author']],
@@ -77,7 +77,7 @@ class GallerySearch extends Model
             || !empty($this->normalizedKeywordTagIds())
             || $this->normalizedProjectId() > 0
             || $this->colorMode !== 'all'
-            || $this->normalizedFormat() !== ImageFormat::ALL
+            || !empty($this->normalizedFormats())
             || (bool)$this->mine;
     }
 
@@ -168,12 +168,12 @@ class GallerySearch extends Model
 
         $genreTagIds = $this->normalizedGenreTagIds();
         $keywordTagIds = $this->normalizedKeywordTagIds();
-        $format = $this->normalizedFormat();
+        $formats = $this->normalizedFormats();
 
         if (!empty($genreTagIds)
             || !empty($keywordTagIds)
             || $this->colorMode !== 'all'
-            || $format !== ImageFormat::ALL) {
+            || !empty($formats)) {
             $imageQuery = (new Query())
                 ->select('gi.id')
                 ->from(['gi' => 'gallery_plus_image'])
@@ -195,8 +195,8 @@ class GallerySearch extends Model
                 $imageQuery->andWhere(['gi.is_black_white' => 0]);
             }
 
-            if ($format !== ImageFormat::ALL) {
-                $imageQuery->andWhere(['gi.format' => $format]);
+            if (!empty($formats)) {
+                $imageQuery->andWhere(['gi.format' => $formats]);
             }
 
             $query->andWhere(['exists', $imageQuery]);
@@ -322,9 +322,24 @@ class GallerySearch extends Model
         return $id > 0 ? $id : 0;
     }
 
-    public function normalizedFormat(): string
+    /**
+     * @return string[]
+     */
+    public function normalizedFormats(): array
     {
-        return ImageFormat::normalize($this->format);
+        $values = is_array($this->formats)
+            ? $this->formats
+            : ($this->formats !== null && $this->formats !== '' ? [$this->formats] : []);
+        $allowed = ImageFormat::concreteValues();
+        $formats = [];
+
+        foreach ($values as $value) {
+            if (is_string($value) && in_array($value, $allowed, true)) {
+                $formats[] = $value;
+            }
+        }
+
+        return array_values(array_unique($formats));
     }
 
     /**

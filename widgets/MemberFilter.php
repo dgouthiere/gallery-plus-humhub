@@ -6,19 +6,19 @@ use Yii;
 use yii\base\Widget;
 
 /**
- * Multi-select drop-down listing members who deposited gallery images.
+ * Multi-select drop-down for filter options with integer or string keys.
  */
 class MemberFilter extends Widget
 {
     public string $name = 'members[]';
 
-    /** @var array<int, string> member ID => display name */
+    /** @var array<int|string, string> option value => display label */
     public array $options = [];
 
     /** @var array<int, int|string> */
     public array $selected = [];
 
-    /** @var array<int, string> Optional input name per option */
+    /** @var array<int|string, string> Optional input name per option */
     public array $optionNames = [];
 
     public string $label = '';
@@ -45,11 +45,11 @@ class MemberFilter extends Widget
             $this->applyLabel = Yii::t('GalleryPlusModule.base', 'Appliquer');
         }
 
-        $selected = array_map('intval', $this->selected);
+        $selected = array_map('strval', $this->selected);
         $selectedCount = 0;
 
-        foreach ($selected as $id) {
-            if (isset($this->options[$id])) {
+        foreach ($selected as $value) {
+            if (array_key_exists($value, $this->options)) {
                 $selectedCount++;
             }
         }

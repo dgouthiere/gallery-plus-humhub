@@ -30,9 +30,9 @@ $selectedMemberIds = $search->normalizedMemberIds();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedProjectId = $search->normalizedProjectId();
-$selectedFormat = $search->normalizedFormat();
-$formatOptions = ImageFormat::options();
-$formatLabel = $formatOptions[ImageFormat::ALL];
+$selectedFormats = $search->normalizedFormats();
+$formatOptions = ImageFormat::filterOptions();
+$formatLabel = Yii::t('GalleryPlusModule.base', 'Tous les formats');
 
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
@@ -75,9 +75,7 @@ if ($selectedProjectId > 0) {
 if ($search->colorMode !== 'all') {
     $activeFilterCount++;
 }
-if ($selectedFormat !== ImageFormat::ALL) {
-    $activeFilterCount++;
-}
+$activeFilterCount += count($selectedFormats);
 if ($search->mine) {
     $activeFilterCount++;
 }
@@ -176,13 +174,13 @@ $taxonomyBlocks[] = GalleryFilterHelper::block(
 
 $taxonomyBlocks[] = GalleryFilterHelper::block(
     Yii::t('GalleryPlusModule.base', 'Format'),
-    TypeFilter::widget([
-        'name' => 'GallerySearch[format]',
-        'value' => $selectedFormat,
+    MemberFilter::widget([
+        'name' => 'GallerySearch[formats][]',
         'options' => $formatOptions,
+        'selected' => $selectedFormats,
         'label' => $formatLabel,
         'icon' => 'fa-expand',
-        'showSelected' => true,
+        'showApplyButton' => false,
         'id' => 'gallery-search-format',
     ]),
 );

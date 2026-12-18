@@ -27,8 +27,8 @@ class GalleryImageSearch extends Model
     /** @var string all|color|bw */
     public $colorMode = 'all';
 
-    /** @var string all|panorama|landscape|portrait|square */
-    public $format = 'all';
+    /** @var array<int, string> Selected formats */
+    public $formats = [];
 
     /** @var array<int, int|string> Selected depositing member IDs */
     public $memberIds = [];
@@ -65,7 +65,7 @@ class GalleryImageSearch extends Model
             [['keywordTagIds'], 'safe'],
             [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
-            [['format'], 'in', 'range' => ImageFormat::values()],
+            [['formats'], 'safe'],
             [['source'], 'in', 'range' => ['all', 'feed', 'gallery']],
             [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
             [['sort'], 'in', 'range' => ['created_desc', 'created_asc', 'title_asc', 'title_desc', 'sort_order']],
@@ -85,7 +85,7 @@ class GalleryImageSearch extends Model
             || $this->source !== 'all'
             || (!$feedOnly && $this->photoType !== 'all')
             || (!$feedOnly && $this->colorMode !== 'all')
-            || $this->normalizedFormat() !== ImageFormat::ALL
+            || !empty($this->normalizedFormats())
             || !empty($this->normalizedMemberIds())
             || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
             || (!$feedOnly && !empty($this->normalizedKeywordTagIds()))
@@ -305,14 +305,14 @@ class GalleryImageSearch extends Model
             ))
             ->andWhere(['in', 'stream_post.id', $readablePosts]);
 
-        $format = $this->normalizedFormat();
-        if ($format !== ImageFormat::ALL) {
+        $formats = $this->normalizedFormats();
+        if (!empty($formats)) {
             $query
                 ->innerJoin(
                     ['gp_file_format' => ImageFileFormat::tableName()],
                     'gp_file_format.file_id = file.id',
                 )
-                ->andWhere(['gp_file_format.format' => $format]);
+                ->andWhere(['gp_file_format.format' => $formats]);
         }
 
         $keyword = trim((string)$this->keyword);
@@ -437,14 +437,14 @@ class GalleryImageSearch extends Model
                 ],
             ]);
 
-        $format = $this->normalizedFormat();
-        if ($format !== ImageFormat::ALL) {
+        $formats = $this->normalizedFormats();
+        if (!empty($formats)) {
             $query
                 ->innerJoin(
                     ['gp_file_format' => ImageFileFormat::tableName()],
                     'gp_file_format.file_id = file.id',
                 )
-                ->andWhere(['gp_file_format.format' => $format]);
+                ->andWhere(['gp_file_format.format' => $formats]);
         }
 
         $keyword = trim((string)$this->keyword);
@@ -666,9 +666,9 @@ class GalleryImageSearch extends Model
             $query->andWhere(['gallery_plus_image.is_black_white' => 0]);
         }
 
-        $format = $this->normalizedFormat();
-        if ($format !== ImageFormat::ALL) {
-            $query->andWhere(['gallery_plus_image.format' => $format]);
+        $formats = $this->normalizedFormats();
+        if (!empty($formats)) {
+            $query->andWhere(['gallery_plus_image.format' => $formats]);
         }
 
         if ($applyMemberFilter) {
@@ -718,9 +718,24 @@ class GalleryImageSearch extends Model
         return $id > 0 ? $id : 0;
     }
 
-    public function normalizedFormat(): string
+    /**
+     * @return string[]
+     */
+    public function normalizedFormats(): array
     {
-        return ImageFormat::normalize($this->format);
+        $values = is_array($this->formats)
+            ? $this->formats
+            : ($this->formats !== null && $this->formats !== '' ? [$this->formats] : []);
+        $allowed = ImageFormat::concreteValues();
+        $formats = [];
+
+        foreach ($values as $value) {
+            if (is_string($value) && in_array($value, $allowed, true)) {
+                $formats[] = $value;
+            }
+        }
+
+        return array_values(array_unique($formats));
     }
 
     /**

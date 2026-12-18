@@ -24,9 +24,9 @@ $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedProjectId = $search->normalizedProjectId();
 $selectedMemberIds = $search->normalizedMemberIds();
-$selectedFormat = $search->normalizedFormat();
-$formatOptions = ImageFormat::options();
-$formatLabel = $formatOptions[ImageFormat::ALL];
+$selectedFormats = $search->normalizedFormats();
+$formatOptions = ImageFormat::filterOptions();
+$formatLabel = Yii::t('GalleryPlusModule.base', 'Tous les formats');
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
     'created_asc' => Yii::t('GalleryPlusModule.base', 'Plus anciennes d’abord'),
@@ -76,9 +76,7 @@ if ($search->hasComments) {
     $activeFilterCount++;
 }
 $activeFilterCount += count($selectedMemberIds);
-if ($selectedFormat !== ImageFormat::ALL) {
-    $activeFilterCount++;
-}
+$activeFilterCount += count($selectedFormats);
 if ($search->source !== 'feed') {
     $activeFilterCount += count($selectedGenreTagIds);
     $activeFilterCount += count($selectedKeywordTagIds);
@@ -192,13 +190,13 @@ if ($search->source !== 'feed') {
 
 $taxonomyBlocks[] = GalleryFilterHelper::block(
     Yii::t('GalleryPlusModule.base', 'Format'),
-    TypeFilter::widget([
-        'name' => 'GalleryImageSearch[format]',
-        'value' => $selectedFormat,
+    MemberFilter::widget([
+        'name' => 'GalleryImageSearch[formats][]',
         'options' => $formatOptions,
+        'selected' => $selectedFormats,
         'label' => $formatLabel,
         'icon' => 'fa-expand',
-        'showSelected' => true,
+        'showApplyButton' => false,
         'id' => 'gallery-image-format',
     ]),
 );
