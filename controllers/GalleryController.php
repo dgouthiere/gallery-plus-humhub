@@ -15,6 +15,7 @@ use humhub\modules\gallery_plus\components\ImageExif;
 use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\models\Gallery;
+use humhub\modules\gallery_plus\models\GalleryContributor;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryImageSearch;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
@@ -294,11 +295,12 @@ class GalleryController extends ContentContainerController
         $space = $this->contentContainer;
         $gallery = $this->findGallery((int)$id);
 
-        $isOwner = $gallery->canManageContent();
+        $isOwner = $gallery->isOwner();
+        $canManageContent = $gallery->canManageContent();
         $canOperate = $gallery->canOperate();
         $canContribute = $gallery->canContribute();
 
-        if (!$isOwner && !$canOperate && !$canContribute) {
+        if (!$canManageContent && !$canOperate && !$canContribute) {
             throw new HttpException(403);
         }
 
@@ -311,8 +313,9 @@ class GalleryController extends ContentContainerController
             $allowedTabs[] = 'board';
         }
 
-        if ($isOwner) {
+        if ($canManageContent) {
             $allowedTabs[] = 'informations';
+            $allowedTabs[] = 'contributors';
             $allowedTabs[] = 'publication';
             $allowedTabs[] = 'danger';
         }
@@ -323,7 +326,7 @@ class GalleryController extends ContentContainerController
 
         $images = $gallery->getImages()->with(['creator', 'content', 'file'])->all();
 
-        $this->view->title = ($isOwner || $canOperate)
+        $this->view->title = $canManageContent
             ? Yii::t('GalleryPlusModule.base', 'Gérer la galerie')
             : Yii::t('GalleryPlusModule.base', 'Contribuer à la galerie');
 
@@ -333,14 +336,42 @@ class GalleryController extends ContentContainerController
             $boardData = $this->boardViewData($gallery);
         }
 
+        $contributors = [];
+        $availableContributorOptions = [];
+
+        if ($tab === 'contributors' && $canManageContent) {
+            $contributors = GalleryContributor::find()
+                ->where(['gallery_id' => $gallery->id])
+                ->with(['user'])
+                ->orderBy(['created_at' => SORT_ASC, 'id' => SORT_ASC])
+                ->all();
+
+            $existingContributorIds = [];
+            foreach ($contributors as $contributor) {
+                $existingContributorIds[(int)$contributor->user_id] = true;
+            }
+
+            foreach ($gallery->getAuthorOptions() as $memberId => $memberName) {
+                $memberId = (int)$memberId;
+
+                if ($memberId !== (int)$gallery->created_by
+                    && !isset($existingContributorIds[$memberId])) {
+                    $availableContributorOptions[$memberId] = $memberName;
+                }
+            }
+        }
+
         return $this->render('manage', [
             'gallery' => $gallery,
             'space' => $space,
             'images' => $images,
             'tab' => $tab,
             'isOwner' => $isOwner,
+            'canManageContent' => $canManageContent,
             'canOperate' => $canOperate,
             'canContribute' => $canContribute,
+            'contributors' => $contributors,
+            'availableContributorOptions' => $availableContributorOptions,
             'boardEnabled' => $boardEnabled,
             'boardData' => $boardData,
             'imageCount' => count($images),
@@ -348,6 +379,98 @@ class GalleryController extends ContentContainerController
             'csrf' => Yii::$app->request->csrfToken,
             'csrfParam' => Yii::$app->request->csrfParam,
         ]);
+    }
+
+    public function actionAddContributor($id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canManageContent()) {
+            throw new HttpException(403);
+        }
+
+        $returnUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+            'id' => $gallery->id,
+            'tab' => 'contributors',
+        ]);
+        $userId = (int)Yii::$app->request->post('userId', 0);
+        $space = $this->contentContainer;
+        $member = $userId > 0
+            ? User::findOne(['id' => $userId, 'status' => User::STATUS_ENABLED])
+            : null;
+        $membership = $userId > 0 ? $space->getMembership($userId) : null;
+
+        if ($member === null || $membership === null || !$membership->isMember()) {
+            $this->view->error(
+                Yii::t('GalleryPlusModule.base', 'Le contributeur sélectionné n’est pas un membre connu de l’espace.'),
+            );
+
+            return $this->redirect($returnUrl);
+        }
+
+        if ((int)$gallery->created_by === $userId) {
+            $this->view->error(
+                Yii::t('GalleryPlusModule.base', 'Le propriétaire de la galerie en est déjà responsable.'),
+            );
+
+            return $this->redirect($returnUrl);
+        }
+
+        if (!GalleryContributor::isContributor((int)$gallery->id, $userId)) {
+            $contributor = new GalleryContributor([
+                'gallery_id' => (int)$gallery->id,
+                'user_id' => $userId,
+                'created_by' => (int)Yii::$app->user->id,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            if ($contributor->save()) {
+                $this->view->success(
+                    Yii::t('GalleryPlusModule.base', 'Le contributeur a été ajouté à la galerie.'),
+                );
+            } else {
+                Yii::error($contributor->getErrors(), 'gallery_plus');
+                $this->view->error(
+                    Yii::t('GalleryPlusModule.base', 'Impossible d’ajouter ce contributeur.'),
+                );
+            }
+        }
+
+        return $this->redirect($returnUrl);
+    }
+
+    public function actionRemoveContributor($id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new HttpException(405);
+        }
+
+        $gallery = $this->findGallery((int)$id);
+
+        if (!$gallery->canManageContent()) {
+            throw new HttpException(403);
+        }
+
+        $userId = (int)Yii::$app->request->post('userId', 0);
+
+        if ($userId > 0) {
+            GalleryContributor::deleteAll([
+                'gallery_id' => (int)$gallery->id,
+                'user_id' => $userId,
+            ]);
+            $this->view->success(
+                Yii::t('GalleryPlusModule.base', 'Le contributeur a été retiré de la galerie.'),
+            );
+        }
+
+        return $this->redirect($this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+            'id' => $gallery->id,
+            'tab' => 'contributors',
+        ]));
     }
 
     public function actionPublish($id)
@@ -654,7 +777,7 @@ class GalleryController extends ContentContainerController
         if ($gallery === null
             || $space === null
             || (int)$space->id !== (int)$this->contentContainer->id
-            || !$gallery->canView()) {
+            || (!$gallery->canView() && !$gallery->canContribute())) {
             throw new HttpException(404);
         }
 
@@ -1459,7 +1582,9 @@ class GalleryController extends ContentContainerController
     {
         $image = GalleryImage::findOne((int)$id);
 
-        if ($image === null || $image->gallery === null || !$image->gallery->canView()) {
+        if ($image === null
+            || $image->gallery === null
+            || (!$image->gallery->canView() && !$image->gallery->canContribute())) {
             throw new HttpException(404);
         }
 

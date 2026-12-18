@@ -42,8 +42,10 @@ foreach ($images as $image) {
         $hasEditableImages = true;
     }
 
-    $menu = $canEditImage
-        ? [[
+    $menu = [];
+
+    if ($canEditImage) {
+        $menu[] = [
             'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
             'icon' => 'fa-pencil',
             'url' => $tagsUrl,
@@ -51,8 +53,30 @@ foreach ($images as $image) {
                 'data-action-click' => 'ui.modal.load',
                 'data-action-url' => $tagsUrl,
             ],
-        ]]
-        : [];
+        ];
+
+        if (!$canOperate) {
+            $menu[] = [
+                'label' => Yii::t('GalleryPlusModule.base', 'Supprimer'),
+                'icon' => 'fa-trash',
+                'url' => $space->createUrl('/gallery_plus/gallery/delete-image', [
+                    'id' => $image->id,
+                    'returnUrl' => Yii::$app->request->url,
+                ]),
+                'method' => 'post',
+                'danger' => true,
+                'confirm' => Yii::t('GalleryPlusModule.base', 'Supprimer cette image ?'),
+                'formAttributes' => [
+                    'data-gp-confirm-title' => Yii::t('GalleryPlusModule.base', 'Confirmer la suppression'),
+                    'data-gp-confirm-cancel' => Yii::t('GalleryPlusModule.base', 'Annuler'),
+                    'data-gp-confirm-image' => $image->getDisplayName(),
+                    'data-gp-confirm-thumb' => $image->getThumbUrl(800),
+                    'data-gp-no-viewer' => '1',
+                ],
+                'loadingLabel' => Yii::t('GalleryPlusModule.base', 'Suppression…'),
+            ];
+        }
+    }
 
     $existingItems[] = [
         'id' => (string)$image->id,
@@ -90,11 +114,11 @@ $uploadLimit = $canContribute ? $maxImages : 1;
 ?>
 
 <div class="gp-manage-photos gp-manage-photos--dropzone">
-    <?php if (!$isOwner && $canOperate): ?>
+    <?php if (!$isOwner && !$canOperate && $canContribute): ?>
         <div class="alert alert-light border gp-manage__notice">
             <?= Yii::t(
                 'GalleryPlusModule.base',
-                'Vous pouvez organiser l’ordre, la couverture et ajouter des photos. Les informations, la publication et la suppression sont réservées au propriétaire.',
+                'Vous pouvez ajouter des photos à cette galerie et gérer les photos que vous avez ajoutées.',
             ) ?>
         </div>
     <?php endif; ?>

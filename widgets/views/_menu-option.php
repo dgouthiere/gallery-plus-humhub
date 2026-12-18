@@ -33,17 +33,18 @@ if ($option['loadingLabel'] !== null && $option['loadingLabel'] !== '') {
 }
 
 if ($option['method'] === 'post') {
-    $formAttributes = array_merge([
-        'method' => 'post',
-        'action' => (string)$option['url'],
-        'class' => 'gp-grid__option-form',
-    ], $option['formAttributes']);
-    ?>
-    <form<?= Html::renderTagAttributes($formAttributes) ?>>
-        <?= Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken) ?>
-        <button<?= Html::renderTagAttributes($attributes) ?>><?= $label ?></button>
-    </form>
-    <?php
+    $attributes['type'] = 'button';
+    $attributes['data-gp-post-url'] = (string)$option['url'];
+    $attributes['data-gp-post-csrf-name'] = Yii::$app->request->csrfParam;
+    $attributes['data-gp-post-csrf'] = Yii::$app->request->csrfToken;
+
+    foreach ((array)$option['formAttributes'] as $attributeName => $attributeValue) {
+        if (is_string($attributeName) && strpos($attributeName, 'data-') === 0) {
+            $attributes[$attributeName] = $attributeValue;
+        }
+    }
+
+    echo Html::button($label, $attributes);
     return;
 }
 

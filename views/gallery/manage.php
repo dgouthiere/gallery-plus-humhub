@@ -12,8 +12,11 @@ use humhub\widgets\bootstrap\Button;
 /* @var $images GalleryImage[] */
 /* @var $tab string */
 /* @var $isOwner bool */
+/* @var $canManageContent bool */
 /* @var $canOperate bool */
 /* @var $canContribute bool */
+/* @var $contributors \humhub\modules\gallery_plus\models\GalleryContributor[] */
+/* @var $availableContributorOptions array<int, string> */
 /* @var $boardEnabled bool */
 /* @var $imageCount int */
 /* @var $hasCover bool */
@@ -30,15 +33,16 @@ $viewUrl = $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id
 
 $tabs = ['photos' => Yii::t('GalleryPlusModule.base', 'Photos')];
 
-if ($isOwner) {
+if ($canManageContent) {
     $tabs['informations'] = Yii::t('GalleryPlusModule.base', 'Informations');
+    $tabs['contributors'] = Yii::t('GalleryPlusModule.base', 'Contributeurs');
 }
 
 if ($canOperate && $boardEnabled) {
     $tabs['board'] = Yii::t('GalleryPlusModule.base', 'Planche');
 }
 
-if ($isOwner) {
+if ($canManageContent) {
     $tabs['publication'] = Yii::t('GalleryPlusModule.base', 'Publication');
     $tabs['danger'] = Yii::t('GalleryPlusModule.base', 'Suppression');
 }
@@ -49,10 +53,10 @@ $statusVariant = $visibility === Gallery::VISIBILITY_DRAFT
     : ($visibility === Gallery::VISIBILITY_PUBLIC ? 'public' : 'members');
 $roleLabel = $isOwner
     ? Yii::t('GalleryPlusModule.base', 'Propriétaire')
-    : ($canOperate
+    : (($canManageContent || $canOperate)
         ? Yii::t('GalleryPlusModule.base', 'Administrateur')
         : Yii::t('GalleryPlusModule.base', 'Contributeur'));
-$roleVariant = $isOwner ? 'owner' : ($canOperate ? 'admin' : 'contributor');
+$roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin' : 'contributor');
 ?>
 
 <div class="gallery-plus-manage">
@@ -107,10 +111,19 @@ $roleVariant = $isOwner ? 'owner' : ($canOperate ? 'admin' : 'contributor');
                 'csrf' => $csrf,
                 'csrfParam' => $csrfParam,
             ]) ?>
-        <?php elseif ($tab === 'informations' && $isOwner): ?>
+        <?php elseif ($tab === 'informations' && $canManageContent): ?>
             <?= $this->render('_manage-informations', [
                 'gallery' => $gallery,
                 'space' => $space,
+            ]) ?>
+        <?php elseif ($tab === 'contributors' && $canManageContent): ?>
+            <?= $this->render('_manage-contributors', [
+                'gallery' => $gallery,
+                'space' => $space,
+                'contributors' => $contributors,
+                'availableContributorOptions' => $availableContributorOptions,
+                'csrf' => $csrf,
+                'csrfParam' => $csrfParam,
             ]) ?>
         <?php elseif ($tab === 'board' && $canOperate && $boardEnabled): ?>
             <?= $this->render('_manage-board', [
@@ -118,7 +131,7 @@ $roleVariant = $isOwner ? 'owner' : ($canOperate ? 'admin' : 'contributor');
                 'space' => $space,
                 'boardData' => $boardData,
             ]) ?>
-        <?php elseif ($tab === 'publication' && $isOwner): ?>
+        <?php elseif ($tab === 'publication' && $canManageContent): ?>
             <?= $this->render('_manage-publication', [
                 'gallery' => $gallery,
                 'space' => $space,
@@ -127,7 +140,7 @@ $roleVariant = $isOwner ? 'owner' : ($canOperate ? 'admin' : 'contributor');
                 'csrf' => $csrf,
                 'csrfParam' => $csrfParam,
             ]) ?>
-        <?php elseif ($tab === 'danger' && $isOwner): ?>
+        <?php elseif ($tab === 'danger' && $canManageContent): ?>
             <?= $this->render('_manage-danger', [
                 'gallery' => $gallery,
                 'space' => $space,

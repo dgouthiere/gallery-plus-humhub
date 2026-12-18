@@ -6,7 +6,6 @@ use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
 use humhub\modules\gallery_plus\Module;
-use humhub\modules\gallery_plus\permissions\ContributeGallery;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\gallery_plus\widgets\GalleryWallEntry;
@@ -486,6 +485,8 @@ class Gallery extends ContentActiveRecord
 
     public function afterDelete()
     {
+        GalleryContributor::deleteAll(['gallery_id' => $this->id]);
+
         foreach (GalleryImage::find()->where(['gallery_id' => $this->id])->all() as $image) {
             $image->delete();
         }
@@ -605,11 +606,25 @@ class Gallery extends ContentActiveRecord
     }
 
     /**
-     * Content ownership: title, description, tags, publication and deletion.
+     * Content ownership and administration: title, description, tags,
+     * publication, contributors and deletion.
      */
     public function canManageContent($user = null): bool
     {
-        return $this->isOwner($user);
+        $user = UserHelper::getUserByParam($user);
+        $space = $this->getSpace();
+
+        if ($space === null || $user === null) {
+            return false;
+        }
+
+        if ($this->isOwner($user)) {
+            return true;
+        }
+
+        return $user->isSystemAdmin()
+            || $space->isAdmin($user)
+            || $this->canManageAllGalleries($user);
     }
 
     public function isOwner($user = null): bool
@@ -617,11 +632,20 @@ class Gallery extends ContentActiveRecord
         $user = UserHelper::getUserByParam($user);
         $space = $this->getSpace();
 
-        if ($space === null || $user === null || (int)$this->created_by !== (int)$user->id) {
+        return $space !== null
+            && $user !== null
+            && (int)$this->created_by === (int)$user->id;
+    }
+
+    public function isContributor($user = null): bool
+    {
+        $user = UserHelper::getUserByParam($user);
+
+        if ($user === null || $this->isNewRecord) {
             return false;
         }
 
-        return $space->getPermissionManager($user)->can(new CreateGallery());
+        return GalleryContributor::isContributor((int)$this->id, (int)$user->id);
     }
 
     public function canPublish($user = null): bool
@@ -639,7 +663,7 @@ class Gallery extends ContentActiveRecord
         $user = UserHelper::getUserByParam($user);
         $space = $this->getSpace();
 
-        if ($space === null || $user === null || !$this->canView($user)) {
+        if ($space === null || $user === null) {
             return false;
         }
 
@@ -647,7 +671,11 @@ class Gallery extends ContentActiveRecord
             return true;
         }
 
-        return $space->getPermissionManager($user)->can(new ContributeGallery());
+        $membership = $space->getMembership((int)$user->id);
+
+        return $membership !== null
+            && $membership->isMember()
+            && $this->isContributor($user);
     }
 
     public function canManageAllGalleries($user = null): bool

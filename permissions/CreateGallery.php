@@ -13,6 +13,7 @@ class CreateGallery extends BasePermission
     protected $defaultAllowedGroups = [
         Space::USERGROUP_OWNER,
         Space::USERGROUP_ADMIN,
+        Space::USERGROUP_MEMBER,
     ];
 
     protected $fixedGroups = [

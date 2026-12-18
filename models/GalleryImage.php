@@ -334,22 +334,21 @@ class GalleryImage extends ContentActiveRecord
         $gallery = $gallery ?? $this->gallery;
         $space = $gallery !== null ? $gallery->getSpace() : null;
 
-        if ($user === null || $gallery === null || $space === null || !$gallery->canView($user)) {
+        if ($user === null || $gallery === null || $space === null) {
             return false;
         }
 
-        if ($user->isSystemAdmin() || (int)$this->created_by === (int)$user->id) {
+        if ($gallery->canManageContent($user)) {
             return true;
         }
 
-        return $gallery->canManageContent($user);
+        return $gallery->canContribute($user)
+            && (int)$this->created_by === (int)$user->id;
     }
 
     public function canDeleteImage($user = null, ?Gallery $gallery = null): bool
     {
-        $gallery = $gallery ?? $this->gallery;
-
-        return $gallery !== null && $gallery->canManageContent($user);
+        return $this->canEditImage($user, $gallery);
     }
 
     public function canManageTags($user = null, ?Gallery $gallery = null): bool
@@ -359,16 +358,7 @@ class GalleryImage extends ContentActiveRecord
 
     public function canManageAuthor($user = null, ?Gallery $gallery = null): bool
     {
-        $user = UserHelper::getUserByParam($user);
-        $gallery = $gallery ?? $this->gallery;
-        $space = $gallery !== null ? $gallery->getSpace() : null;
-
-        if ($user === null || $gallery === null || $space === null || !$gallery->canView($user)) {
-            return false;
-        }
-
-        return $user->isSystemAdmin()
-            || $gallery->canManageContent($user);
+        return $this->canEditImage($user, $gallery);
     }
 
     /**

@@ -104,6 +104,31 @@
     var pendingConfirm = null;
 
     function runConfirmedAction(target) {
+        var postUrl = target.getAttribute('data-gp-post-url');
+
+        if (postUrl) {
+            var postForm = document.createElement('form');
+            postForm.method = 'post';
+            postForm.action = postUrl;
+            postForm.style.display = 'none';
+
+            var csrfName = target.getAttribute('data-gp-post-csrf-name') || '_csrf';
+            var csrf = target.getAttribute('data-gp-post-csrf') || '';
+
+            if (csrf !== '') {
+                var csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = csrfName;
+                csrfInput.value = csrf;
+                postForm.appendChild(csrfInput);
+            }
+
+            document.body.appendChild(postForm);
+            postForm.submit();
+
+            return;
+        }
+
         var form = target.closest('form');
 
         if (form) {
@@ -189,11 +214,12 @@
 
         var message = target.getAttribute('data-gp-confirm');
         var form = target.closest('form');
-        var title = form ? form.getAttribute('data-gp-confirm-title') : null;
+        var metaSource = form || target;
+        var title = metaSource.getAttribute('data-gp-confirm-title');
         var confirmText = (target.textContent || '').replace(/\s+/g, ' ').trim();
-        var cancelText = form ? form.getAttribute('data-gp-confirm-cancel') : null;
-        var imageName = form ? form.getAttribute('data-gp-confirm-image') : null;
-        var thumbUrl = form ? form.getAttribute('data-gp-confirm-thumb') : null;
+        var cancelText = metaSource.getAttribute('data-gp-confirm-cancel');
+        var imageName = metaSource.getAttribute('data-gp-confirm-image');
+        var thumbUrl = metaSource.getAttribute('data-gp-confirm-thumb');
 
         closeDropdown(target);
 

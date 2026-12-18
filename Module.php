@@ -4,7 +4,6 @@ namespace humhub\modules\gallery_plus;
 
 use humhub\modules\content\components\ContentContainerActiveRecord;
 use humhub\modules\content\components\ContentContainerModule;
-use humhub\modules\gallery_plus\permissions\ContributeGallery;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
@@ -100,7 +99,6 @@ class Module extends ContentContainerModule
         return [
             new CreateGallery(['contentContainer' => $contentContainer]),
             new ManageAllGalleries(['contentContainer' => $contentContainer]),
-            new ContributeGallery(['contentContainer' => $contentContainer]),
         ];
     }
 }
