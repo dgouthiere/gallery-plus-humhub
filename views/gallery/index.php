@@ -164,23 +164,7 @@ if (!empty($memberOptions)) {
     );
 }
 
-$displayBlocks = [
-    GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Tri'),
-        SortFilter::widget([
-            'name' => 'GallerySearch[sort]',
-            'value' => $search->sort,
-            'options' => $sortOptions,
-        ]),
-    ),
-    GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Regrouper par'),
-        SortFilter::widget([
-            'name' => 'GallerySearch[group]',
-            'value' => $search->group,
-            'options' => $groupOptions,
-        ]),
-    ),
+$appearanceBlocks = [
     GalleryFilterHelper::block(
         Yii::t('GalleryPlusModule.base', 'Couleur'),
         TypeFilter::widget([
@@ -196,9 +180,6 @@ $displayBlocks = [
             'id' => 'gallery-image-color-mode-list',
         ]),
     ),
-];
-
-$periodBlocks = [
     GalleryFilterHelper::dateRange(
         'GallerySearch[dateFrom]',
         'GallerySearch[dateTo]',
@@ -206,6 +187,25 @@ $periodBlocks = [
         (string)$search->dateTo,
         'gallery-search-date-from',
         'gallery-search-date-to',
+    ),
+];
+
+$sortingBlocks = [
+    GalleryFilterHelper::block(
+        Yii::t('GalleryPlusModule.base', 'Tri'),
+        SortFilter::widget([
+            'name' => 'GallerySearch[sort]',
+            'value' => $search->sort,
+            'options' => $sortOptions,
+        ]),
+    ),
+    GalleryFilterHelper::block(
+        Yii::t('GalleryPlusModule.base', 'Regrouper par'),
+        SortFilter::widget([
+            'name' => 'GallerySearch[group]',
+            'value' => $search->group,
+            'options' => $groupOptions,
+        ]),
     ),
 ];
 ?>
@@ -230,7 +230,7 @@ $periodBlocks = [
         'activeFilterCount' => $activeFilterCount,
         'activeFilterLabel' => $activeFilterLabel,
         'filterBodyId' => 'gallery-plus-filter-body',
-        'panels' => [$searchBlocks, $taxonomyBlocks, $displayBlocks, $periodBlocks],
+        'panels' => [$searchBlocks, $taxonomyBlocks, $appearanceBlocks, $sortingBlocks],
         'hiddenInputs' => $search->mine ? ['GallerySearch[mine]' => '1'] : [],
         'headerExtra' => $this->render('_filter-view-toggle'),
     ]) ?>

@@ -178,27 +178,10 @@ if (!empty($memberOptions)) {
     );
 }
 
-$displayBlocks = [
-    GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Tri'),
-        SortFilter::widget([
-            'name' => 'GalleryImageSearch[sort]',
-            'value' => $search->sort,
-            'options' => $sortOptions,
-        ]),
-    ),
-    GalleryFilterHelper::block(
-        Yii::t('GalleryPlusModule.base', 'Regrouper par'),
-        SortFilter::widget([
-            'name' => 'GalleryImageSearch[group]',
-            'value' => $search->group,
-            'options' => $groupOptions,
-        ]),
-    ),
-];
+$appearanceBlocks = [];
 
 if ($search->source !== 'feed') {
-    $displayBlocks[] = GalleryFilterHelper::block(
+    $appearanceBlocks[] = GalleryFilterHelper::block(
         Yii::t('GalleryPlusModule.base', 'Couleur'),
         TypeFilter::widget([
             'name' => 'GalleryImageSearch[colorMode]',
@@ -228,7 +211,7 @@ if ($search->hasComments) {
     $selectedInteractions[] = 2;
 }
 
-$displayBlocks[] = GalleryFilterHelper::block(
+$appearanceBlocks[] = GalleryFilterHelper::block(
     Yii::t('GalleryPlusModule.base', 'Interactions'),
     MemberFilter::widget([
         'name' => 'GalleryImageSearch[hasLikes]',
@@ -244,14 +227,31 @@ $displayBlocks[] = GalleryFilterHelper::block(
     ]),
 );
 
-$periodBlocks = [
-    GalleryFilterHelper::dateRange(
-        'GalleryImageSearch[dateFrom]',
-        'GalleryImageSearch[dateTo]',
-        (string)$search->dateFrom,
-        (string)$search->dateTo,
-        'gallery-image-created-from',
-        'gallery-image-created-to',
+$appearanceBlocks[] = GalleryFilterHelper::dateRange(
+    'GalleryImageSearch[dateFrom]',
+    'GalleryImageSearch[dateTo]',
+    (string)$search->dateFrom,
+    (string)$search->dateTo,
+    'gallery-image-created-from',
+    'gallery-image-created-to',
+);
+
+$sortingBlocks = [
+    GalleryFilterHelper::block(
+        Yii::t('GalleryPlusModule.base', 'Tri'),
+        SortFilter::widget([
+            'name' => 'GalleryImageSearch[sort]',
+            'value' => $search->sort,
+            'options' => $sortOptions,
+        ]),
+    ),
+    GalleryFilterHelper::block(
+        Yii::t('GalleryPlusModule.base', 'Regrouper par'),
+        SortFilter::widget([
+            'name' => 'GalleryImageSearch[group]',
+            'value' => $search->group,
+            'options' => $groupOptions,
+        ]),
     ),
 ];
 ?>
@@ -264,6 +264,6 @@ $periodBlocks = [
     'activeFilterLabel' => $activeFilterLabel,
     'filterBodyId' => $filterBodyId,
     'formClass' => 'gallery-plus-view__filters',
-    'panels' => [$searchBlocks, $taxonomyBlocks, $displayBlocks, $periodBlocks],
+    'panels' => [$searchBlocks, $taxonomyBlocks, $appearanceBlocks, $sortingBlocks],
     'hiddenInputs' => $galleryId !== null ? ['id' => (string)$galleryId] : [],
 ]) ?>
