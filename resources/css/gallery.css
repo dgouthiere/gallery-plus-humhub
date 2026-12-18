@@ -1856,6 +1856,10 @@ body.gp-grid-is-dragging * {
     max-width: 280px;
 }
 
+.gp-gallery-project-field {
+    max-width: 280px;
+}
+
 .gallery-plus-compact-field ~ .select2-container .select2-selection--single {
     height: 34px;
     min-height: 34px;

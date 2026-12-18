@@ -24,6 +24,7 @@ use yii\db\Query;
  * @property int $publish_to_stream
  * @property string|null $board_layout
  * @property int $sort_order
+ * @property int|null $project_id
  * @property string|null $created_at
  * @property string|null $updated_at
  * @property int|null $created_by
@@ -117,7 +118,8 @@ class Gallery extends ContentActiveRecord
             [['title'], 'required'],
             [['title'], 'string', 'max' => 255],
             [['description'], 'string'],
-            [['cover_image_id', 'sort_order'], 'integer'],
+            [['cover_image_id', 'sort_order', 'project_id'], 'integer'],
+            [['project_id'], 'validateProject'],
             [['visibility'], 'integer'],
             [['publish_to_stream'], 'boolean'],
             [['visibility'], 'in', 'range' => array_keys(self::getVisibilityOptions())],
@@ -129,6 +131,55 @@ class Gallery extends ContentActiveRecord
             $imageUploadRule,
             [['imageUploads'], 'validateImageCount', 'skipOnEmpty' => false],
         ];
+    }
+
+    public function validateProject($attribute, $params)
+    {
+        $value = $this->$attribute;
+
+        if ($value === null || $value === '' || (int)$value <= 0) {
+            $this->$attribute = null;
+
+            return;
+        }
+
+        $space = $this->getSpace();
+
+        if ($space === null) {
+            $this->addError(
+                $attribute,
+                Yii::t('GalleryPlusModule.base', 'Le projet sélectionné est invalide.'),
+            );
+
+            return;
+        }
+
+        $project = GalleryProject::find()
+            ->where([
+                'id' => (int)$value,
+                'contentcontainer_id' => GalleryProject::contentContainerId($space),
+            ])
+            ->one();
+
+        if ($project === null) {
+            $this->addError(
+                $attribute,
+                Yii::t('GalleryPlusModule.base', 'Le projet sélectionné est invalide.'),
+            );
+
+            return;
+        }
+
+        if ($this->isNewRecord && !$project->isActive()) {
+            $this->addError(
+                $attribute,
+                Yii::t('GalleryPlusModule.base', 'Le projet sélectionné est supprimé.'),
+            );
+
+            return;
+        }
+
+        $this->$attribute = (int)$project->id;
     }
 
     public function validateImageCount($attribute, $params)
@@ -437,6 +488,10 @@ class Gallery extends ContentActiveRecord
 
     public function beforeSave($insert)
     {
+        $this->project_id = $this->project_id !== null && (int)$this->project_id > 0
+            ? (int)$this->project_id
+            : null;
+
         // A title is always stored as a single-line value.
         $this->title = trim(preg_replace('/\s+/u', ' ', (string)$this->title));
 
@@ -709,6 +764,11 @@ class Gallery extends ContentActiveRecord
         $container = $this->content->container;
 
         return $container instanceof Space ? $container : null;
+    }
+
+    public function getProject()
+    {
+        return $this->hasOne(GalleryProject::class, ['id' => 'project_id']);
     }
 
     public function getUrl(bool $scheme = false): string

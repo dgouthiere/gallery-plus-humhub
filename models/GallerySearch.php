@@ -29,6 +29,9 @@ class GallerySearch extends Model
     /** @var array<int, int|string> Selected keyword tag IDs */
     public $keywordTagIds = [];
 
+    /** @var int|string|null Selected project ID */
+    public $projectId;
+
     /** @var string all|color|bw */
     public $colorMode = 'all';
 
@@ -50,6 +53,7 @@ class GallerySearch extends Model
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['keywordTagIds'], 'safe'],
+            [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['mine'], 'boolean'],
             [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
@@ -66,6 +70,7 @@ class GallerySearch extends Model
             || !empty($this->normalizedMemberIds())
             || !empty($this->normalizedGenreTagIds())
             || !empty($this->normalizedKeywordTagIds())
+            || $this->normalizedProjectId() > 0
             || $this->colorMode !== 'all'
             || (bool)$this->mine;
     }
@@ -104,6 +109,11 @@ class GallerySearch extends Model
 
         if ($this->mine && $user !== null) {
             $query->andWhere(['gallery_plus_gallery.created_by' => $user->id]);
+        }
+
+        $projectId = $this->normalizedProjectId();
+        if ($projectId > 0) {
+            $query->andWhere(['gallery_plus_gallery.project_id' => $projectId]);
         }
 
         if ($this->keyword !== null && trim($this->keyword) !== '') {
@@ -289,6 +299,13 @@ class GallerySearch extends Model
     public function normalizedKeywordTagIds(): array
     {
         return $this->normalizeIds($this->keywordTagIds);
+    }
+
+    public function normalizedProjectId(): int
+    {
+        $id = (int)$this->projectId;
+
+        return $id > 0 ? $id : 0;
     }
 
     /**

@@ -35,6 +35,9 @@ class GalleryImageSearch extends Model
     /** @var array<int, int|string> Selected keyword tag IDs */
     public $keywordTagIds = [];
 
+    /** @var int|string|null Selected project ID */
+    public $projectId;
+
     /** @var string all|feed|gallery */
     public $source = 'all';
 
@@ -56,6 +59,7 @@ class GalleryImageSearch extends Model
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['keywordTagIds'], 'safe'],
+            [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['source'], 'in', 'range' => ['all', 'feed', 'gallery']],
             [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
@@ -78,7 +82,8 @@ class GalleryImageSearch extends Model
             || (!$feedOnly && $this->colorMode !== 'all')
             || !empty($this->normalizedMemberIds())
             || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
-            || (!$feedOnly && !empty($this->normalizedKeywordTagIds()));
+            || (!$feedOnly && !empty($this->normalizedKeywordTagIds()))
+            || (!$feedOnly && $this->normalizedProjectId() > 0);
     }
 
     public function buildQuery(Gallery $gallery, bool $applyMemberFilter = true)
@@ -245,7 +250,8 @@ class GalleryImageSearch extends Model
         if ($this->source !== 'feed'
             && ($this->colorMode !== 'all'
                 || !empty($this->normalizedGenreTagIds())
-                || !empty($this->normalizedKeywordTagIds()))) {
+                || !empty($this->normalizedKeywordTagIds())
+                || $this->normalizedProjectId() > 0)) {
             return null;
         }
 
@@ -338,7 +344,8 @@ class GalleryImageSearch extends Model
         if ($this->source !== 'feed'
             && ($this->colorMode !== 'all'
                 || !empty($this->normalizedGenreTagIds())
-                || !empty($this->normalizedKeywordTagIds()))) {
+                || !empty($this->normalizedKeywordTagIds())
+                || $this->normalizedProjectId() > 0)) {
             return null;
         }
 
@@ -615,6 +622,18 @@ class GalleryImageSearch extends Model
             $query->andWhere(['exists', $this->tagExistsQuery($keywordTagIds, 'keyword')]);
         }
 
+        $projectId = $this->normalizedProjectId();
+        if ($projectId > 0) {
+            $query->andWhere([
+                'exists',
+                (new Query())
+                    ->select('gp_project.id')
+                    ->from(['gp_project' => Gallery::tableName()])
+                    ->where('gp_project.id = gallery_plus_image.gallery_id')
+                    ->andWhere(['gp_project.project_id' => $projectId]),
+            ]);
+        }
+
         if ($this->colorMode === 'bw') {
             $query->andWhere(['gallery_plus_image.is_black_white' => 1]);
         } elseif ($this->colorMode === 'color') {
@@ -659,6 +678,13 @@ class GalleryImageSearch extends Model
     public function normalizedKeywordTagIds(): array
     {
         return $this->normalizeIds($this->keywordTagIds);
+    }
+
+    public function normalizedProjectId(): int
+    {
+        $id = (int)$this->projectId;
+
+        return $id > 0 ? $id : 0;
     }
 
     /**

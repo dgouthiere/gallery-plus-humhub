@@ -19,6 +19,7 @@ use humhub\modules\gallery_plus\models\GalleryContributor;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryImageSearch;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
+use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\gallery_plus\models\GallerySearch;
 use humhub\modules\gallery_plus\widgets\GalleryGrid;
 use humhub\modules\gallery_plus\widgets\GalleryImageItems;
@@ -73,6 +74,7 @@ class GalleryController extends ContentContainerController
             'memberOptions' => $memberOptions,
             'genreTagOptions' => $genreTagOptions,
             'keywordTagOptions' => $keywordTagOptions,
+            'projectOptions' => GalleryProject::getOptionsForSpace($space, true),
         ]);
     }
 
@@ -1124,6 +1126,7 @@ class GalleryController extends ContentContainerController
 
     public function actionView($id)
     {
+        $space = $this->contentContainer;
         $gallery = $this->findGallery((int)$id);
 
         if (!$gallery->canView()) {
@@ -1162,6 +1165,7 @@ class GalleryController extends ContentContainerController
             'selectedMemberIds' => $selectedMemberIds,
             'genreTagOptions' => GalleryImageTag::getOptions('genre'),
             'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
+            'projectOptions' => GalleryProject::getOptionsForSpace($space, true),
             'csrf' => Yii::$app->request->csrfToken,
             'csrfParam' => Yii::$app->request->csrfParam,
         ]);
@@ -1197,6 +1201,7 @@ class GalleryController extends ContentContainerController
             'memberOptions' => $this->imageMemberOptions($galleryIds, $space),
             'genreTagOptions' => GalleryImageTag::getOptions('genre'),
             'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
+            'projectOptions' => GalleryProject::getOptionsForSpace($space, true),
             'filtered' => $search->hasFilters(),
             'hasMore' => $hasMore,
             'nextOffset' => count($rows),

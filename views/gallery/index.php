@@ -18,6 +18,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $memberOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
 /* @var $keywordTagOptions array<int, string> */
+/* @var $projectOptions array<int, string> */
 
 GalleryAsset::register($this);
 
@@ -26,6 +27,7 @@ $selectedStatuses = array_map('intval', (array)$search->statuses);
 $selectedMemberIds = $search->normalizedMemberIds();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
+$selectedProjectId = $search->normalizedProjectId();
 
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
@@ -62,6 +64,9 @@ $activeFilterCount += count($selectedStatuses);
 $activeFilterCount += count($selectedMemberIds);
 $activeFilterCount += count($selectedGenreTagIds);
 $activeFilterCount += count($selectedKeywordTagIds);
+if ($selectedProjectId > 0) {
+    $activeFilterCount++;
+}
 if ($search->colorMode !== 'all') {
     $activeFilterCount++;
 }
@@ -156,6 +161,20 @@ $filterOpen = $filtered || $search->group !== 'none' || $search->sort !== 'creat
                                 'placeholder' => Yii::t('GalleryPlusModule.base', 'Rechercher une galerie…'),
                                 'aria-label' => Yii::t('GalleryPlusModule.base', 'Rechercher une galerie'),
                             ]) ?>
+                        </div>
+
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Projet') ?></strong>
+                            <?= Html::dropDownList(
+                                'GallerySearch[projectId]',
+                                $selectedProjectId > 0 ? (string)$selectedProjectId : '',
+                                $projectOptions,
+                                [
+                                    'class' => 'form-select form-select-sm',
+                                    'prompt' => Yii::t('GalleryPlusModule.base', 'Tous les projets'),
+                                    'aria-label' => Yii::t('GalleryPlusModule.base', 'Projet'),
+                                ],
+                            ) ?>
                         </div>
 
                         <?php if (!Yii::$app->user->isGuest): ?>

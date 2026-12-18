@@ -10,6 +10,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $memberOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
 /* @var $keywordTagOptions array<int, string> */
+/* @var $projectOptions array<int, string> */
 /* @var $filtered bool */
 /* @var $actionUrl string */
 /* @var $resetUrl string */
@@ -20,6 +21,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
+$selectedProjectId = $search->normalizedProjectId();
 $selectedMemberIds = $search->normalizedMemberIds();
 $sortOptions = [
     'created_desc' => Yii::t('GalleryPlusModule.base', 'Plus récentes d’abord'),
@@ -75,6 +77,10 @@ $activeFilterCount += count($selectedMemberIds);
 if ($search->source !== 'feed') {
     $activeFilterCount += count($selectedGenreTagIds);
     $activeFilterCount += count($selectedKeywordTagIds);
+
+    if ($selectedProjectId > 0) {
+        $activeFilterCount++;
+    }
 
     if ($search->colorMode !== 'all') {
         $activeFilterCount++;
@@ -184,6 +190,22 @@ $activeFilterLabel = $activeFilterCount > 1
                 </div>
 
                 <div class="filter-panel col">
+                    <?php if ($search->source !== 'feed'): ?>
+                        <div class="filter-block">
+                            <strong><?= Yii::t('GalleryPlusModule.base', 'Projet') ?></strong>
+                            <?= Html::dropDownList(
+                                'GalleryImageSearch[projectId]',
+                                $selectedProjectId > 0 ? (string)$selectedProjectId : '',
+                                $projectOptions,
+                                [
+                                    'class' => 'form-select form-select-sm',
+                                    'prompt' => Yii::t('GalleryPlusModule.base', 'Tous les projets'),
+                                    'aria-label' => Yii::t('GalleryPlusModule.base', 'Projet'),
+                                ],
+                            ) ?>
+                        </div>
+                    <?php endif; ?>
+
                     <?php if (!empty($genreTagOptions) && $search->source !== 'feed'): ?>
                         <div class="filter-block">
                             <strong><?= Yii::t('GalleryPlusModule.base', 'Genres') ?></strong>

@@ -3,6 +3,7 @@
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
+use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\widgets\ImageDropZone;
 use humhub\widgets\form\ActiveForm;
@@ -24,6 +25,7 @@ $canManageCreator = $canManageUploadAuthor && !empty($uploadAuthorOptions);
 
 $selectedUploadAuthor = (int)($model->authorId ?: ($currentUser !== null ? $currentUser->id : 0));
 $selectedGalleryCreator = (int)($model->creatorId ?: ($model->created_by ?: ($currentUser !== null ? $currentUser->id : 0)));
+$projectOptions = GalleryProject::getOptionsForSpace($space, !$model->isNewRecord);
 
 $coverImage = $model->getDisplayedCoverImage();
 $coverImageId = $coverImage !== null ? (string)$coverImage->id : '';
@@ -106,6 +108,22 @@ if ($modalForm !== null) {
         'maxlength' => 255,
         'class' => 'form-control gallery-plus-compact-field',
     ]) ?>
+</div>
+
+<div class="mb-3 gp-gallery-project-field">
+    <label class="form-label" for="gallery-plus-project">
+        <?= Yii::t('GalleryPlusModule.base', 'Projet') ?>
+    </label>
+    <?= Html::activeDropDownList($model, 'project_id', $projectOptions, [
+        'id' => 'gallery-plus-project',
+        'class' => 'form-select gallery-plus-compact-field',
+        'prompt' => Yii::t('GalleryPlusModule.base', 'Aucun projet'),
+    ]) ?>
+    <?php if ($model->isNewRecord && empty($projectOptions)): ?>
+        <div class="form-text">
+            <?= Yii::t('GalleryPlusModule.base', 'Aucun projet actif n’est disponible dans cet espace.') ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php if ($canManageCreator): ?>

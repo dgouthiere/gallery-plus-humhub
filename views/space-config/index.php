@@ -11,6 +11,7 @@ use humhub\widgets\form\ActiveForm;
 $returnUrl = $space->createUrl('/gallery_plus/gallery');
 ?>
 <div class="panel panel-default">
+    <?= $this->render('_tabs', ['space' => $space]) ?>
     <div class="panel-heading">
         <?= Yii::t('GalleryPlusModule.base', '<strong>GalleryPlus</strong> : réglages de l’espace') ?>
     </div>
