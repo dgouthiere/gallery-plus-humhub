@@ -91,6 +91,7 @@
         initGallerySort();
         initCommentCounts();
         initMemberFilters();
+        initTypeFilters();
         initImageTagForms();
         initBulkTagSelection();
         initGalleryEditModal();
@@ -165,6 +166,45 @@
                 }
             };
 
+            var pendingSubmit = false;
+            var submitTimer = 0;
+
+            var hasOpenFilterDropdown = function () {
+                return Array.prototype.some.call(
+                    form.querySelectorAll('.dropdown'),
+                    function (dropdown) {
+                        var menu = dropdown.querySelector('.dropdown-menu');
+
+                        return !!(menu && menu.classList.contains('show'));
+                    }
+                );
+            };
+
+            // Wait for a potential next filter dropdown to open before
+            // submitting, so choices made in several dropdowns can be combined
+            // in a single request without a reload in between.
+            var schedulePendingSubmit = function () {
+                if (submitTimer) {
+                    window.clearTimeout(submitTimer);
+                    submitTimer = 0;
+                }
+
+                if (!pendingSubmit) {
+                    return;
+                }
+
+                submitTimer = window.setTimeout(function () {
+                    submitTimer = 0;
+
+                    if (!pendingSubmit || hasOpenFilterDropdown()) {
+                        return;
+                    }
+
+                    pendingSubmit = false;
+                    submit();
+                }, 0);
+            };
+
             var handleFilterChange = function (target) {
                 if (!target || target.matches('[data-gp-sort-option]')) {
                     return;
@@ -197,13 +237,22 @@
             }
 
             form.querySelectorAll('.dropdown').forEach(function (dropdown) {
+                dropdown.addEventListener('show.bs.dropdown', function () {
+                    if (submitTimer) {
+                        window.clearTimeout(submitTimer);
+                        submitTimer = 0;
+                    }
+                });
+
                 dropdown.addEventListener('hidden.bs.dropdown', function () {
-                    if (dropdown.dataset.gpFilterDirty !== '1') {
-                        return;
+                    if (dropdown.dataset.gpFilterDirty === '1') {
+                        delete dropdown.dataset.gpFilterDirty;
+                        pendingSubmit = true;
                     }
 
-                    delete dropdown.dataset.gpFilterDirty;
-                    submit();
+                    if (pendingSubmit) {
+                        schedulePendingSubmit();
+                    }
                 });
             });
 
@@ -564,6 +613,53 @@
 
             boxes.forEach(function (box) {
                 box.addEventListener('change', update);
+            });
+
+            update();
+        });
+    }
+
+    function initTypeFilters() {
+        document.querySelectorAll('[data-gp-type-filter]').forEach(function (filter) {
+            if (filter.dataset.gpTypeFilterInitialized === '1') {
+                return;
+            }
+
+            filter.dataset.gpTypeFilterInitialized = '1';
+
+            var button = filter.querySelector('.dropdown-toggle');
+            var buttonLabel = button ? button.querySelector('span:not(.gp-type-icon)') : null;
+            var baseLabel = filter.getAttribute('data-gp-type-filter-label') || '';
+            var radios = Array.prototype.slice.call(
+                filter.querySelectorAll('input[type="radio"]')
+            );
+
+            var update = function () {
+                var selected = radios.find(function (radio) {
+                    return radio.checked;
+                });
+
+                if (!selected) {
+                    return;
+                }
+
+                var option = selected.closest('.gp-member-filter__option');
+                var optionLabel = option ? option.querySelector('span') : null;
+                var text = optionLabel ? optionLabel.textContent.trim() : selected.value;
+
+                if (buttonLabel) {
+                    buttonLabel.textContent = text;
+                }
+
+                if (button) {
+                    var ariaLabel = baseLabel + (text !== '' ? ' : ' + text : '');
+                    button.setAttribute('aria-label', ariaLabel);
+                    button.title = ariaLabel;
+                }
+            };
+
+            radios.forEach(function (radio) {
+                radio.addEventListener('change', update);
             });
 
             update();

@@ -16,6 +16,8 @@ $buttonLabel = !empty($showSelected) && $selectedLabel !== '' ? $selectedLabel :
 <div
     class="dropdown gp-member-filter gp-type-filter"
     id="<?= Html::encode($id) ?>"
+    data-gp-type-filter
+    data-gp-type-filter-label="<?= Html::encode($label) ?>"
 >
     <button
         type="button"
