@@ -43,6 +43,8 @@ if ($viewer) {
     $attributes['data-gp-viewer-close-label'] = Yii::t('GalleryPlusModule.base', 'Fermer le visualisateur');
     $attributes['data-gp-viewer-dialog-label'] = Yii::t('GalleryPlusModule.base', 'Visualiseur d’images');
     $attributes['data-gp-viewer-open-label'] = Yii::t('GalleryPlusModule.base', 'Voir la photo');
+    $attributes['data-gp-viewer-exif-label'] = Yii::t('GalleryPlusModule.base', 'Données EXIF');
+    $attributes['data-gp-viewer-exif-title'] = Yii::t('GalleryPlusModule.base', 'Afficher les données EXIF');
 }
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>

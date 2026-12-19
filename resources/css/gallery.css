@@ -2496,6 +2496,72 @@ body.gp-viewer-open {
     cursor: grabbing;
 }
 
+.gp-viewer__corner {
+    position: absolute;
+    z-index: 4;
+    width: 64px;
+    height: 64px;
+}
+
+.gp-viewer__corner[hidden] {
+    display: none;
+}
+
+.gp-viewer__exif {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    text-decoration: none;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.gp-viewer__corner:hover .gp-viewer__exif,
+.gp-viewer__corner:focus-within .gp-viewer__exif,
+.gp-viewer__exif:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.gp-viewer__exif:hover,
+.gp-viewer__exif:focus-visible {
+    background: rgba(0, 0, 0, 0.78);
+    color: #fff;
+    text-decoration: none;
+}
+
+.gp-viewer__exif:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.85);
+    outline-offset: 1px;
+}
+
+@media (hover: none) {
+    .gp-viewer__exif {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+body.gp-viewer-open .modal {
+    z-index: 3100 !important;
+}
+
+body.gp-viewer-open .modal-backdrop {
+    z-index: 3090 !important;
+}
+
 .gp-viewer__close {
     position: absolute;
     top: 16px;

@@ -113,6 +113,7 @@ class GalleryImageItems
                     $entry['content'],
                     $entry['post'] ?? null,
                     $entry['comment'] ?? null,
+                    $space,
                 );
             } else {
                 $item = null;
@@ -274,6 +275,7 @@ class GalleryImageItems
         Content $content,
         ?Post $post,
         ?Comment $comment,
+        Space $space,
     ): ?array {
         $preview = new PreviewImage();
 
@@ -327,6 +329,7 @@ class GalleryImageItems
             'imageUrl' => $preview->getUrl(),
             'viewerUrl' => $file->getUrl(),
             'viewerFullUrl' => $file->getUrl(),
+            'exifUrl' => $space->createUrl('/gallery_plus/gallery/file-exif', ['id' => (int)$file->id]),
             'ratio' => self::streamFileRatio($file),
             'alt' => $fileName,
             'meta' => $meta,
@@ -478,6 +481,7 @@ class GalleryImageItems
             'imageUrl' => $image->getThumbUrl(800),
             'viewerUrl' => $image->getThumbUrl(1600),
             'viewerFullUrl' => $image->getFullUrl(),
+            'exifUrl' => $exifUrl,
             'ratio' => $image->getRatio(),
             'alt' => $displayName,
             'data' => $isCover ? ['gp-cover' => '1'] : [],

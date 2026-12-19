@@ -69,7 +69,23 @@
         var thumbs = document.createElement('div');
         thumbs.className = 'gp-viewer__thumbs';
 
+        var corner = document.createElement('div');
+        corner.className = 'gp-viewer__corner';
+        corner.hidden = true;
+
+        var exif = document.createElement('a');
+        exif.className = 'gp-viewer__exif';
+        exif.href = '#';
+        exif.innerHTML = '<i class="fa fa-ellipsis-h" aria-hidden="true"></i>';
+        exif.setAttribute('data-action-click', 'ui.modal.load');
+
+        corner.appendChild(exif);
+        corner.addEventListener('pointerdown', function (event) {
+            event.stopPropagation();
+        });
+
         stage.appendChild(image);
+        stage.appendChild(corner);
         viewer.appendChild(close);
         viewer.appendChild(prev);
         viewer.appendChild(stage);
@@ -82,6 +98,8 @@
             stage: stage,
             image: image,
             thumbs: thumbs,
+            corner: corner,
+            exif: exif,
             close: close,
             prev: prev,
             next: next
@@ -168,6 +186,7 @@
                 thumb: item.getAttribute('data-gp-viewer-thumb') || item.getAttribute('data-gp-viewer-url') || '',
                 ratio: parseFloat(item.getAttribute('data-gp-viewer-ratio')) || 1,
                 alt: item.getAttribute('data-gp-viewer-alt') || '',
+                exifUrl: item.getAttribute('data-gp-viewer-exif-url') || '',
                 element: item
             });
         });
@@ -207,7 +226,9 @@
             prev: grid.getAttribute('data-gp-viewer-prev-label') || 'Voir la photo précédente',
             next: grid.getAttribute('data-gp-viewer-next-label') || 'Voir la photo suivante',
             close: grid.getAttribute('data-gp-viewer-close-label') || 'Fermer le visualisateur',
-            dialog: grid.getAttribute('data-gp-viewer-dialog-label') || 'Visualiseur d’images'
+            dialog: grid.getAttribute('data-gp-viewer-dialog-label') || 'Visualiseur d’images',
+            exif: grid.getAttribute('data-gp-viewer-exif-label') || 'Données EXIF',
+            exifTitle: grid.getAttribute('data-gp-viewer-exif-title') || 'Afficher les données EXIF'
         };
 
         el.viewer.setAttribute('aria-label', state.labels.dialog);
@@ -274,12 +295,73 @@
         el.image.removeAttribute('src');
         el.image.alt = '';
         el.thumbs.innerHTML = '';
+        el.corner.hidden = true;
+        el.exif.removeAttribute('href');
+        el.exif.removeAttribute('data-action-url');
         document.body.classList.remove('gp-viewer-open');
 
         if (state.lastFocused && typeof state.lastFocused.focus === 'function') {
             state.lastFocused.focus({ preventScroll: true });
         }
         state.lastFocused = null;
+    }
+
+    function updateExifAction(item) {
+        if (!el || !el.corner || !el.exif) {
+            return;
+        }
+
+        var exifUrl = item && item.exifUrl ? String(item.exifUrl) : '';
+        el.corner.hidden = exifUrl === '';
+
+        if (exifUrl === '') {
+            el.exif.removeAttribute('href');
+            el.exif.removeAttribute('data-action-url');
+            el.exif.removeAttribute('aria-label');
+            el.exif.removeAttribute('title');
+            return;
+        }
+
+        var title = state.labels.exifTitle || state.labels.exif || '';
+        el.exif.href = exifUrl;
+        el.exif.setAttribute('data-action-url', exifUrl);
+        el.exif.setAttribute('aria-label', title);
+        el.exif.title = title;
+    }
+
+    function positionCorner() {
+        if (!el || !el.corner || el.corner.hidden) {
+            return;
+        }
+
+        var item = state.items[state.index];
+        if (!item || !item.exifUrl) {
+            return;
+        }
+
+        var stageRect = el.stage.getBoundingClientRect();
+        var imageRect = el.image.getBoundingClientRect();
+
+        if (stageRect.width <= 0 || stageRect.height <= 0
+            || imageRect.width <= 0 || imageRect.height <= 0) {
+            return;
+        }
+
+        var zoneSize = el.corner.offsetWidth || 64;
+        var right = Math.min(imageRect.right, stageRect.right);
+        var top = Math.max(imageRect.top, stageRect.top);
+        var left = right - zoneSize;
+
+        if (left < stageRect.left) {
+            left = stageRect.left;
+        }
+
+        if (top + zoneSize > stageRect.bottom) {
+            top = Math.max(stageRect.top, stageRect.bottom - zoneSize);
+        }
+
+        el.corner.style.left = (left - stageRect.left) + 'px';
+        el.corner.style.top = (top - stageRect.top) + 'px';
     }
 
     function show(index) {
@@ -290,6 +372,8 @@
         if (!item) {
             return;
         }
+
+        updateExifAction(item);
 
         var token = ++state.loadToken;
         var thumb = item.thumb || item.url || '';
@@ -502,6 +586,7 @@
 
         el.image.style.width = width + 'px';
         el.image.style.height = height + 'px';
+        positionCorner();
     }
 
     function getPanLimits() {
@@ -535,6 +620,7 @@
             : 'translate(' + state.x + 'px, ' + state.y + 'px) scale(' + state.scale + ')';
 
         el.viewer.classList.toggle('is-pannable', limits.overflow);
+        positionCorner();
     }
 
     function onWheel(event) {
@@ -610,6 +696,7 @@
         state.y = clamp(state.drag.originY + dy, -state.drag.limits.y, state.drag.limits.y);
 
         el.image.style.transform = 'translate(' + state.x + 'px, ' + state.y + 'px) scale(' + state.scale + ')';
+        positionCorner();
     });
 
     document.addEventListener('pointerup', function (event) {
@@ -649,7 +736,8 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if (!state.open) {
+        if (!state.open || document.body.classList.contains('modal-open')
+            || document.querySelector('.modal.show, .modal.in')) {
             return;
         }
 

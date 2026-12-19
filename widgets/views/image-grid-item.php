@@ -83,6 +83,10 @@ if ($viewer && $hasImage) {
     $attributes['data-gp-viewer-thumb'] = (string)($item['viewerThumb'] ?: $item['imageUrl']);
     $attributes['data-gp-viewer-ratio'] = (string)$item['ratio'];
     $attributes['data-gp-viewer-alt'] = $alt;
+
+    if ((string)$item['exifUrl'] !== '') {
+        $attributes['data-gp-viewer-exif-url'] = (string)$item['exifUrl'];
+    }
 }
 
 $imageTitle = $viewer && $hasImage

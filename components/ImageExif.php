@@ -2,6 +2,7 @@
 
 namespace humhub\modules\gallery_plus\components;
 
+use humhub\modules\file\models\File;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use Yii;
 
@@ -16,7 +17,18 @@ class ImageExif
      */
     public static function getGroups(GalleryImage $image): array
     {
-        $exif = self::read($image);
+        return self::getGroupsForFile($image->file);
+    }
+
+    /**
+     * @return array<int, array{label: string, fields: array<int, array{label: string, value: string}>}>
+     */
+    public static function getGroupsForFile(?File $file): array
+    {
+        $fileData = self::readFile($file);
+        $exif = $fileData['exif'];
+        $width = $fileData['width'];
+        $height = $fileData['height'];
         $ifd0 = is_array($exif['IFD0'] ?? null) ? $exif['IFD0'] : [];
         $exifData = is_array($exif['EXIF'] ?? null) ? $exif['EXIF'] : [];
 
@@ -72,11 +84,11 @@ class ImageExif
         );
 
         $imageData = [];
-        if ((int)$image->width > 0 && (int)$image->height > 0) {
+        if ($width > 0 && $height > 0) {
             self::add(
                 $imageData,
                 Yii::t('GalleryPlusModule.base', 'Dimensions'),
-                (int)$image->width . ' × ' . (int)$image->height . ' px',
+                $width . ' × ' . $height . ' px',
             );
         }
         self::add(
@@ -116,44 +128,54 @@ class ImageExif
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array{exif: array<string, mixed>, width: int, height: int}
      */
-    private static function read(GalleryImage $image): array
+    private static function readFile(?File $file): array
     {
-        if (!function_exists('exif_read_data')) {
-            return [];
-        }
-
-        $file = $image->file;
+        $data = ['exif' => [], 'width' => 0, 'height' => 0];
 
         if ($file === null) {
-            return [];
+            return $data;
         }
 
         try {
             $content = $file->getStore()->getContent();
         } catch (\Throwable $e) {
-            return [];
+            return $data;
         }
 
         if ($content === null || $content === '') {
-            return [];
+            return $data;
+        }
+
+        $size = @getimagesizefromstring($content);
+        if (is_array($size)) {
+            $data['width'] = (int)($size[0] ?? 0);
+            $data['height'] = (int)($size[1] ?? 0);
+        }
+
+        if (!function_exists('exif_read_data')) {
+            return $data;
         }
 
         $temp = @tempnam(Yii::getAlias('@runtime'), 'gp-exif-');
 
         if ($temp === false) {
-            return [];
+            return $data;
         }
 
         try {
             if (@file_put_contents($temp, $content) === false) {
-                return [];
+                return $data;
             }
 
             $exif = @exif_read_data($temp, null, true);
 
-            return is_array($exif) ? $exif : [];
+            if (is_array($exif)) {
+                $data['exif'] = $exif;
+            }
+
+            return $data;
         } finally {
             @unlink($temp);
         }

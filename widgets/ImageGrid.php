@@ -94,6 +94,7 @@ class ImageGrid extends Widget
             'viewerUrl' => null,
             'viewerFullUrl' => null,
             'viewerThumb' => null,
+            'exifUrl' => null,
             'href' => null,
             'ratio' => 1.0,
             'alt' => '',

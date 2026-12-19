@@ -1628,9 +1628,120 @@ class GalleryController extends ContentContainerController
         }
 
         return $this->renderAjax('image-exif', [
-            'image' => $image,
+            'displayName' => $image->getDisplayName(),
             'groups' => ImageExif::getGroups($image),
         ]);
+    }
+
+    public function actionFileExif($id)
+    {
+        $space = $this->contentContainer;
+        $file = File::findOne((int)$id);
+
+        if ($file === null || !$this->canViewImageFile($file, $space)) {
+            throw new HttpException(404);
+        }
+
+        $displayName = trim((string)$file->file_name);
+
+        if ($displayName === '') {
+            $displayName = Yii::t('GalleryPlusModule.base', 'Image');
+        }
+
+        return $this->renderAjax('image-exif', [
+            'displayName' => $displayName,
+            'groups' => ImageExif::getGroupsForFile($file),
+        ]);
+    }
+
+    /**
+     * Checks that a stream/comment image file belongs to readable content
+     * in the current space before exposing its EXIF metadata.
+     */
+    private function canViewImageFile(File $file, Space $space): bool
+    {
+        if ((int)$file->state !== File::STATE_PUBLISHED
+            || stripos((string)$file->mime_type, 'image/') !== 0) {
+            return false;
+        }
+
+        $contentContainerId = $space->contentContainerRecord !== null
+            ? (int)$space->contentContainerRecord->id
+            : 0;
+
+        if ($contentContainerId <= 0) {
+            return false;
+        }
+
+        $user = Yii::$app->user->identity;
+        $readablePosts = Post::find()
+            ->contentContainer($space)
+            ->readable()
+            ->select('post.id');
+
+        if ($file->object_model === Post::class) {
+            return (new Query())
+                ->from(['file' => File::tableName()])
+                ->innerJoin(['post_content' => Content::tableName()], 'post_content.id = file.content_id')
+                ->innerJoin(['post' => Post::tableName()], 'post.id = post_content.object_id')
+                ->where([
+                    'file.id' => (int)$file->id,
+                    'file.object_model' => Post::class,
+                    'file.state' => File::STATE_PUBLISHED,
+                    'post_content.object_model' => Post::class,
+                    'post_content.state' => Content::STATE_PUBLISHED,
+                    'post_content.stream_channel' => Content::STREAM_CHANNEL_DEFAULT,
+                    'post_content.archived' => 0,
+                    'post_content.contentcontainer_id' => $contentContainerId,
+                ])
+                ->andWhere(['like', 'file.mime_type', 'image/'])
+                ->andWhere(new Expression(
+                    '(file.show_in_stream = 1 OR POSITION(file.guid IN post.message) > 0)',
+                ))
+                ->andWhere(['in', 'post.id', $readablePosts])
+                ->exists();
+        }
+
+        if ($file->object_model === Comment::class) {
+            $accessibleGalleryImages = (new Query())
+                ->select('gallery_plus_image.id')
+                ->from(['gallery_plus_image' => GalleryImage::tableName()])
+                ->where(['gallery_plus_image.gallery_id' => $this->accessibleGalleryIds($space, $user)]);
+
+            return (new Query())
+                ->from(['file' => File::tableName()])
+                ->innerJoin(['stream_comment' => Comment::tableName()], 'stream_comment.id = file.object_id')
+                ->innerJoin(['parent_content' => Content::tableName()], 'parent_content.id = stream_comment.content_id')
+                ->where([
+                    'file.id' => (int)$file->id,
+                    'file.object_model' => Comment::class,
+                    'file.state' => File::STATE_PUBLISHED,
+                    'parent_content.state' => Content::STATE_PUBLISHED,
+                    'parent_content.stream_channel' => Content::STREAM_CHANNEL_DEFAULT,
+                    'parent_content.archived' => 0,
+                    'parent_content.contentcontainer_id' => $contentContainerId,
+                ])
+                ->andWhere(['like', 'file.mime_type', 'image/'])
+                ->andWhere(new Expression(
+                    '(file.show_in_stream = 1 OR POSITION(file.guid IN stream_comment.message) > 0)',
+                ))
+                ->andWhere([
+                    'or',
+                    [
+                        'and',
+                        ['parent_content.object_model' => Post::class],
+                        ['in', 'parent_content.object_id', $readablePosts],
+                    ],
+                    [
+                        'and',
+                        ['parent_content.object_model' => GalleryImage::class],
+                        ['in', 'parent_content.object_id', $accessibleGalleryImages],
+                    ],
+                ])
+                ->exists();
+        }
+
+        return false;
     }
 
     public function actionImageTags($id)

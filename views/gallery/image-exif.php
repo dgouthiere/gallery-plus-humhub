@@ -4,7 +4,7 @@ use humhub\helpers\Html;
 use humhub\widgets\modal\Modal;
 use humhub\widgets\modal\ModalButton;
 
-/* @var $image \humhub\modules\gallery_plus\models\GalleryImage */
+/* @var $displayName string */
 /* @var $groups array<int, array{label: string, fields: array<int, array{label: string, value: string}>}> */
 
 Modal::beginDialog([
@@ -15,7 +15,7 @@ Modal::beginDialog([
 ?>
 
 <p class="text-body-secondary">
-    <?= Html::encode($image->getDisplayName()) ?>
+    <?= Html::encode((string)$displayName) ?>
 </p>
 
 <?php if (empty($groups)): ?>
