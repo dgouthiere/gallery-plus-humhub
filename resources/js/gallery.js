@@ -1,7 +1,78 @@
 (function (window, document) {
     'use strict';
 
+    function removeSubmitOverlays() {
+        document.querySelectorAll('.gallery-plus-submit-overlay').forEach(function (overlay) {
+            if (overlay.parentNode) {
+                overlay.parentNode.removeChild(overlay);
+            }
+        });
+    }
+
+    function resetGallerySubmitForms() {
+        document.querySelectorAll('form[data-gallery-submit-once]').forEach(function (form) {
+            var wasActive = form.dataset.gallerySubmitting === '1'
+                || form.dataset.galleryLocked === '1';
+
+            delete form.dataset.gallerySubmitting;
+            delete form.dataset.galleryLocked;
+            form.removeAttribute('aria-busy');
+
+            if (!wasActive) {
+                return;
+            }
+
+            form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
+                if (button.dataset.galleryOriginalLabel === undefined) {
+                    return;
+                }
+
+                button.disabled = false;
+
+                if (button.tagName === 'BUTTON') {
+                    button.innerHTML = button.dataset.galleryOriginalLabel;
+                } else {
+                    button.value = button.dataset.galleryOriginalLabel;
+                }
+
+                delete button.dataset.galleryOriginalLabel;
+            });
+        });
+
+        removeSubmitOverlays();
+    }
+
+    function cleanupOrphanedSubmitState() {
+        if (!document.querySelector('form[data-gallery-submit-once][data-gallery-submitting="1"]')) {
+            resetGallerySubmitForms();
+        }
+    }
+
+    function bindSubmitCleanupEvents() {
+        if (window.galleryPlusSubmitCleanupBound === true) {
+            return;
+        }
+
+        window.galleryPlusSubmitCleanupBound = true;
+
+        window.addEventListener('pageshow', function () {
+            resetGallerySubmitForms();
+        });
+
+        if (window.jQuery) {
+            window.jQuery(document).on(
+                'pjax:error.galleryPlusSubmit pjax:timeout.galleryPlusSubmit',
+                function () {
+                    resetGallerySubmitForms();
+                }
+            );
+        }
+    }
+
     function initGalleryPlus() {
+        cleanupOrphanedSubmitState();
+        bindSubmitCleanupEvents();
+
         var components = window.GalleryPlus || {};
 
         if (components.ImageGrid) {
@@ -283,17 +354,13 @@
             };
 
             var unlockForm = function () {
-                if (form.dataset.galleryLocked !== '1') {
-                    return;
-                }
-
                 delete form.dataset.galleryLocked;
                 form.removeAttribute('aria-busy');
 
                 form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
-                    button.disabled = false;
-
                     if (button.dataset.galleryOriginalLabel !== undefined) {
+                        button.disabled = false;
+
                         if (button.tagName === 'BUTTON') {
                             button.innerHTML = button.dataset.galleryOriginalLabel;
                         } else {
@@ -304,10 +371,7 @@
                     }
                 });
 
-                var overlay = document.querySelector('.gallery-plus-submit-overlay');
-                if (overlay && overlay.parentNode) {
-                    overlay.parentNode.removeChild(overlay);
-                }
+                removeSubmitOverlays();
             };
 
             form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (button) {
@@ -317,9 +381,6 @@
                         return;
                     }
 
-                    // Let the confirmation handler run before showing the loading
-                    // overlay. Otherwise cancelling the confirmation leaves the
-                    // form locked with a full-page overlay.
                     if (button.hasAttribute('data-gp-confirm')
                         || button.hasAttribute('data-gp-skip-submit-lock')) {
                         return;
@@ -328,12 +389,14 @@
                     if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
                         return;
                     }
-
-                    lockForm(false);
                 });
             });
 
             form.addEventListener('submit', function (event) {
+                if (event.defaultPrevented) {
+                    return;
+                }
+
                 if (form.dataset.gallerySubmitting === '1') {
                     event.preventDefault();
                     return;
@@ -341,6 +404,17 @@
 
                 form.dataset.gallerySubmitting = '1';
                 lockForm(true);
+
+                // If another handler prevents this submission, do not leave
+                // the loading overlay blocking the page.
+                window.setTimeout(function () {
+                    if (!event.defaultPrevented) {
+                        return;
+                    }
+
+                    delete form.dataset.gallerySubmitting;
+                    unlockForm();
+                }, 0);
             });
 
             if (window.jQuery) {
