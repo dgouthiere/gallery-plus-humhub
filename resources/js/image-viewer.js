@@ -296,14 +296,41 @@
         el.image.alt = '';
         el.thumbs.innerHTML = '';
         el.corner.hidden = true;
-        el.exif.removeAttribute('href');
-        el.exif.removeAttribute('data-action-url');
+        setExifActionUrl('');
         document.body.classList.remove('gp-viewer-open');
 
         if (state.lastFocused && typeof state.lastFocused.focus === 'function') {
             state.lastFocused.focus({ preventScroll: true });
         }
         state.lastFocused = null;
+    }
+
+    function setExifActionUrl(exifUrl) {
+        if (!el || !el.exif) {
+            return;
+        }
+
+        var url = exifUrl ? String(exifUrl) : '';
+
+        if (url === '') {
+            el.exif.removeAttribute('href');
+            el.exif.removeAttribute('data-action-url');
+        } else {
+            el.exif.href = url;
+            el.exif.setAttribute('data-action-url', url);
+        }
+
+        // HumHub action bindings read the URL through jQuery.data(), which
+        // caches the value of the persistent viewer button between images.
+        if (window.jQuery) {
+            var $exif = window.jQuery(el.exif);
+
+            if (url === '') {
+                $exif.removeData('action-url');
+            } else {
+                $exif.data('action-url', url);
+            }
+        }
     }
 
     function updateExifAction(item) {
@@ -313,18 +340,15 @@
 
         var exifUrl = item && item.exifUrl ? String(item.exifUrl) : '';
         el.corner.hidden = exifUrl === '';
+        setExifActionUrl(exifUrl);
 
         if (exifUrl === '') {
-            el.exif.removeAttribute('href');
-            el.exif.removeAttribute('data-action-url');
             el.exif.removeAttribute('aria-label');
             el.exif.removeAttribute('title');
             return;
         }
 
         var title = state.labels.exifTitle || state.labels.exif || '';
-        el.exif.href = exifUrl;
-        el.exif.setAttribute('data-action-url', exifUrl);
         el.exif.setAttribute('aria-label', title);
         el.exif.title = title;
     }
