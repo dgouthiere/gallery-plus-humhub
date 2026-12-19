@@ -54,7 +54,7 @@ class GalleryImageSearch extends Model
     /** @var string created_desc|created_asc|title_asc|title_desc|sort_order */
     public $sort = 'created_desc';
 
-    /** @var string none|author|gallery */
+    /** @var string none|author|gallery|project */
     public $group = 'none';
 
     public function rules()
@@ -73,7 +73,7 @@ class GalleryImageSearch extends Model
             [['source'], 'in', 'range' => ['all', 'feed', 'gallery']],
             [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
             [['sort'], 'in', 'range' => ['created_desc', 'created_asc', 'title_asc', 'title_desc', 'sort_order']],
-            [['group'], 'in', 'range' => ['none', 'author', 'gallery']],
+            [['group'], 'in', 'range' => ['none', 'author', 'gallery', 'project']],
         ];
     }
 
@@ -226,6 +226,10 @@ class GalleryImageSearch extends Model
                 'created_by' => 'gallery_plus_image.created_by',
                 'gallery_id' => 'gallery_plus_image.gallery_id',
                 'gallery_title' => 'gp_image_gallery.title',
+                'project_id' => new Expression('COALESCE(gp_image_project.id, 0)'),
+                'project_name' => 'gp_image_project.name',
+                'project_state' => 'gp_image_project.state',
+                'project_sort' => new Expression('CASE WHEN gp_image_project.id IS NULL THEN 1 ELSE 0 END'),
                 'author_last' => 'gp_image_profile.lastname',
                 'author_first' => 'gp_image_profile.firstname',
                 'author_username' => 'gp_image_author.username',
@@ -233,6 +237,7 @@ class GalleryImageSearch extends Model
             ->from(['gallery_plus_image' => GalleryImage::tableName()])
             ->leftJoin(['file' => File::tableName()], 'file.id = gallery_plus_image.file_id')
             ->leftJoin(['gp_image_gallery' => Gallery::tableName()], 'gp_image_gallery.id = gallery_plus_image.gallery_id')
+            ->leftJoin(['gp_image_project' => GalleryProject::tableName()], 'gp_image_project.id = gp_image_gallery.project_id')
             ->leftJoin(['gp_image_author' => User::tableName()], 'gp_image_author.id = gallery_plus_image.created_by')
             ->leftJoin(['gp_image_profile' => Profile::tableName()], 'gp_image_profile.user_id = gp_image_author.id')
             ->where(['gallery_plus_image.gallery_id' => $galleryIds]);
@@ -285,6 +290,10 @@ class GalleryImageSearch extends Model
                 'gallery_title' => new Expression(':stream_gallery_title', [
                     ':stream_gallery_title' => Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),
                 ]),
+                'project_id' => new Expression('0'),
+                'project_name' => new Expression('NULL'),
+                'project_state' => new Expression('NULL'),
+                'project_sort' => new Expression('1'),
                 'author_last' => 'stream_profile.lastname',
                 'author_first' => 'stream_profile.firstname',
                 'author_username' => 'stream_user.username',
@@ -387,6 +396,10 @@ class GalleryImageSearch extends Model
                 'gallery_title' => new Expression('COALESCE(parent_gallery.title, :stream_gallery_title)', [
                     ':stream_gallery_title' => Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),
                 ]),
+                'project_id' => new Expression('COALESCE(parent_project.id, 0)'),
+                'project_name' => 'parent_project.name',
+                'project_state' => 'parent_project.state',
+                'project_sort' => new Expression('CASE WHEN parent_project.id IS NULL THEN 1 ELSE 0 END'),
                 'author_last' => 'comment_profile.lastname',
                 'author_first' => 'comment_profile.firstname',
                 'author_username' => 'comment_user.username',
@@ -405,6 +418,7 @@ class GalleryImageSearch extends Model
                 [':parent_gallery_image_class' => GalleryImage::class],
             )
             ->leftJoin(['parent_gallery' => Gallery::tableName()], 'parent_gallery.id = parent_gallery_image.gallery_id')
+            ->leftJoin(['parent_project' => GalleryProject::tableName()], 'parent_project.id = parent_gallery.project_id')
             ->leftJoin(['comment_user' => User::tableName()], 'comment_user.id = stream_comment.created_by')
             ->leftJoin(['comment_profile' => Profile::tableName()], 'comment_profile.user_id = comment_user.id')
             ->where(['file.object_model' => Comment::class])
@@ -484,6 +498,10 @@ class GalleryImageSearch extends Model
         } elseif ($this->group === 'gallery') {
             $parts[] = 'gallery_title ASC';
             $parts[] = 'gallery_id ASC';
+        } elseif ($this->group === 'project') {
+            $parts[] = 'project_sort ASC';
+            $parts[] = 'project_name ASC';
+            $parts[] = 'project_id ASC';
         }
 
         switch ($this->sort) {

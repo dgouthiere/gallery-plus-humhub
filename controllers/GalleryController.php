@@ -99,16 +99,27 @@ class GalleryController extends ContentContainerController
 
         $isOwner = $user !== null && $space->isSpaceOwner($user->id);
         $html = '';
-        $currentAuthorId = (int)Yii::$app->request->get('lastAuthorId', 0);
+        $lastGroupParam = Yii::$app->request->get('lastGroupValue', null);
+        if ($lastGroupParam === null || $lastGroupParam === '') {
+            $lastGroupParam = Yii::$app->request->get('lastAuthorId', 0);
+        }
+        $currentGroupValue = (int)$lastGroupParam;
 
         foreach ($galleries as $gallery) {
-            if ($search->group === 'author') {
-                $authorId = (int)$gallery->created_by;
+            $groupKey = null;
+            $groupLabel = '';
 
-                if ($authorId !== $currentAuthorId) {
-                    $html .= GalleryGrid::renderSection(GalleryGrid::authorLabel($gallery));
-                    $currentAuthorId = $authorId;
-                }
+            if ($search->group === 'author') {
+                $groupKey = (int)$gallery->created_by;
+                $groupLabel = GalleryGrid::authorLabel($gallery);
+            } elseif ($search->group === 'project') {
+                $groupKey = (int)$gallery->project_id;
+                $groupLabel = GalleryGrid::projectLabel($gallery);
+            }
+
+            if ($groupKey !== null && $groupKey !== $currentGroupValue) {
+                $html .= GalleryGrid::renderSection($groupLabel);
+                $currentGroupValue = $groupKey;
             }
 
             $html .= GalleryGrid::renderGalleryItem($gallery, $space, $isOwner, $search->hasFilters());
@@ -118,7 +129,8 @@ class GalleryController extends ContentContainerController
             'html' => $html,
             'hasMore' => $hasMore,
             'nextOffset' => $offset + count($galleries),
-            'lastAuthorId' => $currentAuthorId,
+            'lastGroupValue' => $currentGroupValue,
+            'lastAuthorId' => $currentGroupValue,
         ];
     }
 
@@ -1137,6 +1149,10 @@ class GalleryController extends ContentContainerController
         $search = new GalleryImageSearch();
         $search->load(Yii::$app->request->get());
 
+        if (!in_array($search->group, ['none', 'author'], true)) {
+            $search->group = 'none';
+        }
+
         // Keep URLs using the original members[] parameter working.
         if (empty($search->normalizedMemberIds())) {
             $legacyMembers = (array)Yii::$app->request->get('members', []);
@@ -1190,6 +1206,7 @@ class GalleryController extends ContentContainerController
         [$entries, $galleryImages] = $this->buildAllPhotoEntries($rows);
         GalleryImage::preloadTags($galleryImages);
         $imageItems = GalleryImageItems::buildPhotoEntries($entries, $space, null, $search->group);
+        $lastGroupValue = $this->lastPhotoGroupValue($rows, $search->group);
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Toutes les photos');
 
@@ -1198,7 +1215,8 @@ class GalleryController extends ContentContainerController
             'search' => $search,
             'images' => $galleryImages,
             'imageItems' => $imageItems,
-            'lastAuthorId' => $this->lastPhotoGroupValue($rows, $search->group),
+            'lastGroupValue' => $lastGroupValue,
+            'lastAuthorId' => $lastGroupValue,
             'memberOptions' => $this->imageMemberOptions($galleryIds, $space),
             'genreTagOptions' => GalleryImageTag::getOptions('genre'),
             'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
@@ -1232,9 +1250,12 @@ class GalleryController extends ContentContainerController
         [$entries, $galleryImages] = $this->buildAllPhotoEntries($rows);
         GalleryImage::preloadTags($galleryImages);
 
-        $lastAuthorParam = Yii::$app->request->get('lastAuthorId', null);
-        $lastGroupValue = $lastAuthorParam !== null && $lastAuthorParam !== ''
-            ? (int)$lastAuthorParam
+        $lastGroupParam = Yii::$app->request->get('lastGroupValue', null);
+        if ($lastGroupParam === null || $lastGroupParam === '') {
+            $lastGroupParam = Yii::$app->request->get('lastAuthorId', null);
+        }
+        $lastGroupValue = $lastGroupParam !== null && $lastGroupParam !== ''
+            ? (int)$lastGroupParam
             : null;
         $lastGroupKey = $lastGroupValue !== null && $search->group !== 'none'
             ? $search->group . ':' . $lastGroupValue
@@ -1247,11 +1268,14 @@ class GalleryController extends ContentContainerController
             $html .= ImageGrid::renderItem($item, false, true);
         }
 
+        $nextLastGroupValue = $this->lastPhotoGroupValue($rows, $search->group);
+
         return [
             'html' => $html,
             'hasMore' => $hasMore,
             'nextOffset' => $offset + count($rows),
-            'lastAuthorId' => $this->lastPhotoGroupValue($rows, $search->group),
+            'lastGroupValue' => $nextLastGroupValue,
+            'lastAuthorId' => $nextLastGroupValue,
         ];
     }
 
@@ -1349,6 +1373,9 @@ class GalleryController extends ContentContainerController
                         'comment' => $comment,
                         'gallery_id' => (int)($row['gallery_id'] ?? 0),
                         'gallery_title' => (string)($row['gallery_title'] ?? ''),
+                        'project_id' => (int)($row['project_id'] ?? 0),
+                        'project_name' => (string)($row['project_name'] ?? ''),
+                        'project_state' => isset($row['project_state']) ? (int)$row['project_state'] : null,
                     ];
                 }
             }
@@ -1368,9 +1395,15 @@ class GalleryController extends ContentContainerController
 
         $last = $rows[count($rows) - 1];
 
-        return $group === 'author'
-            ? (int)($last['created_by'] ?? 0)
-            : (int)($last['gallery_id'] ?? 0);
+        if ($group === 'author') {
+            return (int)($last['created_by'] ?? 0);
+        }
+
+        if ($group === 'project') {
+            return (int)($last['project_id'] ?? 0);
+        }
+
+        return (int)($last['gallery_id'] ?? 0);
     }
 
     /**

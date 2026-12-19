@@ -37,8 +37,12 @@ $sortOptions = [
 $groupOptions = [
     'none' => Yii::t('GalleryPlusModule.base', 'Aucun regroupement'),
     'author' => Yii::t('GalleryPlusModule.base', 'Par auteur'),
-    'gallery' => Yii::t('GalleryPlusModule.base', 'Par galerie'),
 ];
+
+if ($galleryId === null) {
+    $groupOptions['gallery'] = Yii::t('GalleryPlusModule.base', 'Par galerie');
+    $groupOptions['project'] = Yii::t('GalleryPlusModule.base', 'Par projet');
+}
 $sourceOptions = [
     'all' => Yii::t('GalleryPlusModule.base', 'Toutes les photos'),
     'feed' => Yii::t('GalleryPlusModule.base', 'Fil d’actualité'),

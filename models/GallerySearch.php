@@ -10,6 +10,7 @@ use humhub\modules\user\models\Profile;
 use humhub\modules\user\models\User;
 use DateTimeImmutable;
 use yii\base\Model;
+use yii\db\Expression;
 use yii\db\Query;
 
 class GallerySearch extends Model
@@ -48,7 +49,7 @@ class GallerySearch extends Model
     /** @var string activity|created_desc|created_asc|title_asc|title_desc|author_asc */
     public $sort = 'created_desc';
 
-    /** @var string none|author */
+    /** @var string none|author|project */
     public $group = 'none';
 
     public function rules()
@@ -66,7 +67,7 @@ class GallerySearch extends Model
             [['formats'], 'safe'],
             [['mine'], 'boolean'],
             [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
-            [['group'], 'in', 'range' => ['none', 'author']],
+            [['group'], 'in', 'range' => ['none', 'author', 'project']],
         ];
     }
 
@@ -208,6 +209,7 @@ class GallerySearch extends Model
 
         $order = [];
         $authorJoined = false;
+        $projectJoined = false;
 
         if ($this->group === 'author') {
             $query->leftJoin(['gp_user' => User::tableName()], 'gp_user.id = gallery_plus_gallery.created_by');
@@ -219,6 +221,12 @@ class GallerySearch extends Model
                 'gp_user.username' => SORT_ASC,
                 'gallery_plus_gallery.created_by' => SORT_ASC,
             ];
+        } elseif ($this->group === 'project') {
+            $query->leftJoin(
+                ['gp_gallery_project' => GalleryProject::tableName()],
+                'gp_gallery_project.id = gallery_plus_gallery.project_id',
+            );
+            $projectJoined = true;
         }
 
         switch ($this->sort) {
@@ -274,7 +282,16 @@ class GallerySearch extends Model
                 break;
         }
 
-        $query->orderBy(array_merge($order, $sortOrder));
+        if ($projectJoined) {
+            $query->orderBy(new Expression(
+                'CASE WHEN gp_gallery_project.id IS NULL THEN 1 ELSE 0 END ASC, '
+                . 'gp_gallery_project.name ASC, gp_gallery_project.id ASC',
+            ));
+            $query->addOrderBy($sortOrder);
+            $query->with(['project']);
+        } else {
+            $query->orderBy(array_merge($order, $sortOrder));
+        }
 
         return $query;
     }

@@ -1757,7 +1757,12 @@
                 var url = new URL(listUrl, window.location.origin);
                 var params = new URLSearchParams(window.location.search);
                 params.set('offset', offset);
-                params.set('lastAuthorId', container.getAttribute('data-last-author-id') || '0');
+                params.set(
+                    'lastGroupValue',
+                    container.getAttribute('data-last-group-value')
+                        || container.getAttribute('data-last-author-id')
+                        || '0'
+                );
                 url.search = params.toString();
 
                 fetch(url.toString(), {
@@ -1780,7 +1785,10 @@
 
                         container.setAttribute('data-next-offset', String(data.nextOffset || offset));
                         container.setAttribute('data-has-more', data.hasMore ? '1' : '0');
-                        container.setAttribute('data-last-author-id', String(data.lastAuthorId ?? 0));
+                        container.setAttribute(
+                            'data-last-group-value',
+                            String(data.lastGroupValue ?? data.lastAuthorId ?? 0)
+                        );
 
                         if (!data.hasMore && button.parentNode) {
                             button.parentNode.removeChild(button);
@@ -1834,7 +1842,7 @@
             var url = new URL(list.dataset.listUrl, window.location.origin);
             var params = new URLSearchParams(window.location.search);
             params.set('offset', offset);
-            params.set('lastAuthorId', list.dataset.lastAuthorId || '0');
+            params.set('lastGroupValue', list.dataset.lastGroupValue || list.dataset.lastAuthorId || '0');
             url.search = params.toString();
 
             fetch(url.toString(), {
@@ -1868,7 +1876,7 @@
 
                     list.dataset.nextOffset = String(data.nextOffset || offset);
                     list.dataset.hasMore = data.hasMore ? '1' : '0';
-                    list.dataset.lastAuthorId = String(data.lastAuthorId ?? 0);
+                    list.dataset.lastGroupValue = String(data.lastGroupValue ?? data.lastAuthorId ?? 0);
 
                     if (!data.hasMore) {
                         sentinel.remove();

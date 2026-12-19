@@ -8,6 +8,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $search \humhub\modules\gallery_plus\models\GalleryImageSearch */
 /* @var $images \humhub\modules\gallery_plus\models\GalleryImage[] */
 /* @var $imageItems array<int, array<string, mixed>> */
+/* @var $lastGroupValue int */
 /* @var $lastAuthorId int */
 /* @var $memberOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
@@ -22,6 +23,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 GalleryAsset::register($this);
 
 $listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
+$lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
 ?>
 
 <div
@@ -30,7 +32,8 @@ $listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
     data-list-url="<?= Html::encode($listUrl) ?>"
     data-next-offset="<?= (int)$nextOffset ?>"
     data-has-more="<?= $hasMore ? '1' : '0' ?>"
-    data-last-author-id="<?= (int)$lastAuthorId ?>"
+    data-last-group-value="<?= (int)$lastGroupValue ?>"
+    data-last-author-id="<?= (int)$lastGroupValue ?>"
 >
     <div class="gallery-plus-view__hero">
         <div class="gallery-plus-view__info">

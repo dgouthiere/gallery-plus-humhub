@@ -11,6 +11,7 @@ use humhub\modules\file\converter\PreviewImage;
 use humhub\modules\file\models\File;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
+use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\post\models\Post;
 use humhub\modules\space\models\Space;
 use Yii;
@@ -80,7 +81,10 @@ class GalleryImageItems
      *     post?: Post|null,
      *     comment?: Comment|null,
      *     gallery_id?: int,
-     *     gallery_title?: string
+     *     gallery_title?: string,
+     *     project_id?: int,
+     *     project_name?: string,
+     *     project_state?: int|null
      * }> $entries
      * @return array<int, array<string, mixed>>
      */
@@ -174,6 +178,23 @@ class GalleryImageItems
             ];
         }
 
+        if ($group === 'project') {
+            if ($entry['type'] === 'gallery' && isset($entry['image'])) {
+                return self::imageGroup($entry['image'], $group);
+            }
+
+            $projectId = (int)($entry['project_id'] ?? 0);
+
+            return [
+                'key' => 'project:' . $projectId,
+                'label' => self::projectLabel(
+                    $projectId,
+                    (string)($entry['project_name'] ?? ''),
+                    $entry['project_state'] ?? null,
+                ),
+            ];
+        }
+
         return null;
     }
 
@@ -204,7 +225,34 @@ class GalleryImageItems
             ];
         }
 
+        if ($group === 'project') {
+            $gallery = $image->gallery;
+            $project = $gallery !== null ? $gallery->project : null;
+
+            return [
+                'key' => 'project:' . ($project !== null ? (int)$project->id : 0),
+                'label' => $project !== null
+                    ? $project->getDisplayLabel()
+                    : Yii::t('GalleryPlusModule.base', 'Sans projet'),
+            ];
+        }
+
         return null;
+    }
+
+    private static function projectLabel(int $projectId, string $projectName, $projectState): string
+    {
+        if ($projectId <= 0 || trim($projectName) === '') {
+            return Yii::t('GalleryPlusModule.base', 'Sans projet');
+        }
+
+        $label = $projectName;
+
+        if ((int)$projectState === GalleryProject::STATE_DELETED) {
+            $label .= ' (' . Yii::t('GalleryPlusModule.base', 'supprimé') . ')';
+        }
+
+        return $label;
     }
 
     /**

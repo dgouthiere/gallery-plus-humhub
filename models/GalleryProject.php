@@ -91,6 +91,17 @@ class GalleryProject extends ActiveRecord
         return (int)$this->state === self::STATE_DELETED;
     }
 
+    public function getDisplayLabel(): string
+    {
+        $label = (string)$this->name;
+
+        if ($this->isDeleted()) {
+            $label .= ' (' . Yii::t('GalleryPlusModule.base', 'supprimé') . ')';
+        }
+
+        return $label;
+    }
+
     public function getGalleryCount(): int
     {
         return (int)Gallery::find()
@@ -150,10 +161,7 @@ class GalleryProject extends ActiveRecord
                 ->all();
 
             foreach ($deletedProjects as $project) {
-                $options[(int)$project->id] = $project->name . ' (' . Yii::t(
-                    'GalleryPlusModule.base',
-                    'supprimé',
-                ) . ')';
+                $options[(int)$project->id] = $project->getDisplayLabel();
             }
         }
 

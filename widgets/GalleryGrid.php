@@ -33,6 +33,7 @@ class GalleryGrid extends ImageGrid
 
         $this->items = [];
         $currentAuthorId = null;
+        $currentProjectId = null;
 
         foreach ($this->galleries as $gallery) {
             if ($this->group === 'author') {
@@ -41,6 +42,13 @@ class GalleryGrid extends ImageGrid
                 if ($authorId !== $currentAuthorId) {
                     $this->items[] = self::sectionItem(self::authorLabel($gallery));
                     $currentAuthorId = $authorId;
+                }
+            } elseif ($this->group === 'project') {
+                $projectId = (int)$gallery->project_id;
+
+                if ($projectId !== $currentProjectId) {
+                    $this->items[] = self::sectionItem(self::projectLabel($gallery));
+                    $currentProjectId = $projectId;
                 }
             }
 
@@ -71,6 +79,15 @@ class GalleryGrid extends ImageGrid
         return $gallery->creator !== null
             ? $gallery->creator->displayName
             : Yii::t('GalleryPlusModule.base', 'Auteur inconnu');
+    }
+
+    public static function projectLabel(Gallery $gallery): string
+    {
+        $project = $gallery->project;
+
+        return $project !== null
+            ? $project->getDisplayLabel()
+            : Yii::t('GalleryPlusModule.base', 'Sans projet');
     }
 
     public static function renderSection(string $label): string

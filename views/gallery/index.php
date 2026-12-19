@@ -45,6 +45,7 @@ $sortOptions = [
 $groupOptions = [
     'none' => Yii::t('GalleryPlusModule.base', 'Aucun regroupement'),
     'author' => Yii::t('GalleryPlusModule.base', 'Par auteur'),
+    'project' => Yii::t('GalleryPlusModule.base', 'Par projet'),
 ];
 
 $currentSearchParams = Yii::$app->request->get('GallerySearch', []);
@@ -259,7 +260,15 @@ $sortingBlocks = [
 
     <?php
     $lastGallery = !empty($galleries) ? $galleries[count($galleries) - 1] : null;
-    $lastAuthorId = $lastGallery !== null ? (int)$lastGallery->created_by : 0;
+    $lastGroupValue = 0;
+
+    if ($lastGallery !== null) {
+        if ($search->group === 'author') {
+            $lastGroupValue = (int)$lastGallery->created_by;
+        } elseif ($search->group === 'project') {
+            $lastGroupValue = (int)$lastGallery->project_id;
+        }
+    }
     ?>
 
     <div
@@ -269,7 +278,8 @@ $sortingBlocks = [
         data-filtered="<?= $filtered ? '1' : '0' ?>"
         data-has-more="<?= $hasMore ? '1' : '0' ?>"
         data-next-offset="<?= count($galleries) ?>"
-        data-last-author-id="<?= $lastAuthorId ?>"
+        data-last-group-value="<?= $lastGroupValue ?>"
+        data-last-author-id="<?= $lastGroupValue ?>"
         data-list-url="<?= $space->createUrl('/gallery_plus/gallery/list') ?>"
         data-gp-comment-count-url="<?= Html::encode($space->createUrl('/gallery_plus/gallery/comment-count')) ?>"
     >
