@@ -30,7 +30,10 @@ class GallerySearch extends Model
     /** @var array<int, int|string> Selected keyword tag IDs */
     public $keywordTagIds = [];
 
-    /** @var int|string|null Selected project ID */
+    /** @var array<int, int|string> Selected project IDs */
+    public $projectIds = [];
+
+    /** @var int|string|null Legacy single project ID */
     public $projectId;
 
     /** @var string all|color|bw */
@@ -57,6 +60,7 @@ class GallerySearch extends Model
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['keywordTagIds'], 'safe'],
+            [['projectIds'], 'safe'],
             [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['formats'], 'safe'],
@@ -75,7 +79,7 @@ class GallerySearch extends Model
             || !empty($this->normalizedMemberIds())
             || !empty($this->normalizedGenreTagIds())
             || !empty($this->normalizedKeywordTagIds())
-            || $this->normalizedProjectId() > 0
+            || !empty($this->normalizedProjectIds())
             || $this->colorMode !== 'all'
             || !empty($this->normalizedFormats())
             || (bool)$this->mine;
@@ -117,9 +121,9 @@ class GallerySearch extends Model
             $query->andWhere(['gallery_plus_gallery.created_by' => $user->id]);
         }
 
-        $projectId = $this->normalizedProjectId();
-        if ($projectId > 0) {
-            $query->andWhere(['gallery_plus_gallery.project_id' => $projectId]);
+        $projectIds = $this->normalizedProjectIds();
+        if (!empty($projectIds)) {
+            $query->andWhere(['gallery_plus_gallery.project_id' => $projectIds]);
         }
 
         if ($this->keyword !== null && trim($this->keyword) !== '') {
@@ -315,11 +319,25 @@ class GallerySearch extends Model
         return $this->normalizeIds($this->keywordTagIds);
     }
 
-    public function normalizedProjectId(): int
+    /**
+     * @return int[]
+     */
+    public function normalizedProjectIds(): array
     {
-        $id = (int)$this->projectId;
+        $values = is_array($this->projectIds)
+            ? $this->projectIds
+            : ($this->projectIds !== null && $this->projectIds !== '' ? [$this->projectIds] : []);
 
-        return $id > 0 ? $id : 0;
+        if (empty($values) && $this->projectId !== null && $this->projectId !== '') {
+            $values = [$this->projectId];
+        }
+
+        $ids = array_map('intval', $values);
+        $ids = array_filter($ids, function ($id) {
+            return $id > 0;
+        });
+
+        return array_values(array_unique($ids));
     }
 
     /**

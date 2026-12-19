@@ -29,7 +29,7 @@ $selectedStatuses = array_map('intval', (array)$search->statuses);
 $selectedMemberIds = $search->normalizedMemberIds();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
-$selectedProjectId = $search->normalizedProjectId();
+$selectedProjectIds = $search->normalizedProjectIds();
 $selectedFormats = $search->normalizedFormats();
 $formatOptions = ImageFormat::filterOptions();
 $formatLabel = Yii::t('GalleryPlusModule.base', 'Tous les formats');
@@ -69,9 +69,7 @@ $activeFilterCount += count($selectedStatuses);
 $activeFilterCount += count($selectedMemberIds);
 $activeFilterCount += count($selectedGenreTagIds);
 $activeFilterCount += count($selectedKeywordTagIds);
-if ($selectedProjectId > 0) {
-    $activeFilterCount++;
-}
+$activeFilterCount += count($selectedProjectIds);
 if ($search->colorMode !== 'all') {
     $activeFilterCount++;
 }
@@ -94,8 +92,8 @@ $searchBlocks = [
         Yii::t('GalleryPlusModule.base', 'Rechercher une galerie'),
     ),
     GalleryFilterHelper::project(
-        'GallerySearch[projectId]',
-        $selectedProjectId,
+        'GallerySearch[projectIds][]',
+        $selectedProjectIds,
         $projectOptions,
         'gallery-search-project-filter',
     ),

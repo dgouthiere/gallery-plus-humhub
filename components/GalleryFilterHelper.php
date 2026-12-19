@@ -3,7 +3,7 @@
 namespace humhub\modules\gallery_plus\components;
 
 use humhub\helpers\Html;
-use humhub\modules\gallery_plus\widgets\TypeFilter;
+use humhub\modules\gallery_plus\widgets\MemberFilter;
 use Yii;
 
 class GalleryFilterHelper
@@ -37,27 +37,25 @@ class GalleryFilterHelper
     }
 
     /**
+     * @param array<int, int|string> $selectedIds
      * @param array<int, string> $options
      * @return array{title: string, html: string, options: array<string, mixed>}
      */
     public static function project(
         string $name,
-        int $selectedId,
+        array $selectedIds,
         array $options,
         string $id,
     ): array {
-        $allLabel = Yii::t('GalleryPlusModule.base', 'Tous les projets');
-        $items = ['' => $allLabel] + $options;
-
         return self::block(
             Yii::t('GalleryPlusModule.base', 'Projet'),
-            TypeFilter::widget([
+            MemberFilter::widget([
                 'name' => $name,
-                'value' => $selectedId > 0 ? (string)$selectedId : '',
-                'options' => $items,
-                'label' => $allLabel,
+                'options' => $options,
+                'selected' => $selectedIds,
+                'label' => Yii::t('GalleryPlusModule.base', 'Tous les projets'),
                 'icon' => 'fa-folder-o',
-                'showSelected' => true,
+                'showApplyButton' => false,
                 'id' => $id,
             ]),
         );

@@ -22,7 +22,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
-$selectedProjectId = $search->normalizedProjectId();
+$selectedProjectIds = $search->normalizedProjectIds();
 $selectedMemberIds = $search->normalizedMemberIds();
 $selectedFormats = $search->normalizedFormats();
 $formatOptions = ImageFormat::filterOptions();
@@ -83,10 +83,7 @@ if ($search->colorMode !== 'all') {
 if ($search->source !== 'feed') {
     $activeFilterCount += count($selectedGenreTagIds);
     $activeFilterCount += count($selectedKeywordTagIds);
-
-    if ($selectedProjectId > 0) {
-        $activeFilterCount++;
-    }
+    $activeFilterCount += count($selectedProjectIds);
 }
 
 $activeFilterLabel = $activeFilterCount > 1
@@ -104,8 +101,8 @@ $searchBlocks = [
 
 if ($search->source !== 'feed') {
     $searchBlocks[] = GalleryFilterHelper::project(
-        'GalleryImageSearch[projectId]',
-        $selectedProjectId,
+        'GalleryImageSearch[projectIds][]',
+        $selectedProjectIds,
         $projectOptions,
         'gallery-image-project-filter',
     );

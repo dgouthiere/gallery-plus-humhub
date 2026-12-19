@@ -39,7 +39,10 @@ class GalleryImageSearch extends Model
     /** @var array<int, int|string> Selected keyword tag IDs */
     public $keywordTagIds = [];
 
-    /** @var int|string|null Selected project ID */
+    /** @var array<int, int|string> Selected project IDs */
+    public $projectIds = [];
+
+    /** @var int|string|null Legacy single project ID */
     public $projectId;
 
     /** @var string all|feed|gallery */
@@ -63,6 +66,7 @@ class GalleryImageSearch extends Model
             [['memberIds'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['keywordTagIds'], 'safe'],
+            [['projectIds'], 'safe'],
             [['projectId'], 'integer'],
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['formats'], 'safe'],
@@ -89,7 +93,7 @@ class GalleryImageSearch extends Model
             || !empty($this->normalizedMemberIds())
             || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
             || (!$feedOnly && !empty($this->normalizedKeywordTagIds()))
-            || (!$feedOnly && $this->normalizedProjectId() > 0);
+            || (!$feedOnly && !empty($this->normalizedProjectIds()));
     }
 
     public function buildQuery(Gallery $gallery, bool $applyMemberFilter = true)
@@ -257,7 +261,7 @@ class GalleryImageSearch extends Model
         if ($this->source !== 'feed'
             && (!empty($this->normalizedGenreTagIds())
                 || !empty($this->normalizedKeywordTagIds())
-                || $this->normalizedProjectId() > 0)) {
+                || !empty($this->normalizedProjectIds()))) {
             return null;
         }
 
@@ -352,7 +356,7 @@ class GalleryImageSearch extends Model
         if ($this->source !== 'feed'
             && (!empty($this->normalizedGenreTagIds())
                 || !empty($this->normalizedKeywordTagIds())
-                || $this->normalizedProjectId() > 0)) {
+                || !empty($this->normalizedProjectIds()))) {
             return null;
         }
 
@@ -631,15 +635,15 @@ class GalleryImageSearch extends Model
             $query->andWhere(['exists', $this->tagExistsQuery($keywordTagIds, 'keyword')]);
         }
 
-        $projectId = $this->normalizedProjectId();
-        if ($projectId > 0) {
+        $projectIds = $this->normalizedProjectIds();
+        if (!empty($projectIds)) {
             $query->andWhere([
                 'exists',
                 (new Query())
                     ->select('gp_project.id')
                     ->from(['gp_project' => Gallery::tableName()])
                     ->where('gp_project.id = gallery_plus_image.gallery_id')
-                    ->andWhere(['gp_project.project_id' => $projectId]),
+                    ->andWhere(['gp_project.project_id' => $projectIds]),
             ]);
         }
 
@@ -694,11 +698,25 @@ class GalleryImageSearch extends Model
         return $this->normalizeIds($this->keywordTagIds);
     }
 
-    public function normalizedProjectId(): int
+    /**
+     * @return int[]
+     */
+    public function normalizedProjectIds(): array
     {
-        $id = (int)$this->projectId;
+        $values = is_array($this->projectIds)
+            ? $this->projectIds
+            : ($this->projectIds !== null && $this->projectIds !== '' ? [$this->projectIds] : []);
 
-        return $id > 0 ? $id : 0;
+        if (empty($values) && $this->projectId !== null && $this->projectId !== '') {
+            $values = [$this->projectId];
+        }
+
+        $ids = array_map('intval', $values);
+        $ids = array_filter($ids, function ($id) {
+            return $id > 0;
+        });
+
+        return array_values(array_unique($ids));
     }
 
     /**
