@@ -10,6 +10,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $multiple bool */
 /* @var $accept string */
 /* @var $maxSize int|null */
+/* @var $maxTotalSize int */
 /* @var $existingItems array<int, array<string, mixed>> */
 /* @var $existingHashes string[] */
 /* @var $menu array<int, array<string, mixed>> */
@@ -24,12 +25,21 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $options array<string, mixed> */
 
 $maxSizeLabel = null;
+$maxTotalSizeLabel = null;
 
 if ($maxSize !== null && $maxSize > 0) {
     $maxSizeMb = (float)($maxSize / 1000000);
     $maxSizeLabel = Yii::$app->formatter->asDecimal(
         $maxSizeMb,
         $maxSizeMb === (float)(int)$maxSizeMb ? 0 : 2,
+    );
+}
+
+if ($maxTotalSize > 0) {
+    $maxTotalSizeMb = (float)($maxTotalSize / 1000000);
+    $maxTotalSizeLabel = Yii::$app->formatter->asDecimal(
+        $maxTotalSizeMb,
+        $maxTotalSizeMb === (float)(int)$maxTotalSizeMb ? 0 : 1,
     );
 }
 
@@ -92,6 +102,15 @@ if ($maxSize !== null && $maxSize > 0) {
     $attributes['data-gp-msg-size'] = Yii::t(
         'GalleryPlusModule.base',
         'Ce fichier dépasse la limite de {size} Mo.',
+    );
+}
+
+if ($maxTotalSize > 0 && $maxTotalSizeLabel !== null) {
+    $attributes['data-gp-max-total-size'] = (string)$maxTotalSize;
+    $attributes['data-gp-max-total-size-label'] = (string)$maxTotalSizeLabel;
+    $attributes['data-gp-msg-total-size'] = Yii::t(
+        'GalleryPlusModule.base',
+        'La taille totale sélectionnée ({size}) dépasse la limite d’un envoi ({max} Mo). Retirez des photos ou envoyez-les en plusieurs fois.',
     );
 }
 

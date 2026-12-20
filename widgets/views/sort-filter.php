@@ -14,6 +14,8 @@ $buttonLabel = $selectedLabel !== '' ? $selectedLabel : $label;
 <div
     class="dropdown gp-sort-filter"
     id="<?= Html::encode($id) ?>"
+    data-gp-sort-filter
+    data-gp-sort-filter-label="<?= Html::encode($label) ?>"
 >
     <button
         type="button"
@@ -36,7 +38,6 @@ $buttonLabel = $selectedLabel !== '' ? $selectedLabel : $label;
                     name="<?= Html::encode($name) ?>"
                     value="<?= Html::encode((string)$optionValue) ?>"
                     <?= (string)$value === (string)$optionValue ? 'checked' : '' ?>
-                    data-gp-sort-option="1"
                 >
                 <span><?= Html::encode($optionLabel) ?></span>
             </label>

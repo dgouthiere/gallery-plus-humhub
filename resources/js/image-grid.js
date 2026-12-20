@@ -303,7 +303,7 @@
                 return;
             }
 
-            if (event.target.closest('[data-gp-selection-mode="1"]')) {
+            if (event.target.closest('[data-gp-no-select]')) {
                 return;
             }
 

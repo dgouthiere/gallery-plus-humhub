@@ -29,6 +29,7 @@ $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
 <div
     class="gallery-plus-view gallery-plus-all-images"
     data-gp-all-images
+    data-gp-selection-root="1"
     data-list-url="<?= Html::encode($listUrl) ?>"
     data-next-offset="<?= (int)$nextOffset ?>"
     data-has-more="<?= $hasMore ? '1' : '0' ?>"
@@ -41,6 +42,13 @@ $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
                 <h2><?= Yii::t('GalleryPlusModule.base', 'Toutes les photos de l’espace') ?></h2>
             </div>
         </div>
+
+        <?php if (!empty($imageItems)): ?>
+            <?= $this->render('_selection-controls', [
+                'selectedOne' => Yii::t('GalleryPlusModule.base', '1 photo sélectionnée'),
+                'selectedMany' => Yii::t('GalleryPlusModule.base', '{count} photos sélectionnées'),
+            ]) ?>
+        <?php endif; ?>
     </div>
 
     <?= $this->render('_image-filters', [

@@ -43,6 +43,53 @@ $form = Modal::beginFormDialog([
     'maxlength' => 255,
 ]) ?>
 
+<?php $rotationPreviewUrl = $image->getFullUrl(); ?>
+<?php if ($rotationPreviewUrl !== ''): ?>
+    <div class="gp-image-rotation" data-gp-image-rotation>
+        <div class="gp-image-rotation__preview" data-gp-rotation-preview-box>
+            <img
+                src="<?= Html::encode($rotationPreviewUrl) ?>"
+                alt=""
+                data-gp-rotation-preview
+            >
+        </div>
+
+        <div class="gp-image-rotation__controls">
+            <input type="hidden" name="rotation" value="0" data-gp-rotation-input>
+
+            <button
+                type="button"
+                class="btn btn-light btn-sm"
+                data-gp-rotation="270"
+                aria-label="<?= Yii::t('GalleryPlusModule.base', 'Pivoter à gauche (90°)') ?>"
+            >
+                <i class="fa fa-undo me-1" aria-hidden="true"></i>
+                <?= Yii::t('GalleryPlusModule.base', 'Gauche 90°') ?>
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-light btn-sm"
+                data-gp-rotation="180"
+                aria-label="<?= Yii::t('GalleryPlusModule.base', 'Pivoter à 180°') ?>"
+            >
+                <i class="fa fa-refresh me-1" aria-hidden="true"></i>
+                <?= Yii::t('GalleryPlusModule.base', '180°') ?>
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-light btn-sm"
+                data-gp-rotation="90"
+                aria-label="<?= Yii::t('GalleryPlusModule.base', 'Pivoter à droite (90°)') ?>"
+            >
+                <i class="fa fa-repeat me-1" aria-hidden="true"></i>
+                <?= Yii::t('GalleryPlusModule.base', 'Droite 90°') ?>
+            </button>
+        </div>
+    </div>
+<?php endif; ?>
+
 <?= $form->field($image, 'description')->textarea([
     'rows' => 3,
     'style' => 'resize: vertical;',

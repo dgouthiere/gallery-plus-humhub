@@ -94,6 +94,10 @@ $activeFilterLabel = $activeFilterCount > 1
     ? Yii::t('GalleryPlusModule.base', '{count} filtres actifs', ['count' => $activeFilterCount])
     : Yii::t('GalleryPlusModule.base', '{count} filtre actif', ['count' => $activeFilterCount]);
 
+$showReset = $activeFilterCount > 0
+    || $search->group !== 'none'
+    || $search->sort !== 'created_desc';
+
 $searchBlocks = [
     GalleryFilterHelper::search(
         'GalleryImageSearch[keyword]',
@@ -278,6 +282,7 @@ $sortingBlocks = [
     'filterOpen' => $filterOpen,
     'activeFilterCount' => $activeFilterCount,
     'activeFilterLabel' => $activeFilterLabel,
+    'showReset' => $showReset,
     'filterBodyId' => $filterBodyId,
     'formClass' => 'gallery-plus-view__filters',
     'panels' => [

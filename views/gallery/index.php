@@ -85,6 +85,10 @@ $activeFilterLabel = $activeFilterCount > 1
 
 $filterOpen = $filtered || $search->group !== 'none' || $search->sort !== 'created_desc';
 
+$showReset = $activeFilterCount > 0
+    || $search->group !== 'none'
+    || $search->sort !== 'created_desc';
+
 $searchBlocks = [
     GalleryFilterHelper::search(
         'GallerySearch[keyword]',
@@ -247,6 +251,7 @@ $sortingBlocks = [
         'filterOpen' => $filterOpen,
         'activeFilterCount' => $activeFilterCount,
         'activeFilterLabel' => $activeFilterLabel,
+        'showReset' => $showReset,
         'filterBodyId' => 'gallery-plus-filter-body',
         'panels' => [
             'search' => $searchBlocks,

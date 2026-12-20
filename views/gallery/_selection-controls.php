@@ -1,0 +1,52 @@
+<?php
+
+use humhub\helpers\Html;
+
+/* @var $selectedOne string */
+/* @var $selectedMany string */
+/* @var $actionLabel string */
+/* @var $actionType string */
+/* @var $actionIcon string|null */
+/* @var $actionAttributes array<string, mixed> */
+
+$actionLabel = $actionLabel ?? '';
+$actionType = $actionType ?? 'modal';
+$actionIcon = $actionIcon ?? null;
+$actionAttributes = $actionAttributes ?? [];
+?>
+<div
+    class="gallery-plus-selection"
+    data-gp-selection-controls
+    data-gp-msg-selected-one="<?= Html::encode($selectedOne) ?>"
+    data-gp-msg-selected-many="<?= Html::encode($selectedMany) ?>"
+>
+    <?php if ($actionLabel !== ''): ?>
+        <button
+            type="button"
+            class="btn btn-primary btn-sm"
+            data-gp-selection-action="<?= Html::encode($actionType) ?>"
+            <?= Html::renderTagAttributes($actionAttributes) ?>
+            disabled
+        >
+            <?php if ($actionIcon !== null && $actionIcon !== ''): ?>
+                <i class="fa <?= Html::encode($actionIcon) ?> me-1" aria-hidden="true"></i>
+            <?php endif; ?>
+            <?= Html::encode($actionLabel) ?>
+        </button>
+    <?php endif; ?>
+
+    <span
+        class="gallery-plus-selection__count"
+        data-gp-selection-count
+        aria-live="polite"
+        hidden
+    ></span>
+
+    <span
+        class="gallery-plus-selection__status"
+        data-gp-selection-status
+        role="status"
+        aria-live="polite"
+        hidden
+    ></span>
+</div>

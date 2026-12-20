@@ -12,7 +12,6 @@
         x: 0,
         y: 0,
         drag: null,
-        suppressClick: false,
         lastFocused: null,
         loadToken: 0,
         preloaded: {},
@@ -115,17 +114,6 @@
             navigate(1);
         });
 
-        viewer.addEventListener('click', function (event) {
-            if (state.suppressClick) {
-                state.suppressClick = false;
-                return;
-            }
-
-            if (event.target === viewer || event.target === stage) {
-                closeViewer();
-            }
-        });
-
         stage.addEventListener('wheel', onWheel, { passive: false });
         stage.addEventListener('pointerdown', onPointerDown);
 
@@ -139,10 +127,6 @@
         grid.setAttribute('data-gp-viewer-initialized', '1');
 
         grid.addEventListener('click', function (event) {
-            if (grid.closest('[data-gp-selection-mode="1"]')) {
-                return;
-            }
-
             if (event.target.closest('.dropdown, [data-gp-action], [data-gp-no-viewer]')) {
                 return;
             }
@@ -153,6 +137,22 @@
             }
 
             event.preventDefault();
+
+            var selection = grid._gpSelectionApi;
+
+            if (selection && typeof selection.viewerItemsFor === 'function') {
+                var viewerItems = selection.viewerItemsFor(item);
+
+                if (viewerItems === false) {
+                    return;
+                }
+
+                if (viewerItems && viewerItems.length) {
+                    open(grid, item, viewerItems);
+                    return;
+                }
+            }
+
             open(grid, item);
         });
 
@@ -176,10 +176,13 @@
         }
     }
 
-    function collectItems(grid) {
+    function collectItems(grid, allowedElements) {
         var items = [];
+        var elements = allowedElements
+            ? Array.prototype.slice.call(allowedElements)
+            : Array.prototype.slice.call(grid.querySelectorAll('[data-gp-viewer-open]'));
 
-        Array.prototype.forEach.call(grid.querySelectorAll('[data-gp-viewer-open]'), function (item) {
+        elements.forEach(function (item) {
             items.push({
                 url: item.getAttribute('data-gp-viewer-url') || '',
                 full: item.getAttribute('data-gp-viewer-full-url') || item.getAttribute('data-gp-viewer-url') || '',
@@ -194,8 +197,8 @@
         return items;
     }
 
-    function open(grid, item) {
-        var items = collectItems(grid);
+    function open(grid, item, allowedElements) {
+        var items = collectItems(grid, allowedElements);
         var index = -1;
 
         for (var i = 0; i < items.length; i++) {
@@ -287,7 +290,6 @@
         state.items = [];
         state.index = 0;
         state.drag = null;
-        state.suppressClick = false;
         state.loadToken++;
 
         el.viewer.classList.add('d-none');
@@ -499,8 +501,8 @@
             preloadAround(index);
         });
 
-        el.prev.hidden = index <= 0;
-        el.next.hidden = index >= state.items.length - 1;
+        el.prev.disabled = index <= 0;
+        el.next.disabled = index >= state.items.length - 1;
 
         var thumbs = el.thumbs.querySelectorAll('.gp-viewer__thumb');
         for (var i = 0; i < thumbs.length; i++) {
@@ -697,8 +699,7 @@
             startY: event.clientY,
             originX: state.x,
             originY: state.y,
-            limits: limits,
-            moved: false
+            limits: limits
         };
 
         el.viewer.classList.add('is-grabbing');
@@ -712,10 +713,6 @@
         var dx = event.clientX - state.drag.startX;
         var dy = event.clientY - state.drag.startY;
 
-        if (Math.abs(dx) + Math.abs(dy) > 3) {
-            state.drag.moved = true;
-        }
-
         state.x = clamp(state.drag.originX + dx, -state.drag.limits.x, state.drag.limits.x);
         state.y = clamp(state.drag.originY + dy, -state.drag.limits.y, state.drag.limits.y);
 
@@ -726,13 +723,6 @@
     document.addEventListener('pointerup', function (event) {
         if (!state.drag || event.pointerId !== state.drag.pointerId) {
             return;
-        }
-
-        if (state.drag.moved) {
-            state.suppressClick = true;
-            window.setTimeout(function () {
-                state.suppressClick = false;
-            }, 0);
         }
 
         if (el) {
@@ -778,6 +768,7 @@
     });
 
     GalleryPlus.ImageViewer = {
-        init: init
+        init: init,
+        open: open
     };
 }(window, document));

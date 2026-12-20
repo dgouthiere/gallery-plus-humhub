@@ -18,6 +18,7 @@ class GalleryAsset extends AssetBundle
     public $js = [
         'js/image-viewer.js',
         'js/image-grid.js',
+        'js/image-selection.js',
         'js/image-dropzone.js',
         'js/gallery.js',
         'js/board-overlay.js',

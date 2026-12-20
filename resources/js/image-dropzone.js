@@ -29,6 +29,35 @@
         return zone.getAttribute('data-gp-msg-' + key) || fallback;
     }
 
+    function formatSize(bytes) {
+        var value = bytes / 1000000;
+        var locale = document.documentElement.lang || 'fr';
+
+        try {
+            return value.toLocaleString(locale, { maximumFractionDigits: 1 }) + ' Mo';
+        } catch (exception) {
+            return value.toFixed(1).replace('.', ',') + ' Mo';
+        }
+    }
+
+    function maxTotalSizeFor(zone) {
+        var limit = parseInt(zone.getAttribute('data-gp-max-total-size') || '0', 10);
+
+        return limit > 0 ? limit : 0;
+    }
+
+    function totalSizeMessage(zone, totalBytes) {
+        var label = zone.getAttribute('data-gp-max-total-size-label') || '';
+
+        return zoneMessage(
+            zone,
+            'totalSize',
+            'La taille totale sélectionnée ({size}) dépasse la limite d’un envoi ({max} Mo). Retirez des photos ou envoyez-les en plusieurs fois.'
+        )
+            .replace('{size}', formatSize(totalBytes))
+            .replace('{max}', label);
+    }
+
     function toHex(buffer) {
         var bytes = new Uint8Array(buffer);
         var result = '';
@@ -232,6 +261,23 @@
                 return;
             }
 
+            var totalLimit = maxTotalSizeFor(zone);
+            var totalBytes = files.reduce(function (sum, file) {
+                return sum + (file && file.size ? file.size : 0);
+            }, 0);
+
+            if (totalLimit > 0 && totalBytes > totalLimit) {
+                var sizeErrorBox = zone.querySelector('[data-gp-dropzone-error]');
+
+                if (sizeErrorBox) {
+                    sizeErrorBox.textContent = totalSizeMessage(zone, totalBytes);
+                }
+
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+
             if (!window.crypto
                 || !window.crypto.subtle
                 || typeof window.crypto.subtle.digest !== 'function') {
@@ -357,6 +403,7 @@
         var accept = zone.getAttribute('data-gp-accept') || 'image/*';
         var maxSize = parseInt(zone.getAttribute('data-gp-max-size') || '0', 10);
         var maxSizeLabel = zone.getAttribute('data-gp-max-size-label') || '';
+        var maxTotalSize = maxTotalSizeFor(zone);
         var maxHint = zone.getAttribute('data-gp-max-hint') || '';
         var viewer = zone.getAttribute('data-gp-viewer') === '1';
         var draggable = zone.getAttribute('data-gp-draggable') === '1';
@@ -387,17 +434,6 @@
 
         function clearError() {
             setError('');
-        }
-
-        function formatSize(bytes) {
-            var value = bytes / 1000000;
-            var locale = document.documentElement.lang || 'fr';
-
-            try {
-                return value.toLocaleString(locale, { maximumFractionDigits: 1 }) + ' Mo';
-            } catch (exception) {
-                return value.toFixed(1).replace('.', ',') + ' Mo';
-            }
         }
 
         function renderRejected(rejected, extraMessages) {
@@ -458,6 +494,12 @@
 
         function total() {
             return existingItems().length + previewItems().length;
+        }
+
+        function previewsSize() {
+            return previewItems().reduce(function (sum, item) {
+                return sum + (item._gpFile && item._gpFile.size ? item._gpFile.size : 0);
+            }, 0);
         }
 
         function findRemoveInput() {
@@ -852,6 +894,14 @@
             }
 
             if (max === 1) {
+                if (maxTotalSize > 0 && accepted[0].size > maxTotalSize) {
+                    extraMessages.push(totalSizeMessage(zone, accepted[0].size));
+                    renderRejected(rejected, extraMessages);
+                    syncInput();
+                    render();
+                    return;
+                }
+
                 clearPreviews();
                 setExistingHidden(true);
                 setExistingRemoved(false);
@@ -869,7 +919,30 @@
                     return;
                 }
 
-                (max > 0 ? accepted.slice(0, room) : accepted).forEach(createPreview);
+                var candidates = max > 0 ? accepted.slice(0, room) : accepted;
+                var currentSize = previewsSize();
+                var requestedSize = currentSize + candidates.reduce(function (sum, file) {
+                    return sum + (file && file.size ? file.size : 0);
+                }, 0);
+                var usedSize = currentSize;
+                var fitting = [];
+                var rejectedForTotal = false;
+
+                candidates.forEach(function (file) {
+                    if (maxTotalSize > 0 && usedSize + file.size > maxTotalSize) {
+                        rejectedForTotal = true;
+                        return;
+                    }
+
+                    fitting.push(file);
+                    usedSize += file.size;
+                });
+
+                fitting.forEach(createPreview);
+
+                if (rejectedForTotal) {
+                    extraMessages.push(totalSizeMessage(zone, requestedSize));
+                }
 
                 if (max > 0 && accepted.length > room) {
                     extraMessages.push(
@@ -930,19 +1003,10 @@
         }
 
         input.addEventListener('change', function () {
-            if (zone.closest('[data-gp-selection-mode="1"]')) {
-                input.value = '';
-                return;
-            }
-
             addFiles(input.files);
         });
 
         area.addEventListener('click', function (event) {
-            if (zone.closest('[data-gp-selection-mode="1"]')) {
-                return;
-            }
-
             if (event.target.closest('.dropdown, [data-gp-action], [data-gp-dropzone-add]')) {
                 return;
             }
@@ -960,10 +1024,6 @@
         });
 
         area.addEventListener('keydown', function (event) {
-            if (zone.closest('[data-gp-selection-mode="1"]')) {
-                return;
-            }
-
             if (event.target.closest('.dropdown') || (viewer && event.target.closest('[data-gp-item]'))) {
                 return;
             }
@@ -978,21 +1038,11 @@
             area.addEventListener(eventName, function (event) {
                 event.preventDefault();
                 event.stopPropagation();
-
-                if (zone.closest('[data-gp-selection-mode="1"]')) {
-                    return;
-                }
-
                 area.classList.add('is-dragover');
             });
         });
 
         area.addEventListener('dragleave', function (event) {
-            if (zone.closest('[data-gp-selection-mode="1"]')) {
-                area.classList.remove('is-dragover');
-                return;
-            }
-
             if (event.relatedTarget && area.contains(event.relatedTarget)) {
                 return;
             }
@@ -1008,10 +1058,6 @@
             event.preventDefault();
             event.stopPropagation();
             area.classList.remove('is-dragover');
-
-            if (zone.closest('[data-gp-selection-mode="1"]')) {
-                return;
-            }
 
             var dataTransfer = event.dataTransfer;
 

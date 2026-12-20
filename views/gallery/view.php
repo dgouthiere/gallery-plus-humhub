@@ -47,6 +47,7 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
 
 <div
     class="gallery-plus-view"
+    data-gp-selection-root="1"
     data-gp-comment-count-url="<?= Html::encode($space->createUrl('/gallery_plus/gallery/comment-count')) ?>"
 >
     <div class="gallery-plus-view__top">
@@ -80,6 +81,13 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
                 </div>
             <?php endif; ?>
         </div>
+
+        <?php if (!empty($imageItems)): ?>
+            <?= $this->render('_selection-controls', [
+                'selectedOne' => Yii::t('GalleryPlusModule.base', '1 photo sélectionnée'),
+                'selectedMany' => Yii::t('GalleryPlusModule.base', '{count} photos sélectionnées'),
+            ]) ?>
+        <?php endif; ?>
     </div>
 
     <?= $this->render('_image-filters', [

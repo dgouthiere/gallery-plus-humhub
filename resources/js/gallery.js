@@ -79,6 +79,10 @@
             components.ImageGrid.initAll(document);
         }
 
+        if (components.ImageSelection) {
+            components.ImageSelection.initAll(document);
+        }
+
         if (components.ImageDropZone) {
             components.ImageDropZone.initAll(document);
         }
@@ -88,7 +92,7 @@
         initFilterToggle();
         initFilterAutoSubmit();
         initGalleryViewToggle();
-        initGallerySort();
+        initSortFilters();
         initCommentCounts();
         initMemberFilters();
         initTypeFilters();
@@ -129,6 +133,439 @@
         });
     }
 
+    function getFilterFormState(form) {
+        if (!form._gpFilterState) {
+            form._gpFilterState = {
+                pending: false,
+                pendingReset: false,
+                submitTimer: 0,
+                resetAt: 0
+            };
+        }
+
+        return form._gpFilterState;
+    }
+
+    function hasOpenFilterDropdown(form) {
+        return Array.prototype.some.call(
+            form.querySelectorAll('.dropdown-menu'),
+            function (menu) {
+                return menu.classList.contains('show');
+            }
+        );
+    }
+
+    function hasActiveFilterField(form) {
+        var active = document.activeElement;
+
+        if (!active || active === document.body || !form.contains(active)) {
+            return false;
+        }
+
+        if (active.closest('.dropdown-menu')) {
+            return false;
+        }
+
+        if (active.tagName === 'TEXTAREA' || active.tagName === 'SELECT') {
+            return true;
+        }
+
+        if (active.tagName === 'INPUT') {
+            var type = (active.getAttribute('type') || 'text').toLowerCase();
+
+            return [
+                'text', 'search', 'date', 'datetime-local', 'month', 'week',
+                'time', 'number', 'email', 'url', 'tel', 'password'
+            ].indexOf(type) !== -1;
+        }
+
+        return false;
+    }
+
+    function markFilterPending(form, isReset) {
+        var state = getFilterFormState(form);
+
+        state.pending = true;
+
+        if (isReset) {
+            state.pendingReset = true;
+            state.resetAt = Date.now();
+
+            if (state.submitTimer) {
+                window.clearTimeout(state.submitTimer);
+                state.submitTimer = 0;
+            }
+        } else {
+            state.pendingReset = false;
+        }
+
+        return state;
+    }
+
+    function submitFilterForm(form) {
+        if (!form || form.dataset.gallerySubmitting === '1') {
+            return;
+        }
+
+        var state = form._gpFilterState;
+
+        if (state) {
+            state.pending = false;
+            state.pendingReset = false;
+
+            if (state.submitTimer) {
+                window.clearTimeout(state.submitTimer);
+                state.submitTimer = 0;
+            }
+        }
+
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+        } else {
+            form.submit();
+        }
+    }
+
+    function schedulePendingFilterSubmit(form, force) {
+        var state = form && form._gpFilterState;
+
+        if (!state || !state.pending) {
+            return;
+        }
+
+        if (state.submitTimer) {
+            window.clearTimeout(state.submitTimer);
+            state.submitTimer = 0;
+        }
+
+        state.submitTimer = window.setTimeout(function () {
+            state.submitTimer = 0;
+
+            if (!state.pending || form.dataset.gallerySubmitting === '1') {
+                return;
+            }
+
+            if (!force) {
+                if (state.pendingReset) {
+                    return;
+                }
+
+                if (hasOpenFilterDropdown(form)) {
+                    return;
+                }
+
+                if (hasActiveFilterField(form)) {
+                    return;
+                }
+            }
+
+            submitFilterForm(form);
+        }, 0);
+    }
+
+    function resetFilterForm(form) {
+        var state = getFilterFormState(form);
+        var radioDefaults = {
+            'GalleryImageSearch[source]': 'all',
+            'GalleryImageSearch[photoType]': 'all',
+            'GalleryImageSearch[colorMode]': 'all',
+            'GalleryImageSearch[sort]': 'created_desc',
+            'GalleryImageSearch[group]': 'none',
+            'GallerySearch[colorMode]': 'all',
+            'GallerySearch[sort]': 'created_desc',
+            'GallerySearch[group]': 'none'
+        };
+
+        form.querySelectorAll('input[type="checkbox"]').forEach(function (box) {
+            box.checked = false;
+        });
+
+        form.querySelectorAll('input[type="radio"]').forEach(function (radio) {
+            radio.checked = radioDefaults[radio.name] !== undefined
+                && radio.value === radioDefaults[radio.name];
+        });
+
+        form.querySelectorAll('input[type="text"], input[type="search"], input[type="date"], input[type="number"], textarea').forEach(function (field) {
+            field.value = '';
+        });
+
+        form.querySelectorAll('[data-gp-filter-tag-chip]').forEach(function (chip) {
+            chip.remove();
+        });
+
+        form.querySelectorAll('input[type="hidden"][name="GallerySearch[mine]"]').forEach(function (input) {
+            input.remove();
+        });
+
+        form.querySelectorAll('[data-gp-filter-tag]').forEach(function (root) {
+            var suggestions = root.querySelector('[data-gp-filter-tag-suggestions]');
+
+            if (suggestions) {
+                suggestions.hidden = true;
+                suggestions.innerHTML = '';
+            }
+
+            var input = root.querySelector('[data-gp-filter-tag-input]');
+
+            if (input) {
+                input.value = '';
+            }
+        });
+
+        form.querySelectorAll('[data-gp-sort-filter], [data-gp-type-filter], [data-gp-member-filter]').forEach(function (filter) {
+            if (typeof filter._gpUpdateLabel === 'function') {
+                filter._gpUpdateLabel();
+            }
+        });
+
+        form.querySelectorAll('.dropdown').forEach(function (dropdown) {
+            delete dropdown.dataset.gpFilterDirty;
+        });
+
+        var button = form.querySelector('[data-gp-filter-reset]');
+        markFilterPending(form, true);
+        state.resetAt = Date.now();
+
+        if (button) {
+            button.hidden = true;
+            button.classList.add('d-none');
+        }
+    }
+
+    function bindFilterGlobalListeners() {
+        if (document.body.dataset.gpFilterGlobalBound === '1') {
+            return;
+        }
+
+        document.body.dataset.gpFilterGlobalBound = '1';
+
+        var flushPendingForms = function (predicate) {
+            document.querySelectorAll('form[data-gp-filter-form]').forEach(function (form) {
+                var state = form._gpFilterState;
+
+                if (!state || !state.pending || !predicate(form)) {
+                    return;
+                }
+
+                schedulePendingFilterSubmit(form, true);
+            });
+        };
+
+        // Capture phase: the clicked element may be removed from the DOM by
+        // its handler (keyword tag chip, suggestion), after which contains()
+        // would falsely report the click as outside the filter form.
+        document.addEventListener('click', function (event) {
+            flushPendingForms(function (form) {
+                return !form.contains(event.target);
+            });
+        }, true);
+
+        document.addEventListener('focusin', function (event) {
+            flushPendingForms(function (form) {
+                return !form.contains(event.target);
+            });
+        });
+
+        // Capture phase: check the panel state before the toggle collapses it.
+        document.addEventListener('click', function (event) {
+            var toggle = event.target && event.target.closest
+                ? event.target.closest('[data-gp-filter-toggle]')
+                : null;
+
+            if (!toggle) {
+                return;
+            }
+
+            var form = toggle.closest('form[data-gp-filter-form]');
+
+            if (!form) {
+                return;
+            }
+
+            var body = form.querySelector('[data-gp-filter-body]');
+            var state = form._gpFilterState;
+
+            if (!body || body.classList.contains('d-none') || !state || !state.pending) {
+                return;
+            }
+
+            window.setTimeout(function () {
+                schedulePendingFilterSubmit(form, true);
+            }, 0);
+        }, true);
+    }
+
+    function initFilterAutoSubmit() {
+        document.querySelectorAll('form[data-gp-filter-form]').forEach(function (form) {
+            if (form.dataset.gpFilterAutoInitialized === '1') {
+                return;
+            }
+
+            form.dataset.gpFilterAutoInitialized = '1';
+
+            var state = getFilterFormState(form);
+
+            var handleFilterChange = function (target) {
+                if (!target || target === form) {
+                    return;
+                }
+
+                // Sort and grouping radios submit immediately via initSortFilters().
+                if (target.closest && target.closest('[data-gp-sort-filter]')) {
+                    return;
+                }
+
+                if (target.closest && target.closest('.dropdown-menu')) {
+                    var dropdown = target.closest('.dropdown');
+
+                    if (dropdown) {
+                        dropdown.dataset.gpFilterDirty = '1';
+                    }
+
+                    markFilterPending(form, false);
+                    return;
+                }
+
+                if (!target.matches || !target.matches('input, select, textarea')) {
+                    return;
+                }
+
+                markFilterPending(form, false);
+
+                var type = (target.getAttribute('type') || '').toLowerCase();
+
+                if (target.tagName === 'SELECT' || type === 'date') {
+                    submitFilterForm(form);
+                    return;
+                }
+
+                if (target.tagName === 'INPUT' && (type === 'checkbox' || type === 'radio')) {
+                    submitFilterForm(form);
+                    return;
+                }
+
+                schedulePendingFilterSubmit(form);
+            };
+
+            form.addEventListener('change', function (event) {
+                handleFilterChange(event.target);
+            });
+
+            form.addEventListener('input', function (event) {
+                var target = event.target;
+
+                if (!target || target.closest('.dropdown-menu')) {
+                    return;
+                }
+
+                if (!target.matches || !target.matches('input, textarea')) {
+                    return;
+                }
+
+                var type = (target.getAttribute('type') || 'text').toLowerCase();
+
+                if (type === 'checkbox' || type === 'radio' || type === 'hidden') {
+                    return;
+                }
+
+                markFilterPending(form, false);
+            });
+
+            // HumHub turns selects into Select2 widgets, which trigger a jQuery
+            // change event that does not reach native change listeners.
+            if (window.jQuery) {
+                window.jQuery(form).on('change', function (event) {
+                    if (event.originalEvent || event.target === form) {
+                        return;
+                    }
+
+                    handleFilterChange(event.target);
+                });
+            }
+
+            form.querySelectorAll('.dropdown').forEach(function (dropdown) {
+                dropdown.addEventListener('show.bs.dropdown', function () {
+                    if (state.submitTimer) {
+                        window.clearTimeout(state.submitTimer);
+                        state.submitTimer = 0;
+                    }
+                });
+
+                dropdown.addEventListener('hidden.bs.dropdown', function () {
+                    if (dropdown.dataset.gpFilterDirty === '1') {
+                        delete dropdown.dataset.gpFilterDirty;
+                        markFilterPending(form, false);
+                    }
+
+                    if (state.pending && !state.pendingReset) {
+                        schedulePendingFilterSubmit(form);
+                    }
+                });
+            });
+
+            form.addEventListener('keydown', function (event) {
+                if (event.key !== 'Enter') {
+                    return;
+                }
+
+                var target = event.target;
+
+                if (!target || (target.closest && target.closest('.dropdown-menu'))) {
+                    return;
+                }
+
+                if (!/^(INPUT|SELECT)$/.test(target.tagName)) {
+                    return;
+                }
+
+                var type = (target.getAttribute('type') || '').toLowerCase();
+
+                if (type === 'checkbox' || type === 'radio' || type === 'button' || type === 'submit') {
+                    return;
+                }
+
+                event.preventDefault();
+                markFilterPending(form, false);
+                submitFilterForm(form);
+            });
+
+            form.addEventListener('focusout', function () {
+                window.setTimeout(function () {
+                    if (!state.pending || form.dataset.gallerySubmitting === '1') {
+                        return;
+                    }
+
+                    var active = document.activeElement;
+
+                    if (active && form.contains(active)) {
+                        return;
+                    }
+
+                    if (state.pendingReset && Date.now() - state.resetAt < 300) {
+                        return;
+                    }
+
+                    schedulePendingFilterSubmit(form, true);
+                }, 0);
+            });
+
+            form.addEventListener('click', function (event) {
+                var reset = event.target && event.target.closest
+                    ? event.target.closest('[data-gp-filter-reset]')
+                    : null;
+
+                if (!reset) {
+                    return;
+                }
+
+                event.preventDefault();
+                resetFilterForm(form);
+            });
+        });
+
+        bindFilterGlobalListeners();
+    }
+
     function initFilterToggle() {
         var toggle = document.querySelector('[data-gp-filter-toggle]');
         var body = document.querySelector('[data-gp-filter-body]');
@@ -143,137 +580,6 @@
             event.preventDefault();
             var collapsed = body.classList.toggle('d-none');
             toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-        });
-    }
-
-    function initFilterAutoSubmit() {
-        document.querySelectorAll('form[data-gp-filter-form]').forEach(function (form) {
-            if (form.dataset.gpFilterAutoInitialized === '1') {
-                return;
-            }
-
-            form.dataset.gpFilterAutoInitialized = '1';
-
-            var submit = function () {
-                if (form.dataset.gallerySubmitting === '1') {
-                    return;
-                }
-
-                if (typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
-                } else {
-                    form.submit();
-                }
-            };
-
-            var pendingSubmit = false;
-            var submitTimer = 0;
-
-            var hasOpenFilterDropdown = function () {
-                return Array.prototype.some.call(
-                    form.querySelectorAll('.dropdown'),
-                    function (dropdown) {
-                        var menu = dropdown.querySelector('.dropdown-menu');
-
-                        return !!(menu && menu.classList.contains('show'));
-                    }
-                );
-            };
-
-            // Wait for a potential next filter dropdown to open before
-            // submitting, so choices made in several dropdowns can be combined
-            // in a single request without a reload in between.
-            var schedulePendingSubmit = function () {
-                if (submitTimer) {
-                    window.clearTimeout(submitTimer);
-                    submitTimer = 0;
-                }
-
-                if (!pendingSubmit) {
-                    return;
-                }
-
-                submitTimer = window.setTimeout(function () {
-                    submitTimer = 0;
-
-                    if (!pendingSubmit || hasOpenFilterDropdown()) {
-                        return;
-                    }
-
-                    pendingSubmit = false;
-                    submit();
-                }, 0);
-            };
-
-            var handleFilterChange = function (target) {
-                if (!target || target.matches('[data-gp-sort-option]')) {
-                    return;
-                }
-
-                var dropdown = target.closest('.dropdown');
-
-                if (dropdown) {
-                    dropdown.dataset.gpFilterDirty = '1';
-                    return;
-                }
-
-                submit();
-            };
-
-            form.addEventListener('change', function (event) {
-                handleFilterChange(event.target);
-            });
-
-            // HumHub turns selects into Select2 widgets, which trigger a jQuery
-            // change event that does not reach native change listeners.
-            if (window.jQuery) {
-                window.jQuery(form).on('change', function (event) {
-                    if (event.target === form) {
-                        return;
-                    }
-
-                    handleFilterChange(event.target);
-                });
-            }
-
-            form.querySelectorAll('.dropdown').forEach(function (dropdown) {
-                dropdown.addEventListener('show.bs.dropdown', function () {
-                    if (submitTimer) {
-                        window.clearTimeout(submitTimer);
-                        submitTimer = 0;
-                    }
-                });
-
-                dropdown.addEventListener('hidden.bs.dropdown', function () {
-                    if (dropdown.dataset.gpFilterDirty === '1') {
-                        delete dropdown.dataset.gpFilterDirty;
-                        pendingSubmit = true;
-                    }
-
-                    if (pendingSubmit) {
-                        schedulePendingSubmit();
-                    }
-                });
-            });
-
-            form.addEventListener('keydown', function (event) {
-                if (event.key !== 'Enter') {
-                    return;
-                }
-
-                var target = event.target;
-
-                if (!target || !/^(INPUT|SELECT)$/.test(target.tagName)) {
-                    return;
-                }
-
-                if (target.type === 'checkbox' || target.type === 'radio') {
-                    return;
-                }
-
-                event.preventDefault();
-                submit();
-            });
         });
     }
 
@@ -329,24 +635,58 @@
         });
     }
 
-    function initGallerySort() {
-        document.querySelectorAll('[data-gp-sort-option]').forEach(function (input) {
-            if (input.dataset.gallerySortInitialized === '1') {
+    function initSortFilters() {
+        document.querySelectorAll('[data-gp-sort-filter]').forEach(function (filter) {
+            if (filter.dataset.gpSortFilterInitialized === '1') {
                 return;
             }
 
-            input.dataset.gallerySortInitialized = '1';
-            input.addEventListener('change', function () {
-                if (!input.checked || !input.form) {
+            filter.dataset.gpSortFilterInitialized = '1';
+
+            var button = filter.querySelector('.dropdown-toggle');
+            var buttonLabel = filter.querySelector('.gp-sort-filter__label');
+            var baseLabel = filter.getAttribute('data-gp-sort-filter-label') || '';
+            var radios = Array.prototype.slice.call(
+                filter.querySelectorAll('input[type="radio"]')
+            );
+
+            var update = function () {
+                var selected = radios.find(function (radio) {
+                    return radio.checked;
+                });
+
+                if (!selected) {
                     return;
                 }
 
-                if (typeof input.form.requestSubmit === 'function') {
-                    input.form.requestSubmit();
-                } else {
-                    input.form.submit();
+                var option = selected.closest('.gp-member-filter__option');
+                var optionLabel = option ? option.querySelector('span') : null;
+                var text = optionLabel ? optionLabel.textContent.trim() : selected.value;
+
+                if (buttonLabel) {
+                    buttonLabel.textContent = text;
                 }
+
+                if (button) {
+                    var ariaLabel = baseLabel + (text !== '' ? ' : ' + text : '');
+                    button.setAttribute('aria-label', ariaLabel);
+                    button.title = ariaLabel;
+                }
+            };
+
+            radios.forEach(function (radio) {
+                radio.addEventListener('change', function () {
+                    update();
+
+                    if (radio.checked && radio.form) {
+                        markFilterPending(radio.form, false);
+                        submitFilterForm(radio.form);
+                    }
+                });
             });
+
+            filter._gpUpdateLabel = update;
+            update();
         });
     }
 
@@ -615,6 +955,7 @@
                 box.addEventListener('change', update);
             });
 
+            filter._gpUpdateLabel = update;
             update();
         });
     }
@@ -662,6 +1003,7 @@
                 radio.addEventListener('change', update);
             });
 
+            filter._gpUpdateLabel = update;
             update();
         });
     }
@@ -672,6 +1014,74 @@
         }
 
         document.body.dataset.gpImageTagsBound = '1';
+
+        function updateRotationPreview(container) {
+            var input = container.querySelector('[data-gp-rotation-input]');
+            var image = container.querySelector('[data-gp-rotation-preview]');
+            var box = container.querySelector('[data-gp-rotation-preview-box]');
+
+            if (!input || !image) {
+                return;
+            }
+
+            var angle = ((parseInt(input.value || '0', 10) || 0) % 360 + 360) % 360;
+            var scale = 1;
+
+            if (angle % 180 === 90 && box && image.clientWidth > 0 && image.clientHeight > 0) {
+                var availableWidth = Math.max(0, box.clientWidth - 20);
+                var availableHeight = Math.max(0, box.clientHeight - 20);
+                scale = Math.min(
+                    availableWidth / image.clientHeight,
+                    availableHeight / image.clientWidth,
+                    1
+                );
+            }
+
+            image.style.transform = 'rotate(' + angle + 'deg) scale(' + scale + ')';
+        }
+
+        document.addEventListener('click', function (event) {
+            var button = event.target && event.target.closest
+                ? event.target.closest('[data-gp-rotation]')
+                : null;
+
+            if (!button) {
+                return;
+            }
+
+            var container = button.closest('[data-gp-image-rotation]');
+
+            if (!container) {
+                return;
+            }
+
+            var input = container.querySelector('[data-gp-rotation-input]');
+            var delta = parseInt(button.getAttribute('data-gp-rotation') || '0', 10);
+
+            if (!input || !delta) {
+                return;
+            }
+
+            event.preventDefault();
+
+            var current = parseInt(input.value || '0', 10) || 0;
+            input.value = String(((current + delta) % 360 + 360) % 360);
+            updateRotationPreview(container);
+        });
+
+        document.addEventListener('load', function (event) {
+            var image = event.target;
+
+            if (!image || !image.matches || !image.matches('[data-gp-rotation-preview]')) {
+                return;
+            }
+
+            var container = image.closest('[data-gp-image-rotation]');
+
+            if (container) {
+                updateRotationPreview(container);
+            }
+        }, true);
 
         document.addEventListener('submit', function (event) {
             var form = event.target.closest('form[data-gp-image-tags-form]');
@@ -756,24 +1166,12 @@
 
         document.body.dataset.gpBulkTagsBound = '1';
 
-        function findRoot(element) {
-            return element && element.closest ? element.closest('.gp-manage-photos') : null;
-        }
-
-        function selectedBoxes(root) {
-            return root
-                ? Array.prototype.slice.call(root.querySelectorAll('[data-gp-select-image]:checked'))
-                : [];
-        }
-
-        function setBox(box, checked) {
-            box.checked = checked;
-
-            var item = box.closest('[data-gp-item]');
-
-            if (item) {
-                item.classList.toggle('is-selected', checked);
+        function selectedItems(root) {
+            if (!root || !root._gpSelectionApi || typeof root._gpSelectionApi.getSelectedItems !== 'function') {
+                return [];
             }
+
+            return root._gpSelectionApi.getSelectedItems();
         }
 
         function countMessage(toolbar, count) {
@@ -788,191 +1186,45 @@
             return template.replace('{count}', String(count));
         }
 
-        function updateSelection(root) {
-            var toolbar = root ? root.querySelector('[data-gp-bulk-tags]') : null;
-
-            if (!toolbar) {
-                return;
-            }
-
-            var count = selectedBoxes(root).length;
-            var countEl = toolbar.querySelector('[data-gp-bulk-count]');
-
-            if (countEl) {
-                countEl.textContent = countMessage(toolbar, count);
-            }
-
-            var assign = toolbar.querySelector('[data-gp-bulk-assign]');
-            if (assign) {
-                assign.disabled = count === 0;
-            }
-
-            var clear = toolbar.querySelector('[data-gp-bulk-clear]');
-            if (clear) {
-                clear.disabled = count === 0;
-            }
-
+        function updateModalCount() {
             var modalCount = document.querySelector('[data-gp-bulk-modal-count]');
-            if (modalCount) {
-                var modalText = countMessage(toolbar, count);
 
-                if (modalCount.textContent !== modalText) {
-                    modalCount.textContent = modalText;
-                }
+            if (!modalCount) {
+                return;
+            }
+
+            var root = document.querySelector('.gp-manage-photos');
+            var toolbar = root ? root.querySelector('[data-gp-selection-controls]') : null;
+
+            if (!root || !toolbar) {
+                return;
+            }
+
+            var text = countMessage(toolbar, selectedItems(root).length);
+
+            if (modalCount.textContent !== text) {
+                modalCount.textContent = text;
             }
         }
 
-        function setSelectionMode(root, enabled) {
-            root.classList.toggle('is-selecting', enabled);
+        document.addEventListener('gp:selection:change', function (event) {
+            var target = event.target;
 
-            if (enabled) {
-                root.setAttribute('data-gp-selection-mode', '1');
-            } else {
-                root.removeAttribute('data-gp-selection-mode');
-            }
-
-            var toolbar = root.querySelector('[data-gp-bulk-tags]');
-
-            if (toolbar) {
-                var toggle = toolbar.querySelector('[data-gp-bulk-toggle]');
-                var bar = toolbar.querySelector('[data-gp-bulk-bar]');
-
-                if (toggle) {
-                    toggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-                    toggle.hidden = enabled;
-                }
-
-                if (bar) {
-                    bar.hidden = !enabled;
-                }
-            }
-
-            if (!enabled) {
-                root.querySelectorAll('[data-gp-select-image]').forEach(function (box) {
-                    setBox(box, false);
-                });
-            }
-
-            updateSelection(root);
-        }
-
-        document.addEventListener('click', function (event) {
-            var toggle = event.target.closest('[data-gp-bulk-toggle]');
-
-            if (toggle) {
-                event.preventDefault();
-                var toggleRoot = findRoot(toggle);
-
-                if (toggleRoot) {
-                    setSelectionMode(
-                        toggleRoot,
-                        toggleRoot.getAttribute('data-gp-selection-mode') !== '1'
-                    );
-                }
-
-                return;
-            }
-
-            var clear = event.target.closest('[data-gp-bulk-clear]');
-
-            if (clear) {
-                event.preventDefault();
-                var clearRoot = findRoot(clear);
-
-                if (clearRoot) {
-                    setSelectionMode(clearRoot, false);
-                }
-            }
-        });
-
-        // In selection mode a click on a tile selects it instead of opening the
-        // viewer or starting a drag. Checkbox/label, menu and button clicks keep
-        // their own behaviour.
-        document.addEventListener('click', function (event) {
-            var root = findRoot(event.target);
-
-            if (!root || root.getAttribute('data-gp-selection-mode') !== '1') {
-                return;
-            }
-
-            if (event.target.closest(
-                '.dropdown, [data-gp-action], [data-gp-select-wrap], input, button, a, label, [data-gp-no-select]'
-            )) {
-                return;
-            }
-
-            var item = event.target.closest('[data-gp-item]');
-
-            if (!item || !root.contains(item)) {
-                return;
-            }
-
-            var box = item.querySelector('[data-gp-select-image]');
-
-            if (!box) {
-                return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-            setBox(box, !box.checked);
-            updateSelection(root);
-        }, true);
-
-        document.addEventListener('change', function (event) {
-            var box = event.target.closest('[data-gp-select-image]');
-
-            if (!box) {
-                return;
-            }
-
-            setBox(box, box.checked);
-            updateSelection(findRoot(box));
-        });
-
-        document.addEventListener('gp:grid:action', function (event) {
-            var root = findRoot(event.target);
-
-            if (root) {
-                window.setTimeout(function () {
-                    updateSelection(root);
-                }, 0);
+            if (target && target.closest && target.closest('.gp-manage-photos')) {
+                updateModalCount();
             }
         });
 
         document.addEventListener('shown.bs.modal', function () {
-            var form = document.querySelector('[data-gp-bulk-tags-form]');
-            var root = document.querySelector('.gp-manage-photos');
-
-            if (form && root) {
-                updateSelection(root);
+            if (document.querySelector('[data-gp-bulk-tags-form]')) {
+                updateModalCount();
             }
         });
 
         // HumHub loads the modal content after the modal is shown, so watch
         // for the form insertion to fill in the selected image count.
         if (window.MutationObserver) {
-            var modalObserver = new MutationObserver(function () {
-                var modalCount = document.querySelector('[data-gp-bulk-modal-count]');
-
-                if (!modalCount) {
-                    return;
-                }
-
-                var root = document.querySelector('.gp-manage-photos');
-                var toolbar = root ? root.querySelector('[data-gp-bulk-tags]') : null;
-
-                if (!toolbar) {
-                    return;
-                }
-
-                var text = countMessage(toolbar, selectedBoxes(root).length);
-
-                if (modalCount.textContent !== text) {
-                    modalCount.textContent = text;
-                }
-            });
-
+            var modalObserver = new MutationObserver(updateModalCount);
             modalObserver.observe(document.body, { childList: true, subtree: true });
         }
 
@@ -987,7 +1239,7 @@
             event.stopImmediatePropagation();
 
             var root = document.querySelector('.gp-manage-photos');
-            var boxes = selectedBoxes(root);
+            var items = selectedItems(root);
             var error = form.querySelector('[data-gp-bulk-tags-error]');
             var buttons = form.querySelectorAll('button[type="submit"]');
             var genericError = form.getAttribute('data-gp-msg-generic-error')
@@ -997,7 +1249,7 @@
                 error.textContent = '';
             }
 
-            if (!boxes.length) {
+            if (!items.length) {
                 if (error) {
                     error.textContent = form.getAttribute('data-gp-msg-no-selection')
                         || 'Aucune image sélectionnée.';
@@ -1018,8 +1270,12 @@
 
             var body = new FormData(form);
 
-            boxes.forEach(function (box) {
-                body.append('imageIds[]', box.value);
+            items.forEach(function (item) {
+                var id = item.getAttribute('data-gp-item-id') || '';
+
+                if (id !== '') {
+                    body.append('imageIds[]', id);
+                }
             });
 
             fetch(form.action, {
@@ -1047,7 +1303,29 @@
                         instance.hide();
                     }
 
-                    window.location.reload();
+                    var manageRoot = document.querySelector('.gp-manage-photos');
+                    var status = manageRoot
+                        ? manageRoot.querySelector('[data-gp-selection-status]')
+                        : null;
+
+                    if (status) {
+                        status.textContent = data.message || '';
+                        status.hidden = !status.textContent;
+
+                        if (status._gpStatusTimer) {
+                            window.clearTimeout(status._gpStatusTimer);
+                        }
+
+                        status._gpStatusTimer = window.setTimeout(function () {
+                            status.hidden = true;
+                            status.textContent = '';
+                            status._gpStatusTimer = null;
+                        }, 5000);
+                    }
+
+                    buttons.forEach(function (button) {
+                        button.disabled = false;
+                    });
                 })
                 .catch(function (exception) {
                     if (error) {
@@ -1497,20 +1775,6 @@
                 activeIndex = -1;
             }
 
-            function submitFilter() {
-                var form = root.closest('form');
-
-                if (!form || form.dataset.gallerySubmitting === '1') {
-                    return;
-                }
-
-                if (typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
-                } else {
-                    form.submit();
-                }
-            }
-
             function hasTag(id, name) {
                 var normalizedName = (name || '').trim().toLowerCase();
                 var found = false;
@@ -1562,7 +1826,12 @@
 
                 input.value = '';
                 hideSuggestions();
-                submitFilter();
+
+                var form = root.closest('form[data-gp-filter-form]');
+
+                if (form) {
+                    markFilterPending(form, false);
+                }
             }
 
             function renderSuggestions(results, term) {
@@ -1749,7 +2018,12 @@
                 if (chip) {
                     chip.remove();
                     hideSuggestions();
-                    submitFilter();
+
+                    var form = root.closest('form[data-gp-filter-form]');
+
+                    if (form) {
+                        markFilterPending(form, false);
+                    }
                 }
             });
         });

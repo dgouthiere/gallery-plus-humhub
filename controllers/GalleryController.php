@@ -13,6 +13,7 @@ use humhub\modules\post\models\Post;
 use humhub\modules\gallery_plus\components\ImageBlackWhiteDetector;
 use humhub\modules\gallery_plus\components\ImageExif;
 use humhub\modules\gallery_plus\components\ImageFormat;
+use humhub\modules\gallery_plus\components\ImageRotation;
 use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\models\Gallery;
@@ -1790,7 +1791,57 @@ class GalleryController extends ContentContainerController
                 throw new HttpException(422, $image->getFirstError('title'));
             }
 
-            $profileChanged = $oldTitle !== (string)$image->title
+            $rotation = (int)Yii::$app->request->post('rotation', 0);
+            $rotated = false;
+
+            if ($rotation !== 0) {
+                if (!in_array($rotation, [90, 180, 270], true)) {
+                    $message = Yii::t('GalleryPlusModule.base', 'Rotation invalide.');
+
+                    if (Yii::$app->request->isAjax) {
+                        return $this->asJson(['success' => false, 'message' => $message]);
+                    }
+
+                    throw new HttpException(422, $message);
+                }
+
+                $file = $image->file;
+
+                if ($file === null) {
+                    $message = Yii::t('GalleryPlusModule.base', 'Fichier image introuvable.');
+
+                    if (Yii::$app->request->isAjax) {
+                        return $this->asJson(['success' => false, 'message' => $message]);
+                    }
+
+                    throw new HttpException(404, $message);
+                }
+
+                try {
+                    $currentContent = $file->getStore()->getContent();
+                    $result = ImageRotation::rotateContent($currentContent, $rotation);
+                    $file->setStoredFileContent($result['content']);
+                    $image->updateAttributes([
+                        'width' => (int)$result['width'],
+                        'height' => (int)$result['height'],
+                        'format' => ImageFormat::classify((int)$result['width'], (int)$result['height']),
+                    ]);
+                    $rotated = true;
+                } catch (\Throwable $e) {
+                    $message = trim($e->getMessage()) !== ''
+                        ? $e->getMessage()
+                        : Yii::t('GalleryPlusModule.base', 'Impossible de pivoter cette image.');
+
+                    if (Yii::$app->request->isAjax) {
+                        return $this->asJson(['success' => false, 'message' => $message]);
+                    }
+
+                    throw new HttpException(422, $message);
+                }
+            }
+
+            $profileChanged = $rotated
+                || $oldTitle !== (string)$image->title
                 || $oldDescription !== (string)$image->description;
 
             if ($profileChanged) {

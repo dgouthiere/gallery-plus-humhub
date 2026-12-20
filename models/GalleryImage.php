@@ -450,7 +450,11 @@ class GalleryImage extends ContentActiveRecord
         $space = $gallery !== null ? $gallery->getSpace() : null;
 
         return $space !== null
-            ? $space->createUrl('/gallery_plus/gallery/image', ['id' => $this->id, 'w' => $width])
+            ? $space->createUrl('/gallery_plus/gallery/image', [
+                'id' => $this->id,
+                'w' => $width,
+                'v' => $this->getFileVersion(),
+            ])
             : '';
     }
 
@@ -460,8 +464,22 @@ class GalleryImage extends ContentActiveRecord
         $space = $gallery !== null ? $gallery->getSpace() : null;
 
         return $space !== null
-            ? $space->createUrl('/gallery_plus/gallery/image', ['id' => $this->id])
+            ? $space->createUrl('/gallery_plus/gallery/image', [
+                'id' => $this->id,
+                'v' => $this->getFileVersion(),
+            ])
             : '';
+    }
+
+    /**
+     * Cache-busting token that changes whenever the stored file is replaced
+     * (for example after a rotation), so browsers request the new image.
+     */
+    private function getFileVersion(): string
+    {
+        $file = $this->file;
+
+        return $file !== null ? substr((string)$file->hash_sha1, 0, 12) : '';
     }
 
     /**

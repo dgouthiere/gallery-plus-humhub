@@ -7,6 +7,7 @@ use humhub\helpers\Html;
 /* @var $filterOpen bool */
 /* @var $activeFilterCount int */
 /* @var $activeFilterLabel string */
+/* @var $showReset bool */
 /* @var $filterBodyId string */
 /* @var $formId string */
 /* @var $formClass string */
@@ -18,6 +19,7 @@ $formId = $formId ?? 'gallery-plus-filter-nav';
 $formClass = trim('gallery-plus__filters wallFilterPanel ' . ($formClass ?? ''));
 $hiddenInputs = $hiddenInputs ?? [];
 $headerExtra = $headerExtra ?? '';
+$showReset = $showReset ?? ($activeFilterCount > 0);
 
 $visiblePanels = [];
 foreach ((array)$panels as $panelName => $blocks) {
@@ -58,10 +60,10 @@ if (!isset($visiblePanels['taxonomy'])) {
                 </span>
             <?php endif; ?>
 
-            <?php if ($filterOpen): ?>
-                <a href="<?= Html::encode($resetUrl) ?>" class="btn btn-light btn-sm">
+            <?php if ($showReset): ?>
+                <button type="button" class="btn btn-light btn-sm" data-gp-filter-reset>
                     <?= Yii::t('GalleryPlusModule.base', 'Réinitialiser les filtres') ?>
-                </a>
+                </button>
             <?php endif; ?>
 
             <?= $headerExtra ?>
@@ -103,6 +105,7 @@ if (!isset($visiblePanels['taxonomy'])) {
                     </div>
                 <?php endforeach; ?>
             </div>
+
         </div>
     </div>
 </div>

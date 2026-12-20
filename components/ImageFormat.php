@@ -138,7 +138,7 @@ class ImageFormat
         ];
     }
 
-    private static function readJpegOrientation(string $content): int
+    public static function readJpegOrientation(string $content): int
     {
         if (!function_exists('exif_read_data')) {
             return 1;

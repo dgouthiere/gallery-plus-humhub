@@ -4,6 +4,7 @@ namespace humhub\modules\gallery_plus\widgets;
 
 use Yii;
 use yii\base\Widget;
+use yii\helpers\StringHelper;
 
 /**
  * Configurable image drop zone.
@@ -30,6 +31,9 @@ class ImageDropZone extends Widget
 
     /** @var int|null Maximum file size in bytes */
     public ?int $maxSize = null;
+
+    /** @var int|null Total request size budget in bytes (defaults to post_max_size minus overhead) */
+    public ?int $maxTotalSize = null;
 
     /** @var array<int, array<string, mixed>> Already stored grid items */
     public array $existingItems = [];
@@ -103,6 +107,18 @@ class ImageDropZone extends Widget
     public function run(): string
     {
         $inputId = $this->inputId ?? ($this->getId() . '-input');
+        $maxTotalSize = $this->maxTotalSize;
+
+        if ($maxTotalSize === null) {
+            $postLimit = (int)StringHelper::convertIniSizeToBytes((string)ini_get('post_max_size'));
+
+            if ($postLimit > 0) {
+                $reserve = (int)min(262144, floor($postLimit * 0.05));
+                $maxTotalSize = max(0, $postLimit - $reserve);
+            } else {
+                $maxTotalSize = 0;
+            }
+        }
 
         return $this->render('image-drop-zone', [
             'inputId' => $inputId,
@@ -112,6 +128,7 @@ class ImageDropZone extends Widget
             'multiple' => $this->maxFiles !== 1,
             'accept' => $this->accept,
             'maxSize' => $this->maxSize,
+            'maxTotalSize' => max(0, (int)$maxTotalSize),
             'existingItems' => array_map([ImageGrid::class, 'normalizeItem'], $this->existingItems),
             'existingHashes' => $this->existingHashes,
             'menu' => $this->menu,
