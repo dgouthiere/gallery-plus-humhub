@@ -14,7 +14,7 @@ class GalleryBaseAsset extends AssetBundle
     ];
 
     public $js = [
-        'js/gallery.js',
+        'js/gallery-core.js',
     ];
 
     public $jsOptions = [

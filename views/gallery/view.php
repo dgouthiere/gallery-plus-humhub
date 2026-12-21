@@ -3,6 +3,7 @@
 use humhub\helpers\Html;
 use humhub\modules\comment\widgets\CommentLink;
 use humhub\modules\content\widgets\ContentObjectLinks;
+use humhub\modules\gallery_plus\assets\GalleryFiltersAsset;
 use humhub\modules\gallery_plus\assets\GalleryFullscreenAsset;
 use humhub\modules\gallery_plus\assets\GalleryViewAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
@@ -26,6 +27,7 @@ use humhub\widgets\bootstrap\Button;
 /* @var $csrf string */
 /* @var $csrfParam string */
 
+GalleryFiltersAsset::register($this);
 GalleryViewAsset::register($this);
 GalleryFullscreenAsset::register($this);
 

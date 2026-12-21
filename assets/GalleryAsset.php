@@ -16,6 +16,9 @@ class GalleryAsset extends AssetBundle
     public $depends = [
         GalleryViewAsset::class,
         GalleryFullscreenAsset::class,
+        GalleryFiltersAsset::class,
+        GalleryManageAsset::class,
+        GalleryPublicationAsset::class,
     ];
 
     public $js = [];

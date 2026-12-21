@@ -5,6 +5,9 @@ use humhub\modules\gallery_plus\assets\BoardAsset;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
 use humhub\modules\gallery_plus\assets\GalleryFullscreenAsset;
+use humhub\modules\gallery_plus\assets\GalleryGridAsset;
+use humhub\modules\gallery_plus\assets\GalleryManageAsset;
+use humhub\modules\gallery_plus\assets\GalleryPublicationAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
@@ -30,7 +33,12 @@ GalleryBaseAsset::register($this);
 GalleryFullscreenAsset::register($this);
 
 if ($tab === 'photos') {
+    GalleryManageAsset::register($this);
     DropZoneAsset::register($this);
+} elseif ($tab === 'publication') {
+    GalleryPublicationAsset::register($this);
+} elseif ($tab === 'contributors' || $tab === 'danger') {
+    GalleryGridAsset::register($this);
 }
 
 if ($canOperate && $boardEnabled && $tab === 'board') {
