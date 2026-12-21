@@ -20,7 +20,11 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $csrf string */
 /* @var $csrfParam string */
 /* @var $headerExtra string */
+/* @var $fullscreen bool */
+/* @var $returnTo string */
 
+$fullscreen = $fullscreen ?? false;
+$returnTo = $returnTo ?? '';
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedProjectIds = $search->normalizedProjectIds();
@@ -293,5 +297,9 @@ $sortingBlocks = [
         'appearance' => $appearanceBlocks,
         'sorting' => $sortingBlocks,
     ],
-    'hiddenInputs' => $galleryId !== null ? ['id' => (string)$galleryId] : [],
+    'hiddenInputs' => array_merge(
+        $galleryId !== null ? ['id' => (string)$galleryId] : [],
+        $returnTo !== '' ? ['return' => $returnTo] : [],
+        $fullscreen ? ['gpFullscreen' => '1'] : [],
+    ),
 ]) ?>

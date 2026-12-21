@@ -2908,3 +2908,83 @@ body.gp-viewer-open .modal-backdrop {
     outline: 2px dashed #fd7e14;
     outline-offset: -2px;
 }
+
+/* Gallery view and management fullscreen mode */
+.gallery-plus-view__top-back,
+.gp-manage__top-back {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.gallery-plus-view__top [hidden],
+.gp-manage__top [hidden] {
+    display: none !important;
+}
+
+.gallery-plus-view--fullscreen,
+.gallery-plus-manage--fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    margin: 0;
+    padding: 0 20px 24px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.gallery-plus-view--fullscreen .gallery-plus-view__top,
+.gallery-plus-manage--fullscreen .gp-manage__top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -20px 20px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--hh-background3, #e4e4e4);
+    background: var(--hh-background-color-main, #fff);
+}
+
+.gallery-plus-manage--fullscreen .gp-manage__top {
+    margin-bottom: 16px;
+}
+
+body.gp-gallery-fullscreen-open,
+body:has(.gallery-plus-view--fullscreen),
+body:has(.gallery-plus-manage--fullscreen) {
+    overflow: hidden;
+}
+
+html:has(.gallery-plus-view--fullscreen),
+html:has(.gallery-plus-manage--fullscreen) {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+
+body.gp-gallery-fullscreen-open .modal,
+body:has(.gallery-plus-view--fullscreen) .modal,
+body:has(.gallery-plus-manage--fullscreen) .modal {
+    z-index: 3600 !important;
+}
+
+body.gp-gallery-fullscreen-open .modal-backdrop,
+body:has(.gallery-plus-view--fullscreen) .modal-backdrop,
+body:has(.gallery-plus-manage--fullscreen) .modal-backdrop {
+    z-index: 3590 !important;
+}
+
+@media (max-width: 767px) {
+    .gallery-plus-view--fullscreen,
+    .gallery-plus-manage--fullscreen {
+        padding: 0 12px 16px;
+    }
+
+    .gallery-plus-view--fullscreen .gallery-plus-view__top,
+    .gallery-plus-manage--fullscreen .gp-manage__top {
+        margin: 0 -12px 16px;
+        padding: 10px 12px;
+    }
+}

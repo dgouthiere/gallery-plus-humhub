@@ -12,7 +12,11 @@ use humhub\widgets\form\ActiveForm;
 /* @var $isOwner bool */
 /* @var $canOperate bool */
 /* @var $canContribute bool */
+/* @var $fullscreen bool */
+/* @var $returnTo string */
 
+$fullscreen = $fullscreen ?? false;
+$returnTo = $returnTo ?? '';
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $maxImages = $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0;
 $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
@@ -154,8 +158,17 @@ $uploadLimit = $canContribute ? $maxImages : 1;
             'enctype' => 'multipart/form-data',
             'data-gallery-submit-once' => '1',
             'data-gp-manage-photos-form' => '1',
+            'data-gp-gallery-fullscreen-form' => '1',
         ],
     ]); ?>
+
+    <?php if ($fullscreen): ?>
+        <?= Html::hiddenInput('gpFullscreen', '1') ?>
+    <?php endif; ?>
+
+    <?php if ($returnTo !== ''): ?>
+        <?= Html::hiddenInput('return', $returnTo) ?>
+    <?php endif; ?>
 
     <div class="gp-manage__topbar">
         <div class="form-group gp-manage__save">

@@ -16,6 +16,8 @@ use humhub\widgets\form\ActiveForm;
 $metadataOnly = $metadataOnly ?? false;
 $formAction = $formAction ?? null;
 $manageForm = $manageForm ?? false;
+$fullscreen = $fullscreen ?? false;
+$returnTo = $returnTo ?? '';
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
 $currentUser = Yii::$app->user->identity;
@@ -87,6 +89,10 @@ if ($modalForm !== null) {
         ],
     ];
 
+    if ($manageForm) {
+        $formConfig['options']['data-gp-gallery-fullscreen-form'] = '1';
+    }
+
     if ($formAction !== null) {
         $formConfig['action'] = $formAction;
     }
@@ -101,6 +107,14 @@ if ($modalForm !== null) {
 
 <?php if ($manageForm): ?>
     <?= Html::hiddenInput('manageReturn', '1') ?>
+<?php endif; ?>
+
+<?php if ($manageForm && $fullscreen): ?>
+    <?= Html::hiddenInput('gpFullscreen', '1') ?>
+<?php endif; ?>
+
+<?php if ($manageForm && $returnTo !== ''): ?>
+    <?= Html::hiddenInput('return', $returnTo) ?>
 <?php endif; ?>
 
 <div class="mb-3 gp-gallery-title-field">

@@ -32,7 +32,28 @@ $canContribute = $gallery->canContribute();
 $manageLabel = ($canManageContent || $canOperate)
     ? Yii::t('GalleryPlusModule.base', 'Modifier la galerie et/ou ses images')
     : ($canContribute ? Yii::t('GalleryPlusModule.base', 'Contribuer') : null);
-$manageUrl = $space->createUrl('/gallery_plus/gallery/manage', ['id' => $gallery->id]);
+$returnToPhotos = (string)Yii::$app->request->get('return', '') === 'photos';
+$backUrl = $returnToPhotos
+    ? $space->createUrl('/gallery_plus/gallery/all-images')
+    : $space->createUrl('/gallery_plus/gallery');
+$backLabel = $returnToPhotos
+    ? Yii::t('GalleryPlusModule.base', 'Retour aux photos')
+    : Yii::t('GalleryPlusModule.base', 'Retour aux galeries');
+$isFullscreen = (int)Yii::$app->request->get('gpFullscreen', 0) === 1;
+$manageUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge(
+    ['id' => $gallery->id],
+    $returnToPhotos ? ['return' => 'photos'] : [],
+    $isFullscreen ? ['gpFullscreen' => 1] : [],
+));
+$currentQuery = Yii::$app->request->get();
+unset($currentQuery['gpFullscreen']);
+$fullscreenUrl = $space->createUrl('/gallery_plus/gallery/view', array_merge($currentQuery, [
+    'id' => $gallery->id,
+    'gpFullscreen' => 1,
+]));
+$exitFullscreenUrl = $space->createUrl('/gallery_plus/gallery/view', array_merge($currentQuery, [
+    'id' => $gallery->id,
+]));
 
 $galleryLinks = ContentObjectLinks::widget([
     'object' => $gallery,
@@ -46,22 +67,61 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
 ?>
 
 <div
-    class="gallery-plus-view"
+    class="gallery-plus-view<?= $isFullscreen ? ' gallery-plus-view--fullscreen' : '' ?>"
     data-gp-selection-root="1"
+    data-gp-gallery-fullscreen-root="1"
+    data-gp-gallery-fullscreen-mode="view"
+    data-gp-gallery-fullscreen-active="<?= $isFullscreen ? '1' : '0' ?>"
     data-gp-comment-count-url="<?= Html::encode($space->createUrl('/gallery_plus/gallery/comment-count')) ?>"
 >
     <div class="gallery-plus-view__top">
-        <?= Button::back(
-            $space->createUrl('/gallery_plus/gallery'),
-            Yii::t('GalleryPlusModule.base', 'Retour aux galeries'),
-        )->right(false) ?>
+        <div class="gallery-plus-view__top-back">
+            <span data-gp-gallery-fullscreen-back<?= $isFullscreen ? ' hidden' : '' ?>>
+                <?= Button::back(
+                    $backUrl,
+                    $backLabel,
+                )->right(false) ?>
+            </span>
+
+            <?= Html::a(
+                '<i class="fa fa-compress me-1" aria-hidden="true"></i>'
+                . Html::encode(Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran')),
+                $exitFullscreenUrl,
+                [
+                    'class' => 'btn btn-light btn-sm',
+                    'encode' => false,
+                    'data-gp-gallery-fullscreen-exit' => '1',
+                    'hidden' => !$isFullscreen,
+                    'title' => Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran'),
+                ],
+            ) ?>
+        </div>
 
         <div class="gallery-plus-view__top-actions">
+            <?php if (!empty($imageItems)): ?>
+                <?= Html::a(
+                    '<i class="fa fa-expand me-1" aria-hidden="true"></i>'
+                    . Html::encode(Yii::t('GalleryPlusModule.base', 'Plein écran')),
+                    $fullscreenUrl,
+                    [
+                        'class' => 'btn btn-light btn-sm',
+                        'encode' => false,
+                        'data-gp-gallery-fullscreen-enter' => '1',
+                        'hidden' => $isFullscreen,
+                        'title' => Yii::t('GalleryPlusModule.base', 'Afficher en plein écran'),
+                    ],
+                ) ?>
+            <?php endif; ?>
+
             <?php if ($manageLabel !== null): ?>
                 <?= Html::a(
                     '<i class="fa fa-cog me-1" aria-hidden="true"></i>' . Html::encode($manageLabel),
                     $manageUrl,
-                    ['class' => 'btn btn-light btn-sm', 'encode' => false],
+                    [
+                        'class' => 'btn btn-light btn-sm',
+                        'encode' => false,
+                        'data-gp-gallery-fullscreen-link' => '1',
+                    ],
                 ) ?>
             <?php endif; ?>
         </div>
@@ -100,8 +160,14 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
         'projectOptions' => $projectOptions,
         'filtered' => $filtered,
         'actionUrl' => $space->createUrl('/gallery_plus/gallery/view'),
-        'resetUrl' => $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]),
+        'resetUrl' => $space->createUrl('/gallery_plus/gallery/view', array_merge(
+            ['id' => $gallery->id],
+            $returnToPhotos ? ['return' => 'photos'] : [],
+            $isFullscreen ? ['gpFullscreen' => 1] : [],
+        )),
         'galleryId' => $gallery->id,
+        'fullscreen' => $isFullscreen,
+        'returnTo' => $returnToPhotos ? 'photos' : '',
         'filterBodyId' => 'gallery-plus-photo-filter-body',
         'csrf' => $csrf,
         'csrfParam' => $csrfParam,

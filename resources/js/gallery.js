@@ -1842,6 +1842,8 @@
             if (anchor.hasAttribute('download')
                 || anchor.hasAttribute('data-action-click')
                 || anchor.hasAttribute('data-bs-toggle')
+                || anchor.hasAttribute('data-gp-gallery-fullscreen-enter')
+                || anchor.hasAttribute('data-gp-gallery-fullscreen-exit')
                 || anchor.closest('.modal')) {
                 return;
             }

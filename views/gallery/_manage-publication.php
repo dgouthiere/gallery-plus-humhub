@@ -7,17 +7,22 @@ use humhub\modules\gallery_plus\models\Gallery;
 /* @var $space \humhub\modules\space\models\Space */
 /* @var $imageCount int */
 /* @var $hasCover bool */
+/* @var $fullscreen bool */
+/* @var $returnTo string */
 /* @var $csrf string */
 /* @var $csrfParam string */
 
+$fullscreen = $fullscreen ?? false;
+$returnTo = $returnTo ?? '';
 $isDraft = !$gallery->isPublished();
 $canPublish = $imageCount > 0 && $hasCover;
 $selectedTarget = $gallery->getPublicationTargetVisibility();
 $updateUrl = $space->createUrl('/gallery_plus/gallery/update-publication', ['id' => $gallery->id]);
-$managePhotosUrl = $space->createUrl('/gallery_plus/gallery/manage', [
-    'id' => $gallery->id,
-    'tab' => 'photos',
-]);
+$managePhotosUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge(
+    ['id' => $gallery->id, 'tab' => 'photos'],
+    $returnTo !== '' ? ['return' => $returnTo] : [],
+    $fullscreen ? ['gpFullscreen' => 1] : [],
+));
 $targetOptions = Gallery::getPublicationVisibilityOptions();
 ?>
 
@@ -28,8 +33,15 @@ $targetOptions = Gallery::getPublicationVisibilityOptions();
         class="gp-manage-publish-form"
         data-gp-publication-form="1"
         data-gallery-submit-once="1"
+        data-gp-gallery-fullscreen-form="1"
     >
         <?= Html::hiddenInput($csrfParam, $csrf) ?>
+        <?php if ($fullscreen): ?>
+            <?= Html::hiddenInput('gpFullscreen', '1') ?>
+        <?php endif; ?>
+        <?php if ($returnTo !== ''): ?>
+            <?= Html::hiddenInput('return', $returnTo) ?>
+        <?php endif; ?>
 
         <fieldset class="mb-3">
             <legend class="form-label">
@@ -94,7 +106,10 @@ $targetOptions = Gallery::getPublicationVisibilityOptions();
                     <?= Html::a(
                         Yii::t('GalleryPlusModule.base', 'Ajouter des photos'),
                         $managePhotosUrl,
-                        ['class' => 'alert-link'],
+                        [
+                            'class' => 'alert-link',
+                            'data-gp-gallery-fullscreen-link' => '1',
+                        ],
                     ) ?>
                 </div>
             <?php endif; ?>

@@ -2,7 +2,11 @@
 
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
+/* @var $fullscreen bool */
+/* @var $returnTo string */
 
+$fullscreen = $fullscreen ?? false;
+$returnTo = $returnTo ?? '';
 $editUrl = $space->createUrl('/gallery_plus/gallery/edit', ['id' => $gallery->id]);
 ?>
 
@@ -21,5 +25,7 @@ $editUrl = $space->createUrl('/gallery_plus/gallery/edit', ['id' => $gallery->id
         'metadataOnly' => true,
         'formAction' => $editUrl,
         'manageForm' => true,
+        'fullscreen' => $fullscreen,
+        'returnTo' => $returnTo,
     ]) ?>
 </div>

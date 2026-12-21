@@ -254,10 +254,10 @@ class GalleryController extends ContentContainerController
                     }
 
                     if ((int)Yii::$app->request->post('manageReturn', 0) === 1) {
-                        return $this->redirect($space->createUrl('/gallery_plus/gallery/manage', [
+                        return $this->redirect($space->createUrl('/gallery_plus/gallery/manage', array_merge([
                             'id' => $model->id,
                             'tab' => 'informations',
-                        ]));
+                        ], $this->manageContextParams())));
                     }
 
                     return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]));
@@ -291,6 +291,21 @@ class GalleryController extends ContentContainerController
             'model' => $model,
             'space' => $space,
         ]);
+    }
+
+    private function manageContextParams(): array
+    {
+        $params = [];
+
+        if ((int)Yii::$app->request->post('gpFullscreen', 0) === 1) {
+            $params['gpFullscreen'] = 1;
+        }
+
+        if ((string)Yii::$app->request->post('return', '') === 'photos') {
+            $params['return'] = 'photos';
+        }
+
+        return $params;
     }
 
     private function firstModelError(\yii\base\Model $model): ?string
@@ -421,10 +436,10 @@ class GalleryController extends ContentContainerController
             throw new HttpException(403);
         }
 
-        $returnUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+        $returnUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', array_merge([
             'id' => $gallery->id,
             'tab' => 'contributors',
-        ]);
+        ], $this->manageContextParams()));
         $userId = (int)Yii::$app->request->post('userId', 0);
         $space = $this->contentContainer;
         $member = $userId > 0
@@ -495,10 +510,10 @@ class GalleryController extends ContentContainerController
             );
         }
 
-        return $this->redirect($this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+        return $this->redirect($this->contentContainer->createUrl('/gallery_plus/gallery/manage', array_merge([
             'id' => $gallery->id,
             'tab' => 'contributors',
-        ]));
+        ], $this->manageContextParams())));
     }
 
     public function actionPublish($id)
@@ -596,10 +611,10 @@ class GalleryController extends ContentContainerController
             throw new HttpException(403);
         }
 
-        $manageUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
+        $manageUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', array_merge([
             'id' => $gallery->id,
             'tab' => 'publication',
-        ]);
+        ], $this->manageContextParams()));
 
         $status = (string)Yii::$app->request->post('status', $gallery->isPublished() ? 'published' : 'draft');
 
@@ -687,10 +702,10 @@ class GalleryController extends ContentContainerController
             throw new HttpException(403);
         }
 
-        $returnUrl = $space->createUrl('/gallery_plus/gallery/manage', [
+        $returnUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge([
             'id' => $gallery->id,
             'tab' => 'photos',
-        ]);
+        ], $this->manageContextParams()));
 
         $postedGallery = Yii::$app->request->post('Gallery', []);
 

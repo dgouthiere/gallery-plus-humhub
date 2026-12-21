@@ -387,7 +387,10 @@ class GalleryImageItems
             $menu[] = [
                 'label' => Yii::t('GalleryPlusModule.base', 'Ouvrir la galerie'),
                 'icon' => 'fa-external-link',
-                'url' => $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]),
+                'url' => $space->createUrl('/gallery_plus/gallery/view', [
+                    'id' => $gallery->id,
+                    'return' => 'photos',
+                ]),
             ];
         }
 
