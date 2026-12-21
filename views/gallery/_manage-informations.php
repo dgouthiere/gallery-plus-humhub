@@ -1,12 +1,12 @@
 <?php
 
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
+
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
-/* @var $fullscreen bool */
-/* @var $returnTo string */
+/* @var $navigation GalleryNavigationContext */
 
-$fullscreen = $fullscreen ?? false;
-$returnTo = $returnTo ?? '';
+$navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $editUrl = $space->createUrl('/gallery_plus/gallery/edit', ['id' => $gallery->id]);
 ?>
 
@@ -25,7 +25,6 @@ $editUrl = $space->createUrl('/gallery_plus/gallery/edit', ['id' => $gallery->id
         'metadataOnly' => true,
         'formAction' => $editUrl,
         'manageForm' => true,
-        'fullscreen' => $fullscreen,
-        'returnTo' => $returnTo,
+        'navigation' => $navigation,
     ]) ?>
 </div>

@@ -27,49 +27,66 @@ class ImageBlackWhiteDetector
             return false;
         }
 
+        try {
+            return self::isBlackAndWhiteImage($image);
+        } finally {
+            imagedestroy($image);
+        }
+    }
+
+    /**
+     * Detect black and white on an already decoded GD image so callers that
+     * already decoded the picture (for example image uploads) do not decode
+     * it a second time.
+     *
+     * @param \GdImage|resource $image
+     */
+    public static function isBlackAndWhiteImage($image): bool
+    {
         $sample = @imagescale($image, self::SAMPLE_SIZE, self::SAMPLE_SIZE, IMG_BILINEAR_FIXED);
-        imagedestroy($image);
 
         if ($sample === false) {
             return false;
         }
 
-        $width = imagesx($sample);
-        $height = imagesy($sample);
-        $colored = 0;
-        $total = 0;
+        try {
+            $width = imagesx($sample);
+            $height = imagesy($sample);
+            $colored = 0;
+            $total = 0;
 
-        for ($y = 0; $y < $height; $y++) {
-            for ($x = 0; $x < $width; $x++) {
-                $index = imagecolorat($sample, $x, $y);
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $index = imagecolorat($sample, $x, $y);
 
-                if ($index === false) {
-                    continue;
+                    if ($index === false) {
+                        continue;
+                    }
+
+                    $rgba = imagecolorsforindex($sample, $index);
+                    $alpha = (int)($rgba['alpha'] ?? 0);
+
+                    // Ignore fully transparent pixels, whose RGB values are meaningless.
+                    if ($alpha >= 120) {
+                        continue;
+                    }
+
+                    $red = (int)($rgba['red'] ?? 0);
+                    $green = (int)($rgba['green'] ?? 0);
+                    $blue = (int)($rgba['blue'] ?? 0);
+
+                    $difference = max($red, $green, $blue) - min($red, $green, $blue);
+
+                    if ($difference >= self::COLOR_DIFFERENCE_THRESHOLD) {
+                        $colored++;
+                    }
+
+                    $total++;
                 }
-
-                $rgba = imagecolorsforindex($sample, $index);
-                $alpha = (int)($rgba['alpha'] ?? 0);
-
-                // Ignore fully transparent pixels, whose RGB values are meaningless.
-                if ($alpha >= 120) {
-                    continue;
-                }
-
-                $red = (int)($rgba['red'] ?? 0);
-                $green = (int)($rgba['green'] ?? 0);
-                $blue = (int)($rgba['blue'] ?? 0);
-
-                $difference = max($red, $green, $blue) - min($red, $green, $blue);
-
-                if ($difference >= self::COLOR_DIFFERENCE_THRESHOLD) {
-                    $colored++;
-                }
-
-                $total++;
             }
+        } finally {
+            imagedestroy($sample);
         }
-
-        imagedestroy($sample);
 
         if ($total === 0) {
             return false;

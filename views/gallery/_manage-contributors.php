@@ -1,19 +1,18 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\GalleryContributor;
 
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
 /* @var $contributors GalleryContributor[] */
 /* @var $availableContributorOptions array<int, string> */
-/* @var $fullscreen bool */
-/* @var $returnTo string */
+/* @var $navigation GalleryNavigationContext */
 /* @var $csrf string */
 /* @var $csrfParam string */
 
-$fullscreen = $fullscreen ?? false;
-$returnTo = $returnTo ?? '';
+$navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $addUrl = $space->createUrl('/gallery_plus/gallery/add-contributor', ['id' => $gallery->id]);
 $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id' => $gallery->id]);
 ?>
@@ -34,12 +33,7 @@ $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id'
         data-gp-gallery-fullscreen-form="1"
     >
         <?= Html::hiddenInput($csrfParam, $csrf) ?>
-        <?php if ($fullscreen): ?>
-            <?= Html::hiddenInput('gpFullscreen', '1') ?>
-        <?php endif; ?>
-        <?php if ($returnTo !== ''): ?>
-            <?= Html::hiddenInput('return', $returnTo) ?>
-        <?php endif; ?>
+        <?= $navigation->hiddenInputs() ?>
 
         <label class="form-label" for="gp-gallery-contributor-add">
             <?= Yii::t('GalleryPlusModule.base', 'Ajouter un contributeur') ?>
@@ -119,12 +113,7 @@ $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id'
                                 data-gp-gallery-fullscreen-form="1"
                             >
                                 <?= Html::hiddenInput($csrfParam, $csrf) ?>
-                                <?php if ($fullscreen): ?>
-                                    <?= Html::hiddenInput('gpFullscreen', '1') ?>
-                                <?php endif; ?>
-                                <?php if ($returnTo !== ''): ?>
-                                    <?= Html::hiddenInput('return', $returnTo) ?>
-                                <?php endif; ?>
+                                <?= $navigation->hiddenInputs() ?>
                                 <?= Html::hiddenInput('userId', (string)(int)$contributor->user_id) ?>
                                 <button
                                     type="submit"

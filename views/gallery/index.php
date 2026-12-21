@@ -292,8 +292,6 @@ $sortingBlocks = [
             'id' => 'gallery-plus-grid',
             'galleries' => $galleries,
             'space' => $space,
-            'isOwner' => $isOwner,
-            'filtered' => $filtered,
             'group' => $search->group,
         ]) ?>
 

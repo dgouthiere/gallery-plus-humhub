@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
 use humhub\widgets\bootstrap\Button;
@@ -22,7 +23,7 @@ $footer = ModalButton::cancel() . ' ' . ($draftMode
     ? Button::save(Yii::t('GalleryPlusModule.base', 'Ajouter aux changements'))->submit()
     : Button::save()->submit());
 
-$thumbnailUrl = $image->getThumbUrl(120);
+$thumbnailUrl = $image->getThumbUrl(ImageVariant::WIDTH_THUMB);
 $title = '<span>' . Html::encode(Yii::t('GalleryPlusModule.base', 'Modifier l’image')) . '</span>';
 
 if ($thumbnailUrl !== '') {

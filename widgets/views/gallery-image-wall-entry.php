@@ -2,6 +2,7 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\components\ImageVariant;
 
 /* @var $image \humhub\modules\gallery_plus\models\GalleryImage */
 
@@ -23,7 +24,7 @@ $moreLabel = $extraImages > 1
         <?php if ($cover !== null): ?>
             <img
                 class="gallery-plus-activity__mini-cover"
-                src="<?= Html::encode($cover->getThumbUrl(80)) ?>"
+                src="<?= Html::encode($cover->getThumbUrl(ImageVariant::WIDTH_THUMB)) ?>"
                 alt=""
                 loading="lazy"
             >
@@ -46,7 +47,7 @@ $moreLabel = $extraImages > 1
 
     <a class="gallery-plus-activity__media" href="<?= Html::encode($imageUrl) ?>">
         <img
-            src="<?= Html::encode($image->getThumbUrl(1200)) ?>"
+            src="<?= Html::encode($image->getThumbUrl(ImageVariant::WIDTH_WALL)) ?>"
             alt="<?= Html::encode($alt) ?>"
             loading="lazy"
         >

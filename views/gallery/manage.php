@@ -4,6 +4,7 @@ use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\BoardAsset;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\widgets\bootstrap\Button;
@@ -34,31 +35,19 @@ if ($canOperate && $boardEnabled && $tab === 'board') {
     BoardAsset::register($this);
 }
 
-$returnToPhotos = (string)Yii::$app->request->get('return', '') === 'photos';
-$returnParam = $returnToPhotos ? ['return' => 'photos'] : [];
-$backUrl = $returnToPhotos
-    ? $space->createUrl('/gallery_plus/gallery/all-images')
-    : $space->createUrl('/gallery_plus/gallery');
-$backLabel = $returnToPhotos
-    ? Yii::t('GalleryPlusModule.base', 'Retour aux photos')
-    : Yii::t('GalleryPlusModule.base', 'Retour aux galeries');
-$isFullscreen = (int)Yii::$app->request->get('gpFullscreen', 0) === 1;
-$viewUrl = $space->createUrl('/gallery_plus/gallery/view', array_merge(
-    ['id' => $gallery->id],
-    $returnParam,
-    $isFullscreen ? ['gpFullscreen' => 1] : [],
-));
-$currentQuery = Yii::$app->request->get();
-unset($currentQuery['gpFullscreen']);
-$fullscreenUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge($currentQuery, [
+$navigation = GalleryNavigationContext::fromRequest();
+$isFullscreen = $navigation->isFullscreen();
+$backUrl = $navigation->backUrl($space);
+$backLabel = $navigation->backLabel();
+$viewUrl = $navigation->url($space, '/gallery_plus/gallery/view', ['id' => $gallery->id]);
+$fullscreenUrl = $navigation->fullscreenUrl($space, '/gallery_plus/gallery/manage', [
     'id' => $gallery->id,
     'tab' => $tab,
-    'gpFullscreen' => 1,
-]));
-$exitFullscreenUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge($currentQuery, [
+]);
+$exitFullscreenUrl = $navigation->exitFullscreenUrl($space, '/gallery_plus/gallery/manage', [
     'id' => $gallery->id,
     'tab' => $tab,
-]));
+]);
 
 $tabs = ['photos' => Yii::t('GalleryPlusModule.base', 'Photos')];
 
@@ -173,11 +162,10 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
             <li class="nav-item">
                 <?= Html::a(
                     Html::encode($label),
-                    $space->createUrl('/gallery_plus/gallery/manage', array_merge(
-                        ['id' => $gallery->id, 'tab' => $key],
-                        $returnParam,
-                        $isFullscreen ? ['gpFullscreen' => 1] : [],
-                    )),
+                    $navigation->url($space, '/gallery_plus/gallery/manage', [
+                        'id' => $gallery->id,
+                        'tab' => $key,
+                    ]),
                     [
                         'class' => 'nav-link' . ($tab === $key ? ' active' : ''),
                         'data-gp-gallery-fullscreen-link' => '1',
@@ -196,8 +184,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
                 'isOwner' => $isOwner,
                 'canOperate' => $canOperate,
                 'canContribute' => $canContribute,
-                'fullscreen' => $isFullscreen,
-                'returnTo' => $returnToPhotos ? 'photos' : '',
+                'navigation' => $navigation,
                 'csrf' => $csrf,
                 'csrfParam' => $csrfParam,
             ]) ?>
@@ -205,8 +192,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
             <?= $this->render('_manage-informations', [
                 'gallery' => $gallery,
                 'space' => $space,
-                'fullscreen' => $isFullscreen,
-                'returnTo' => $returnToPhotos ? 'photos' : '',
+                'navigation' => $navigation,
             ]) ?>
         <?php elseif ($tab === 'contributors' && $canManageContent): ?>
             <?= $this->render('_manage-contributors', [
@@ -214,8 +200,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
                 'space' => $space,
                 'contributors' => $contributors,
                 'availableContributorOptions' => $availableContributorOptions,
-                'fullscreen' => $isFullscreen,
-                'returnTo' => $returnToPhotos ? 'photos' : '',
+                'navigation' => $navigation,
                 'csrf' => $csrf,
                 'csrfParam' => $csrfParam,
             ]) ?>
@@ -231,8 +216,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
                 'space' => $space,
                 'imageCount' => $imageCount,
                 'hasCover' => $hasCover,
-                'fullscreen' => $isFullscreen,
-                'returnTo' => $returnToPhotos ? 'photos' : '',
+                'navigation' => $navigation,
                 'csrf' => $csrf,
                 'csrfParam' => $csrfParam,
             ]) ?>

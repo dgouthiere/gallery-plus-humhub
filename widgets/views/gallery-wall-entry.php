@@ -2,6 +2,7 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\components\ImageVariant;
 
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 
@@ -26,7 +27,7 @@ $url = $gallery->getUrl();
     <?php if ($cover !== null): ?>
         <a class="gallery-plus-activity__media" href="<?= Html::encode($url) ?>">
             <img
-                src="<?= Html::encode($cover->getThumbUrl(1200)) ?>"
+                src="<?= Html::encode($cover->getThumbUrl(ImageVariant::WIDTH_WALL)) ?>"
                 alt="<?= Html::encode($gallery->title) ?>"
                 loading="lazy"
             >

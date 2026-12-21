@@ -1,6 +1,7 @@
 <?php
 
 use humhub\modules\gallery_plus\components\GalleryFilterHelper;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\widgets\MemberFilter;
 use humhub\modules\gallery_plus\widgets\SortFilter;
@@ -20,11 +21,9 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $csrf string */
 /* @var $csrfParam string */
 /* @var $headerExtra string */
-/* @var $fullscreen bool */
-/* @var $returnTo string */
+/* @var $navigation GalleryNavigationContext */
 
-$fullscreen = $fullscreen ?? false;
-$returnTo = $returnTo ?? '';
+$navigation = $navigation ?? new GalleryNavigationContext();
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
 $selectedProjectIds = $search->normalizedProjectIds();
@@ -299,7 +298,6 @@ $sortingBlocks = [
     ],
     'hiddenInputs' => array_merge(
         $galleryId !== null ? ['id' => (string)$galleryId] : [],
-        $returnTo !== '' ? ['return' => $returnTo] : [],
-        $fullscreen ? ['gpFullscreen' => '1'] : [],
+        $navigation->contextParams(),
     ),
 ]) ?>

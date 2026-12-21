@@ -1,28 +1,26 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
 /* @var $imageCount int */
 /* @var $hasCover bool */
-/* @var $fullscreen bool */
-/* @var $returnTo string */
+/* @var $navigation GalleryNavigationContext */
 /* @var $csrf string */
 /* @var $csrfParam string */
 
-$fullscreen = $fullscreen ?? false;
-$returnTo = $returnTo ?? '';
+$navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $isDraft = !$gallery->isPublished();
 $canPublish = $imageCount > 0 && $hasCover;
 $selectedTarget = $gallery->getPublicationTargetVisibility();
 $updateUrl = $space->createUrl('/gallery_plus/gallery/update-publication', ['id' => $gallery->id]);
-$managePhotosUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge(
-    ['id' => $gallery->id, 'tab' => 'photos'],
-    $returnTo !== '' ? ['return' => $returnTo] : [],
-    $fullscreen ? ['gpFullscreen' => 1] : [],
-));
+$managePhotosUrl = $navigation->url($space, '/gallery_plus/gallery/manage', [
+    'id' => $gallery->id,
+    'tab' => 'photos',
+]);
 $targetOptions = Gallery::getPublicationVisibilityOptions();
 ?>
 
@@ -36,12 +34,7 @@ $targetOptions = Gallery::getPublicationVisibilityOptions();
         data-gp-gallery-fullscreen-form="1"
     >
         <?= Html::hiddenInput($csrfParam, $csrf) ?>
-        <?php if ($fullscreen): ?>
-            <?= Html::hiddenInput('gpFullscreen', '1') ?>
-        <?php endif; ?>
-        <?php if ($returnTo !== ''): ?>
-            <?= Html::hiddenInput('return', $returnTo) ?>
-        <?php endif; ?>
+        <?= $navigation->hiddenInputs() ?>
 
         <fieldset class="mb-3">
             <legend class="form-label">

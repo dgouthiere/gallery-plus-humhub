@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\widgets\GalleryImageItems;
@@ -13,11 +14,9 @@ use humhub\widgets\form\ActiveForm;
 /* @var $isOwner bool */
 /* @var $canOperate bool */
 /* @var $canContribute bool */
-/* @var $fullscreen bool */
-/* @var $returnTo string */
+/* @var $navigation GalleryNavigationContext */
 
-$fullscreen = $fullscreen ?? false;
-$returnTo = $returnTo ?? '';
+$navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $maxImages = $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0;
 $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
@@ -94,13 +93,7 @@ $uploadLimit = $canContribute ? $maxImages : 1;
         ],
     ]); ?>
 
-    <?php if ($fullscreen): ?>
-        <?= Html::hiddenInput('gpFullscreen', '1') ?>
-    <?php endif; ?>
-
-    <?php if ($returnTo !== ''): ?>
-        <?= Html::hiddenInput('return', $returnTo) ?>
-    <?php endif; ?>
+    <?= $navigation->hiddenInputs() ?>
 
     <div class="gp-manage__topbar">
         <div class="form-group gp-manage__save">

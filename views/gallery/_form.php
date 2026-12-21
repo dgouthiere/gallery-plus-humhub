@@ -3,6 +3,7 @@
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\gallery_plus\Module;
@@ -17,8 +18,7 @@ use humhub\widgets\form\ActiveForm;
 $metadataOnly = $metadataOnly ?? false;
 $formAction = $formAction ?? null;
 $manageForm = $manageForm ?? false;
-$fullscreen = $fullscreen ?? false;
-$returnTo = $returnTo ?? '';
+$navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
 $currentUser = Yii::$app->user->identity;
@@ -68,12 +68,8 @@ if ($modalForm !== null) {
     <?= Html::hiddenInput('manageReturn', '1') ?>
 <?php endif; ?>
 
-<?php if ($manageForm && $fullscreen): ?>
-    <?= Html::hiddenInput('gpFullscreen', '1') ?>
-<?php endif; ?>
-
-<?php if ($manageForm && $returnTo !== ''): ?>
-    <?= Html::hiddenInput('return', $returnTo) ?>
+<?php if ($manageForm): ?>
+    <?= $navigation->hiddenInputs() ?>
 <?php endif; ?>
 
 <div class="mb-3 gp-gallery-title-field">

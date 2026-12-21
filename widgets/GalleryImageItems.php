@@ -9,6 +9,7 @@ use humhub\modules\content\models\Content;
 use humhub\modules\content\widgets\ContentObjectLinks;
 use humhub\modules\file\converter\PreviewImage;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryProject;
@@ -113,8 +114,8 @@ class GalleryImageItems
             $items[] = [
                 'id' => (string)$image->id,
                 'title' => $displayName,
-                'imageUrl' => $image->getThumbUrl(600, $gallery),
-                'viewerUrl' => $image->getThumbUrl(1600, $gallery),
+                'imageUrl' => $image->getThumbUrl(ImageVariant::WIDTH_GRID, $gallery),
+                'viewerUrl' => $image->getThumbUrl(ImageVariant::WIDTH_VIEWER, $gallery),
                 'viewerFullUrl' => $image->getFullUrl($gallery),
                 'exifUrl' => $exifUrl,
                 'ratio' => $image->getRatio(),
@@ -483,8 +484,8 @@ class GalleryImageItems
             'caption' => $includeGallery,
             'captionTitle' => $includeGallery ? $gallery->title : '',
             'captionSubtitle' => $includeGallery ? $authorName : '',
-            'imageUrl' => $image->getThumbUrl(800, $gallery),
-            'viewerUrl' => $image->getThumbUrl(1600, $gallery),
+            'imageUrl' => $image->getThumbUrl(ImageVariant::WIDTH_CARD, $gallery),
+            'viewerUrl' => $image->getThumbUrl(ImageVariant::WIDTH_VIEWER, $gallery),
             'viewerFullUrl' => $image->getFullUrl($gallery),
             'exifUrl' => $exifUrl,
             'ratio' => $image->getRatio(),

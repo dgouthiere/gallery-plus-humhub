@@ -441,7 +441,7 @@ class GalleryImage extends ContentActiveRecord
         return $width > 0 && $height > 0 ? $width / $height : 1.0;
     }
 
-    public function getThumbUrl(int $width = 800, ?Gallery $gallery = null): string
+    public function getThumbUrl(int $width = ImageVariant::WIDTH_CARD, ?Gallery $gallery = null): string
     {
         $gallery = $gallery ?? $this->gallery;
         $space = $gallery !== null ? $gallery->getSpace() : null;

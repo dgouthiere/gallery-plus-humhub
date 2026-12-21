@@ -5,6 +5,7 @@ namespace humhub\modules\gallery_plus\models;
 use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\permissions\CreateGallery;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
@@ -827,7 +828,7 @@ class Gallery extends ContentActiveRecord
         return $this->getCoverThumbUrl();
     }
 
-    public function getCoverThumbUrl(int $width = 800): string
+    public function getCoverThumbUrl(int $width = ImageVariant::WIDTH_CARD): string
     {
         $cover = $this->getDisplayedCoverImage();
 

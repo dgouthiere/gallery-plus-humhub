@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\Gallery;
 
 /* @var $gallery Gallery */
@@ -36,7 +37,7 @@ $authorName = $creator !== null ? trim((string)$creator->displayName) : '';
                 style="--gp-gallery-cover-ratio: <?= $coverRatio ?>;"
             >
                 <img
-                    src="<?= Html::encode($cover->getThumbUrl(240, $gallery)) ?>"
+                    src="<?= Html::encode($cover->getThumbUrl(ImageVariant::WIDTH_STRIP, $gallery)) ?>"
                     alt="<?= Html::encode($gallery->title) ?>"
                 >
             </span>

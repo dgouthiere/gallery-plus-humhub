@@ -10,7 +10,7 @@ use humhub\modules\content\services\ContentTagService;
 use humhub\modules\file\models\File;
 use humhub\modules\file\models\FileUpload;
 use humhub\modules\post\models\Post;
-use humhub\modules\gallery_plus\components\ImageBlackWhiteDetector;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\components\ImageExif;
 use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\components\ImageRotation;
@@ -97,7 +97,6 @@ class GalleryController extends ContentContainerController
             array_pop($galleries);
         }
 
-        $isOwner = $user !== null && $space->isSpaceOwner($user->id);
         GalleryGrid::prepareGalleries($galleries);
         $html = '';
         $lastGroupParam = Yii::$app->request->get('lastGroupValue', null);
@@ -123,7 +122,7 @@ class GalleryController extends ContentContainerController
                 $currentGroupValue = $groupKey;
             }
 
-            $html .= GalleryGrid::renderGalleryItem($gallery, $space, $isOwner, $search->hasFilters());
+            $html .= GalleryGrid::renderGalleryItem($gallery, $space);
         }
 
         return [
@@ -254,10 +253,13 @@ class GalleryController extends ContentContainerController
                     }
 
                     if ((int)Yii::$app->request->post('manageReturn', 0) === 1) {
-                        return $this->redirect($space->createUrl('/gallery_plus/gallery/manage', array_merge([
-                            'id' => $model->id,
-                            'tab' => 'informations',
-                        ], $this->manageContextParams())));
+                        return $this->redirect($space->createUrl(
+                            '/gallery_plus/gallery/manage',
+                            GalleryNavigationContext::fromPost()->params([
+                                'id' => $model->id,
+                                'tab' => 'informations',
+                            ]),
+                        ));
                     }
 
                     return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]));
@@ -291,21 +293,6 @@ class GalleryController extends ContentContainerController
             'model' => $model,
             'space' => $space,
         ]);
-    }
-
-    private function manageContextParams(): array
-    {
-        $params = [];
-
-        if ((int)Yii::$app->request->post('gpFullscreen', 0) === 1) {
-            $params['gpFullscreen'] = 1;
-        }
-
-        if ((string)Yii::$app->request->post('return', '') === 'photos') {
-            $params['return'] = 'photos';
-        }
-
-        return $params;
     }
 
     private function firstModelError(\yii\base\Model $model): ?string
@@ -436,10 +423,13 @@ class GalleryController extends ContentContainerController
             throw new HttpException(403);
         }
 
-        $returnUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', array_merge([
-            'id' => $gallery->id,
-            'tab' => 'contributors',
-        ], $this->manageContextParams()));
+        $returnUrl = $this->contentContainer->createUrl(
+            '/gallery_plus/gallery/manage',
+            GalleryNavigationContext::fromPost()->params([
+                'id' => $gallery->id,
+                'tab' => 'contributors',
+            ]),
+        );
         $userId = (int)Yii::$app->request->post('userId', 0);
         $space = $this->contentContainer;
         $member = $userId > 0
@@ -510,10 +500,13 @@ class GalleryController extends ContentContainerController
             );
         }
 
-        return $this->redirect($this->contentContainer->createUrl('/gallery_plus/gallery/manage', array_merge([
-            'id' => $gallery->id,
-            'tab' => 'contributors',
-        ], $this->manageContextParams())));
+        return $this->redirect($this->contentContainer->createUrl(
+            '/gallery_plus/gallery/manage',
+            GalleryNavigationContext::fromPost()->params([
+                'id' => $gallery->id,
+                'tab' => 'contributors',
+            ]),
+        ));
     }
 
     public function actionUpdatePublication($id)
@@ -528,10 +521,13 @@ class GalleryController extends ContentContainerController
             throw new HttpException(403);
         }
 
-        $manageUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', array_merge([
-            'id' => $gallery->id,
-            'tab' => 'publication',
-        ], $this->manageContextParams()));
+        $manageUrl = $this->contentContainer->createUrl(
+            '/gallery_plus/gallery/manage',
+            GalleryNavigationContext::fromPost()->params([
+                'id' => $gallery->id,
+                'tab' => 'publication',
+            ]),
+        );
 
         $status = (string)Yii::$app->request->post('status', $gallery->isPublished() ? 'published' : 'draft');
 
@@ -619,10 +615,13 @@ class GalleryController extends ContentContainerController
             throw new HttpException(403);
         }
 
-        $returnUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge([
-            'id' => $gallery->id,
-            'tab' => 'photos',
-        ], $this->manageContextParams()));
+        $returnUrl = $space->createUrl(
+            '/gallery_plus/gallery/manage',
+            GalleryNavigationContext::fromPost()->params([
+                'id' => $gallery->id,
+                'tab' => 'photos',
+            ]),
+        );
 
         $postedGallery = Yii::$app->request->post('Gallery', []);
 
@@ -888,7 +887,9 @@ class GalleryController extends ContentContainerController
             Yii::$app->session->close();
         }
 
-        $width = $w !== null ? min(1600, max(200, (int)$w)) : null;
+        $width = $w !== null
+            ? min(ImageVariant::MAX_WIDTH, max(ImageVariant::MIN_WIDTH, (int)$w))
+            : null;
         $isPublic = (int)$gallery->visibility === Gallery::VISIBILITY_PUBLIC;
         $maxAge = $isPublic ? 86400 : 3600;
         $etag = sprintf(
@@ -1161,11 +1162,17 @@ class GalleryController extends ContentContainerController
         $ratio = $image->getRatio();
         $originalWidth = (int)$image->width;
         $originalHeight = (int)$image->height;
-        $previewWidth = $originalWidth > 0 ? min(1600, $originalWidth) : 1600;
+        $previewWidth = $originalWidth > 0
+            ? min(ImageVariant::MAX_WIDTH, $originalWidth)
+            : ImageVariant::MAX_WIDTH;
         $previewHeight = $ratio > 0 ? (int)round($previewWidth / $ratio) : $previewWidth;
         $sources = [];
 
-        foreach ([240, 800, 1600, 2400, 3200] as $sourceWidth) {
+        foreach ([
+            ImageVariant::WIDTH_STRIP,
+            ImageVariant::WIDTH_CARD,
+            ImageVariant::WIDTH_VIEWER,
+        ] as $sourceWidth) {
             if ($originalWidth > 0 && $sourceWidth >= $originalWidth) {
                 continue;
             }
@@ -1185,8 +1192,8 @@ class GalleryController extends ContentContainerController
         return [
             'id' => (int)$image->id,
             'title' => $image->getDisplayName(),
-            'thumb' => $image->getThumbUrl(240),
-            'preview' => $originalWidth > 0 && $originalWidth <= 1600
+            'thumb' => $image->getThumbUrl(ImageVariant::WIDTH_STRIP),
+            'preview' => $originalWidth > 0 && $originalWidth <= ImageVariant::MAX_WIDTH
                 ? $image->getFullUrl()
                 : $image->getThumbUrl($previewWidth),
             'url' => $image->getFullUrl(),
@@ -2384,11 +2391,13 @@ class GalleryController extends ContentContainerController
             $dimensions = @getimagesizefromstring($originalContent);
             $format = ImageFormat::detectFromContent((string)$originalContent)['format'];
 
-            [$variantContent] = ImageVariant::getFromContent($file, $originalContent, 800, 'images');
-            // The board strip uses 240px thumbnails, so create this variant
-            // during upload as well instead of waiting for the first view.
-            ImageVariant::getFromContent($file, $variantContent, 240, 'images');
-            $isBlackWhite = ImageBlackWhiteDetector::isBlackAndWhite($variantContent);
+            // Decode the upload once to generate the card/board-strip variants
+            // and derive the black-and-white flag from the same GD image.
+            $prepared = ImageVariant::prepareFromContent($file, $originalContent, [
+                ImageVariant::WIDTH_CARD,
+                ImageVariant::WIDTH_STRIP,
+            ], 'images');
+            $isBlackWhite = $prepared['is_black_white'];
 
             $image->updateAttributes([
                 'file_id' => $file->id,

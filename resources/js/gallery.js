@@ -187,10 +187,8 @@
         initManageGalleryDraft();
         initImageTagForms();
         initBulkTagSelection();
-        initGalleryEditModal();
         initKeywordInputs();
         initFilterTagInputs();
-        initPublishStreamField();
         initAllImagesLoadMore();
 
         var list = document.querySelector('#gallery-plus-list');
@@ -2231,73 +2229,6 @@
         }, true);
     }
 
-    function initGalleryEditModal() {
-        if (document.body.dataset.gpGalleryEditBound === '1') {
-            return;
-        }
-
-        document.body.dataset.gpGalleryEditBound = '1';
-
-        document.addEventListener('submit', function (event) {
-            var form = event.target.closest('form[data-gp-gallery-edit-form]');
-
-            if (!form) {
-                return;
-            }
-
-            event.preventDefault();
-            event.stopImmediatePropagation();
-
-            var error = form.querySelector('[data-gp-gallery-edit-error]');
-            var buttons = form.querySelectorAll('button[type="submit"]');
-
-            if (error) {
-                error.textContent = '';
-            }
-
-            buttons.forEach(function (button) {
-                button.disabled = true;
-            });
-
-            fetch(form.action, {
-                method: 'POST',
-                body: new FormData(form),
-                credentials: 'same-origin',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
-            })
-                .then(function (response) {
-                    return response.json();
-                })
-                .then(function (data) {
-                    if (!data.success) {
-                        throw new Error(data.message || 'Impossible d’enregistrer la galerie.');
-                    }
-
-                    var modal = form.closest('.modal');
-
-                    if (modal && window.bootstrap && window.bootstrap.Modal) {
-                        var instance = window.bootstrap.Modal.getInstance(modal)
-                            || window.bootstrap.Modal.getOrCreateInstance(modal);
-                        instance.hide();
-                    }
-
-                    window.location.reload();
-                })
-                .catch(function (exception) {
-                    if (error) {
-                        error.textContent = exception.message || 'Impossible d’enregistrer la galerie.';
-                    }
-
-                    buttons.forEach(function (button) {
-                        button.disabled = false;
-                    });
-                });
-        }, true);
-    }
-
     function initKeywordInputs() {
         if (document.body.dataset.gpKeywordInputsBound === '1') {
             return;
@@ -2918,71 +2849,6 @@
                     }
                 }
             });
-        });
-    }
-
-    function initPublishStreamField() {
-        if (document.body.dataset.gpPublishStreamDelegated !== '1') {
-            document.body.dataset.gpPublishStreamDelegated = '1';
-
-            document.addEventListener('change', function (event) {
-                var input = event.target.closest('input[name="Gallery[visibility]"]');
-
-                if (!input) {
-                    return;
-                }
-
-                var form = input.closest('form');
-                var checkbox = form
-                    ? form.querySelector('input[type="checkbox"][name="Gallery[publish_to_stream]"]')
-                    : null;
-
-                if (checkbox) {
-                    checkbox.disabled = input.value === '0';
-                }
-            });
-        }
-
-        document.querySelectorAll('[data-gp-publish-stream]').forEach(function (wrapper) {
-            if (wrapper.dataset.gpPublishStreamInitialized === '1') {
-                return;
-            }
-
-            wrapper.dataset.gpPublishStreamInitialized = '1';
-
-            var form = wrapper.closest('form');
-            var root = form || document;
-            var select = root.querySelector('select[name="Gallery[visibility]"]');
-            var visibilityInputs = root.querySelectorAll('input[name="Gallery[visibility]"]');
-            var inputs = wrapper.querySelectorAll('input[name="Gallery[publish_to_stream]"]');
-
-            var update = function () {
-                var isDraft = false;
-
-                if (visibilityInputs.length > 0) {
-                    visibilityInputs.forEach(function (input) {
-                        if (input.checked) {
-                            isDraft = input.value === '0';
-                        }
-                    });
-                } else if (select) {
-                    isDraft = select.value === '0';
-                }
-
-                inputs.forEach(function (input) {
-                    input.disabled = isDraft;
-                });
-            };
-
-            visibilityInputs.forEach(function (input) {
-                input.addEventListener('change', update);
-            });
-
-            if (select) {
-                select.addEventListener('change', update);
-            }
-
-            update();
         });
     }
 

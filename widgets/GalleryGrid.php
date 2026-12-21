@@ -6,6 +6,7 @@ use humhub\helpers\Html;
 use humhub\models\RecordMap;
 use humhub\modules\comment\models\Comment;
 use humhub\modules\comment\services\CommentListService;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\like\models\Like;
@@ -25,10 +26,6 @@ class GalleryGrid extends ImageGrid
     public array $galleries = [];
 
     public ?Space $space = null;
-
-    public bool $isOwner = false;
-
-    public bool $filtered = false;
 
     public string $group = 'none';
 
@@ -72,7 +69,7 @@ class GalleryGrid extends ImageGrid
                 }
             }
 
-            $this->items[] = self::itemFor($gallery, $this->space, $this->isOwner, $this->filtered);
+            $this->items[] = self::itemFor($gallery, $this->space);
         }
 
         // Gallery order is driven by the selected sort, not by drag and drop.
@@ -305,7 +302,7 @@ class GalleryGrid extends ImageGrid
     /**
      * @return array<string, mixed>
      */
-    public static function itemFor(Gallery $gallery, ?Space $space, bool $isOwner, bool $filtered): array
+    public static function itemFor(Gallery $gallery, ?Space $space): array
     {
         $cover = $gallery->getDisplayedCoverImage();
         $hasCover = $cover !== null;
@@ -432,7 +429,7 @@ class GalleryGrid extends ImageGrid
         return [
             'id' => (string)$gallery->id,
             'title' => $gallery->title,
-            'imageUrl' => $hasCover ? $cover->getThumbUrl(800, $gallery) : null,
+            'imageUrl' => $hasCover ? $cover->getThumbUrl(ImageVariant::WIDTH_CARD, $gallery) : null,
             'href' => $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]),
             'ratio' => $hasCover ? $cover->getRatio() : 1.0,
             'alt' => $gallery->title,
@@ -453,10 +450,10 @@ class GalleryGrid extends ImageGrid
         ];
     }
 
-    public static function renderGalleryItem(Gallery $gallery, Space $space, bool $isOwner, bool $filtered): string
+    public static function renderGalleryItem(Gallery $gallery, Space $space): string
     {
         return ImageGrid::renderItem(
-            self::itemFor($gallery, $space, $isOwner, $filtered),
+            self::itemFor($gallery, $space),
             false,
         );
     }

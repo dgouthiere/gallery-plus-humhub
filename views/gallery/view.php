@@ -4,6 +4,7 @@ use humhub\helpers\Html;
 use humhub\modules\comment\widgets\CommentLink;
 use humhub\modules\content\widgets\ContentObjectLinks;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\widgets\GalleryImageItems;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
@@ -32,28 +33,13 @@ $canContribute = $gallery->canContribute();
 $manageLabel = ($canManageContent || $canOperate)
     ? Yii::t('GalleryPlusModule.base', 'Modifier la galerie et/ou ses images')
     : ($canContribute ? Yii::t('GalleryPlusModule.base', 'Contribuer') : null);
-$returnToPhotos = (string)Yii::$app->request->get('return', '') === 'photos';
-$backUrl = $returnToPhotos
-    ? $space->createUrl('/gallery_plus/gallery/all-images')
-    : $space->createUrl('/gallery_plus/gallery');
-$backLabel = $returnToPhotos
-    ? Yii::t('GalleryPlusModule.base', 'Retour aux photos')
-    : Yii::t('GalleryPlusModule.base', 'Retour aux galeries');
-$isFullscreen = (int)Yii::$app->request->get('gpFullscreen', 0) === 1;
-$manageUrl = $space->createUrl('/gallery_plus/gallery/manage', array_merge(
-    ['id' => $gallery->id],
-    $returnToPhotos ? ['return' => 'photos'] : [],
-    $isFullscreen ? ['gpFullscreen' => 1] : [],
-));
-$currentQuery = Yii::$app->request->get();
-unset($currentQuery['gpFullscreen']);
-$fullscreenUrl = $space->createUrl('/gallery_plus/gallery/view', array_merge($currentQuery, [
-    'id' => $gallery->id,
-    'gpFullscreen' => 1,
-]));
-$exitFullscreenUrl = $space->createUrl('/gallery_plus/gallery/view', array_merge($currentQuery, [
-    'id' => $gallery->id,
-]));
+$navigation = GalleryNavigationContext::fromRequest();
+$isFullscreen = $navigation->isFullscreen();
+$backUrl = $navigation->backUrl($space);
+$backLabel = $navigation->backLabel();
+$manageUrl = $navigation->url($space, '/gallery_plus/gallery/manage', ['id' => $gallery->id]);
+$fullscreenUrl = $navigation->fullscreenUrl($space, '/gallery_plus/gallery/view', ['id' => $gallery->id]);
+$exitFullscreenUrl = $navigation->exitFullscreenUrl($space, '/gallery_plus/gallery/view', ['id' => $gallery->id]);
 
 $galleryLinks = ContentObjectLinks::widget([
     'object' => $gallery,
@@ -160,14 +146,9 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $search->group
         'projectOptions' => $projectOptions,
         'filtered' => $filtered,
         'actionUrl' => $space->createUrl('/gallery_plus/gallery/view'),
-        'resetUrl' => $space->createUrl('/gallery_plus/gallery/view', array_merge(
-            ['id' => $gallery->id],
-            $returnToPhotos ? ['return' => 'photos'] : [],
-            $isFullscreen ? ['gpFullscreen' => 1] : [],
-        )),
+        'resetUrl' => $navigation->url($space, '/gallery_plus/gallery/view', ['id' => $gallery->id]),
         'galleryId' => $gallery->id,
-        'fullscreen' => $isFullscreen,
-        'returnTo' => $returnToPhotos ? 'photos' : '',
+        'navigation' => $navigation,
         'filterBodyId' => 'gallery-plus-photo-filter-body',
         'csrf' => $csrf,
         'csrfParam' => $csrfParam,
