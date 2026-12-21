@@ -33,7 +33,6 @@ use humhub\modules\user\models\User;
 use Yii;
 use yii\db\Expression;
 use yii\db\Query;
-use yii\helpers\Url;
 use yii\web\HttpException;
 use yii\web\Response;
 use yii\web\UploadedFile;
@@ -514,89 +513,6 @@ class GalleryController extends ContentContainerController
             'id' => $gallery->id,
             'tab' => 'contributors',
         ], $this->manageContextParams())));
-    }
-
-    public function actionPublish($id)
-    {
-        if (!Yii::$app->request->isPost) {
-            throw new HttpException(405);
-        }
-
-        $gallery = $this->findGallery((int)$id);
-
-        if (!$gallery->canPublish()) {
-            throw new HttpException(403);
-        }
-
-        $manageUrl = $this->contentContainer->createUrl('/gallery_plus/gallery/manage', [
-            'id' => $gallery->id,
-            'tab' => 'publication',
-        ]);
-
-        if ((int)$gallery->getImages()->count() <= 0 || $gallery->getDisplayedCoverImage() === null) {
-            Yii::$app->session->setFlash(
-                'error',
-                Yii::t(
-                    'GalleryPlusModule.base',
-                    'Impossible de publier : la galerie est vide ou sans couverture.',
-                ),
-            );
-
-            return $this->redirect($manageUrl);
-        }
-
-        $target = (int)Yii::$app->request->post('target', Gallery::VISIBILITY_MEMBERS);
-
-        if (!in_array($target, [Gallery::VISIBILITY_MEMBERS, Gallery::VISIBILITY_PUBLIC], true)) {
-            $target = Gallery::VISIBILITY_MEMBERS;
-        }
-
-        $gallery->visibility = $target;
-        $gallery->publish_to_stream = (int)Yii::$app->request->post('publish_to_stream', 0) === 1 ? 1 : 0;
-
-        if (!$gallery->save()) {
-            Yii::$app->session->setFlash(
-                'error',
-                $this->firstModelError($gallery)
-                    ?? Yii::t('GalleryPlusModule.base', 'Impossible de publier la galerie.'),
-            );
-
-            return $this->redirect($manageUrl);
-        }
-
-        Yii::$app->session->setFlash(
-            'success',
-            Yii::t('GalleryPlusModule.base', 'La galerie a été publiée.'),
-        );
-
-        return $this->redirect($manageUrl);
-    }
-
-    public function actionUnpublish($id)
-    {
-        if (!Yii::$app->request->isPost) {
-            throw new HttpException(405);
-        }
-
-        $gallery = $this->findGallery((int)$id);
-
-        if (!$gallery->canPublish()) {
-            throw new HttpException(403);
-        }
-
-        $gallery->visibility = Gallery::VISIBILITY_DRAFT;
-
-        if ($gallery->save()) {
-            Yii::$app->session->setFlash(
-                'success',
-                Yii::t('GalleryPlusModule.base', 'La galerie est repassée en brouillon.'),
-            );
-        }
-
-        return $this->redirect($this->contentContainer->createUrl(
-            '/gallery_plus/gallery/manage',
-            ['id' => $gallery->id, 'tab' => 'publication'],
-        ));
     }
 
     public function actionUpdatePublication($id)
@@ -1682,102 +1598,6 @@ class GalleryController extends ContentContainerController
         $gallery->reorderImages($order);
 
         return ['success' => true];
-    }
-
-    public function actionSetCover($id, $imageId)
-    {
-        if (!Yii::$app->request->isPost) {
-            throw new HttpException(405);
-        }
-
-        $gallery = $this->findGallery((int)$id);
-
-        if (!$gallery->canOperate()) {
-            throw new HttpException(403);
-        }
-
-        $image = GalleryImage::findOne([
-            'id' => (int)$imageId,
-            'gallery_id' => $gallery->id,
-        ]);
-
-        if ($image === null) {
-            throw new HttpException(404);
-        }
-
-        $gallery->setCoverImage((int)$image->id);
-
-        $returnUrl = (string)Yii::$app->request->get('returnUrl', '');
-
-        if ($returnUrl !== '' && Url::isRelative($returnUrl)) {
-            return $this->redirect($returnUrl);
-        }
-
-        return $this->redirect($this->contentContainer->createUrl(
-            '/gallery_plus/gallery/view',
-            ['id' => $gallery->id],
-        ));
-    }
-
-    public function actionDeleteImage($id)
-    {
-        if (!Yii::$app->request->isPost) {
-            throw new HttpException(405);
-        }
-
-        $image = GalleryImage::findOne((int)$id);
-
-        if ($image === null) {
-            throw new HttpException(404);
-        }
-
-        $gallery = $image->gallery;
-        $space = $gallery !== null ? $gallery->getSpace() : null;
-
-        if ($gallery === null
-            || $space === null
-            || (int)$space->id !== (int)$this->contentContainer->id
-            || !$image->canDeleteImage(null, $gallery)) {
-            throw new HttpException(404);
-        }
-
-        $wasCover = (int)$gallery->cover_image_id === (int)$image->id;
-        $deleted = false;
-
-        try {
-            $deleted = $image->delete() !== false;
-        } catch (\Throwable $e) {
-            Yii::error($e, 'gallery_plus');
-        }
-
-        if (!$deleted) {
-            Yii::$app->session->setFlash(
-                'error',
-                Yii::t('GalleryPlusModule.base', 'Impossible de supprimer cette image.'),
-            );
-
-            return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]));
-        }
-
-        if ($wasCover) {
-            $gallery->setCoverImage(null);
-        }
-
-        $now = date('Y-m-d H:i:s');
-        $userId = Yii::$app->user->id;
-        $gallery->updateAttributes(['updated_at' => $now, 'updated_by' => $userId]);
-
-        if ($gallery->content !== null) {
-            $gallery->content->updateAttributes(['updated_at' => $now, 'updated_by' => $userId]);
-        }
-
-        $returnUrl = (string)Yii::$app->request->get('returnUrl', '');
-
-        if ($returnUrl !== '' && Url::isRelative($returnUrl)) {
-            return $this->redirect($returnUrl);
-        }
-
-        return $this->redirect($space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]));
     }
 
     public function actionImageExif($id)

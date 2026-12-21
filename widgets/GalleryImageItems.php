@@ -31,15 +31,8 @@ class GalleryImageItems
         array $images,
         Space $space,
         ?Gallery $scopeGallery = null,
-        ?Gallery $coverGallery = null,
-        bool $allowCover = false,
-        bool $manageMode = false,
         string $group = 'none',
     ): array {
-        $coverImage = $allowCover && $coverGallery !== null
-            ? $coverGallery->getDisplayedCoverImage()
-            : null;
-
         $items = [];
         $currentGroupKey = null;
 
@@ -51,20 +44,86 @@ class GalleryImageItems
                 $currentGroupKey = $groupInfo['key'];
             }
 
-            $item = self::buildItem(
-                $image,
-                $space,
-                $scopeGallery,
-                $coverGallery,
-                $allowCover,
-                $coverImage,
-                false,
-                $manageMode,
-            );
+            $item = self::buildItem($image, $space, $scopeGallery, false);
 
             if ($item !== null) {
                 $items[] = $item;
             }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Build the existing-image items of the Photos management form.
+     *
+     * @param GalleryImage[] $images
+     * @return array<int, array<string, mixed>>
+     */
+    public static function buildManageItems(array $images, Gallery $gallery, Space $space): array
+    {
+        $coverImage = $gallery->getDisplayedCoverImage();
+        $coverImageId = $coverImage !== null ? (string)$coverImage->id : '';
+        $canOperate = $gallery->canOperate();
+        $items = [];
+
+        foreach ($images as $image) {
+            if ($image->file === null) {
+                continue;
+            }
+
+            $canEditImage = $image->canEditImage(null, $gallery);
+            $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', [
+                'id' => $image->id,
+                'mode' => 'manage',
+            ]);
+            $exifUrl = self::exifUrl($space, $image);
+            $menu = [];
+
+            if ($canEditImage) {
+                $menu[] = [
+                    'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
+                    'icon' => 'fa-pencil',
+                    'url' => $tagsUrl,
+                    'attributes' => [
+                        'data-action-click' => 'ui.modal.load',
+                        'data-action-url' => $tagsUrl,
+                    ],
+                ];
+            }
+
+            $menu[] = self::exifMenuOption($exifUrl);
+
+            if ($canEditImage && !$canOperate) {
+                $menu[] = [
+                    'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
+                    'icon' => 'fa-trash',
+                    'action' => 'remove',
+                    'danger' => true,
+                ];
+            }
+
+            $data = $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [];
+
+            if (!$canEditImage) {
+                $data['gp-no-select'] = '1';
+            }
+
+            $displayName = $image->getDisplayName();
+            $items[] = [
+                'id' => (string)$image->id,
+                'title' => $displayName,
+                'imageUrl' => $image->getThumbUrl(600),
+                'viewerUrl' => $image->getThumbUrl(1600),
+                'viewerFullUrl' => $image->getFullUrl(),
+                'exifUrl' => $exifUrl,
+                'ratio' => $image->getRatio(),
+                'alt' => $displayName,
+                'existing' => true,
+                'data' => $data,
+                'meta' => $image->getInfoHtml(false, $gallery),
+                'menu' => $menu,
+            ];
         }
 
         return $items;
@@ -106,7 +165,7 @@ class GalleryImageItems
             }
 
             if ($entry['type'] === 'gallery' && isset($entry['image'])) {
-                $item = self::buildItem($entry['image'], $space, null, null, false, null, true);
+                $item = self::buildItem($entry['image'], $space, null, true);
             } elseif ($entry['type'] === 'stream' && isset($entry['file'], $entry['content'])) {
                 $item = self::buildStreamItem(
                     $entry['file'],
@@ -356,15 +415,35 @@ class GalleryImageItems
     /**
      * @return array<string, mixed>|null
      */
+    private static function exifUrl(Space $space, GalleryImage $image): string
+    {
+        return $space->createUrl('/gallery_plus/gallery/image-exif', ['id' => $image->id]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function exifMenuOption(string $exifUrl): array
+    {
+        return [
+            'label' => Yii::t('GalleryPlusModule.base', 'Données EXIF'),
+            'icon' => 'fa-camera',
+            'url' => $exifUrl,
+            'attributes' => [
+                'data-action-click' => 'ui.modal.load',
+                'data-action-url' => $exifUrl,
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
     private static function buildItem(
         GalleryImage $image,
         Space $space,
         ?Gallery $scopeGallery = null,
-        ?Gallery $coverGallery = null,
-        bool $allowCover = false,
-        ?GalleryImage $coverImage = null,
         bool $includeGallery = false,
-        bool $manageMode = false,
     ): ?array {
         $file = $image->file;
 
@@ -378,10 +457,7 @@ class GalleryImageItems
             return null;
         }
 
-        $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', ['id' => $image->id]);
         $menu = [];
-        $isOwner = $gallery->canManageContent();
-        $canOperate = $gallery->canOperate();
 
         if ($includeGallery) {
             $menu[] = [
@@ -394,85 +470,11 @@ class GalleryImageItems
             ];
         }
 
-        if ($manageMode && $image->canEditImage(null, $gallery)) {
-            $menu[] = [
-                'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
-                'icon' => 'fa-pencil',
-                'url' => $tagsUrl,
-                'attributes' => [
-                    'data-action-click' => 'ui.modal.load',
-                    'data-action-url' => $tagsUrl,
-                ],
-            ];
-        }
-
-        $isCover = false;
-
-        if ($manageMode
-            && $allowCover
-            && $canOperate
-            && $coverGallery !== null
-            && (int)$coverGallery->id === (int)$gallery->id) {
-            $isCover = $coverImage !== null && (int)$coverImage->id === (int)$image->id;
-
-            if ($isCover) {
-                $menu[] = [
-                    'html' => '<div class="dropdown-item-text gp-grid__cover-current">'
-                        . '<span class="gp-cover-icon me-1" aria-hidden="true"></span>'
-                        . Html::encode(Yii::t('GalleryPlusModule.base', 'Couverture actuelle'))
-                        . '</div>',
-                ];
-            } else {
-                $menu[] = [
-                    'label' => Yii::t('GalleryPlusModule.base', 'Définir comme couverture'),
-                    'icon' => 'gp-cover-icon',
-                    'url' => $space->createUrl('/gallery_plus/gallery/set-cover', [
-                        'id' => $gallery->id,
-                        'imageId' => $image->id,
-                        'returnUrl' => Yii::$app->request->url,
-                    ]),
-                    'method' => 'post',
-                    'formAttributes' => ['data-gallery-submit-once' => '1'],
-                ];
-            }
-        }
-
-        $exifUrl = $space->createUrl('/gallery_plus/gallery/image-exif', ['id' => $image->id]);
-        $menu[] = [
-            'label' => Yii::t('GalleryPlusModule.base', 'Données EXIF'),
-            'icon' => 'fa-camera',
-            'url' => $exifUrl,
-            'attributes' => [
-                'data-action-click' => 'ui.modal.load',
-                'data-action-url' => $exifUrl,
-            ],
-        ];
+        $exifUrl = self::exifUrl($space, $image);
+        $menu[] = self::exifMenuOption($exifUrl);
 
         $displayName = $image->getDisplayName();
         $authorName = $image->creator !== null ? $image->creator->displayName : '';
-
-        if ($manageMode && $isOwner) {
-            $deleteUrl = $space->createUrl('/gallery_plus/gallery/delete-image', [
-                'id' => $image->id,
-                'returnUrl' => Yii::$app->request->url,
-            ]);
-            $menu[] = [
-                'label' => Yii::t('GalleryPlusModule.base', 'Supprimer'),
-                'icon' => 'fa-trash',
-                'url' => $deleteUrl,
-                'method' => 'post',
-                'danger' => true,
-                'confirm' => Yii::t('GalleryPlusModule.base', 'Supprimer cette image ?'),
-                'formAttributes' => [
-                    'data-gp-confirm-title' => Yii::t('GalleryPlusModule.base', 'Confirmer la suppression'),
-                    'data-gp-confirm-cancel' => Yii::t('GalleryPlusModule.base', 'Annuler'),
-                    'data-gp-confirm-image' => $displayName,
-                    'data-gp-confirm-thumb' => $image->getThumbUrl(800),
-                    'data-gp-no-viewer' => '1',
-                ],
-                'loadingLabel' => Yii::t('GalleryPlusModule.base', 'Suppression…'),
-            ];
-        }
 
         return [
             'id' => (string)$image->id,
@@ -487,7 +489,7 @@ class GalleryImageItems
             'exifUrl' => $exifUrl,
             'ratio' => $image->getRatio(),
             'alt' => $displayName,
-            'data' => $isCover ? ['gp-cover' => '1'] : [],
+            'data' => [],
             'meta' => $image->getInfoHtml($includeGallery, $gallery),
             'menu' => $menu,
             'addons' => ContentObjectLinks::widget([

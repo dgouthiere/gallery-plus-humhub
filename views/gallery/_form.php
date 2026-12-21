@@ -1,8 +1,8 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\assets\GalleryAsset;
 use humhub\modules\gallery_plus\models\Gallery;
-use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\widgets\ImageDropZone;
@@ -28,52 +28,6 @@ $canManageCreator = $canManageUploadAuthor && !empty($uploadAuthorOptions);
 $selectedUploadAuthor = (int)($model->authorId ?: ($currentUser !== null ? $currentUser->id : 0));
 $selectedGalleryCreator = (int)($model->creatorId ?: ($model->created_by ?: ($currentUser !== null ? $currentUser->id : 0)));
 $projectOptions = GalleryProject::getOptionsForSpace($space, !$model->isNewRecord);
-
-$coverImage = $model->getDisplayedCoverImage();
-$coverImageId = $coverImage !== null ? (string)$coverImage->id : '';
-$existingImageItems = [];
-
-if (!$model->isNewRecord && !$metadataOnly) {
-    $existingImages = $model->getImages()
-        ->with(['creator', 'content', 'file'])
-        ->all();
-    GalleryImage::preloadTags($existingImages);
-
-    foreach ($existingImages as $image) {
-        $file = $image->file;
-
-        if ($file === null) {
-            continue;
-        }
-
-        $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', ['id' => $image->id]);
-        $menu = $image->canEditImage(null, $model)
-            ? [[
-                'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
-                'icon' => 'fa-pencil',
-                'url' => $tagsUrl,
-                'attributes' => [
-                    'data-action-click' => 'ui.modal.load',
-                    'data-action-url' => $tagsUrl,
-                ],
-            ]]
-            : [];
-
-        $existingImageItems[] = [
-            'id' => (string)$image->id,
-            'title' => $image->getDisplayName(),
-            'imageUrl' => $image->getThumbUrl(600),
-            'viewerUrl' => $image->getThumbUrl(1600),
-            'viewerFullUrl' => $image->getFullUrl(),
-            'ratio' => $image->getRatio(),
-            'alt' => $image->getDisplayName(),
-            'existing' => true,
-            'data' => $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [],
-            'meta' => $image->getInfoHtml(false, $model),
-            'menu' => $menu,
-        ];
-    }
-}
 ?>
 
 <?php
@@ -186,12 +140,10 @@ if ($modalForm !== null) {
             'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0,
             'accept' => 'image/*',
             'maxSize' => $imageMaxSize,
-            'existingHashes' => $model->getImageHashes(),
             'placeholder' => Yii::t(
                 'GalleryPlusModule.base',
                 'Glissez des images ici ou cliquez pour choisir des fichiers.',
             ),
-            'existingItems' => $existingImageItems,
             'existingRemoveName' => 'Gallery[removeImages][]',
             'orderName' => 'Gallery[imageOrder]',
             'coverName' => 'Gallery[coverToken]',

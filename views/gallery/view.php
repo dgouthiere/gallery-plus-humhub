@@ -63,7 +63,7 @@ $galleryLinks = ContentObjectLinks::widget([
 ]);
 
 GalleryImage::preloadTags($images);
-$imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, false, false, $search->group);
+$imageItems = GalleryImageItems::build($images, $space, $gallery, $search->group);
 ?>
 
 <div

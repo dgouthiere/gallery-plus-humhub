@@ -3,6 +3,7 @@
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\Module;
+use humhub\modules\gallery_plus\widgets\GalleryImageItems;
 use humhub\modules\gallery_plus\widgets\ImageDropZone;
 use humhub\widgets\form\ActiveForm;
 
@@ -23,84 +24,15 @@ $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSi
 
 GalleryImage::preloadTags($images);
 
-$coverImage = $gallery->getDisplayedCoverImage();
-$coverImageId = $coverImage !== null ? (string)$coverImage->id : '';
 $isFull = $maxImages > 0 && count($images) >= $maxImages;
-
-$existingItems = [];
+$existingItems = GalleryImageItems::buildManageItems($images, $gallery, $space);
 $hasEditableImages = false;
 
 foreach ($images as $image) {
-    if ($image->file === null) {
-        continue;
-    }
-
-    $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', [
-        'id' => $image->id,
-        'mode' => 'manage',
-    ]);
-    $exifUrl = $space->createUrl('/gallery_plus/gallery/image-exif', [
-        'id' => $image->id,
-    ]);
-    $canEditImage = $image->canEditImage(null, $gallery);
-
-    if ($canEditImage) {
+    if ($image->file !== null && $image->canEditImage(null, $gallery)) {
         $hasEditableImages = true;
+        break;
     }
-
-    $menu = [];
-
-    if ($canEditImage) {
-        $menu[] = [
-            'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
-            'icon' => 'fa-pencil',
-            'url' => $tagsUrl,
-            'attributes' => [
-                'data-action-click' => 'ui.modal.load',
-                'data-action-url' => $tagsUrl,
-            ],
-        ];
-    }
-
-    $menu[] = [
-        'label' => Yii::t('GalleryPlusModule.base', 'Données EXIF'),
-        'icon' => 'fa-camera',
-        'url' => $exifUrl,
-        'attributes' => [
-            'data-action-click' => 'ui.modal.load',
-            'data-action-url' => $exifUrl,
-        ],
-    ];
-
-    if ($canEditImage && !$canOperate) {
-        $menu[] = [
-            'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
-            'icon' => 'fa-trash',
-            'action' => 'remove',
-            'danger' => true,
-        ];
-    }
-
-    $itemData = $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [];
-
-    if (!$canEditImage) {
-        $itemData['gp-no-select'] = '1';
-    }
-
-    $existingItems[] = [
-        'id' => (string)$image->id,
-        'title' => $image->getDisplayName(),
-        'imageUrl' => $image->getThumbUrl(600),
-        'viewerUrl' => $image->getThumbUrl(1600),
-        'viewerFullUrl' => $image->getFullUrl(),
-        'exifUrl' => $exifUrl,
-        'ratio' => $image->getRatio(),
-        'alt' => $image->getDisplayName(),
-        'existing' => true,
-        'data' => $itemData,
-        'meta' => $image->getInfoHtml(false, $gallery),
-        'menu' => $menu,
-    ];
 }
 
 $dropMenu = [];
