@@ -1,12 +1,12 @@
 <?php
 
 use humhub\helpers\Html;
-use humhub\modules\gallery_plus\assets\GalleryStyleAsset;
+use humhub\modules\gallery_plus\assets\GalleryWallAsset;
 use humhub\modules\gallery_plus\components\ImageVariant;
 
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 
-GalleryStyleAsset::register($this);
+GalleryWallAsset::register($this);
 
 $cover = $gallery->getDisplayedCoverImage();
 $url = $gallery->getUrl();

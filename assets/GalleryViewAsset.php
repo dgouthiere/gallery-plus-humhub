@@ -13,6 +13,10 @@ class GalleryViewAsset extends AssetBundle
         GalleryGridAsset::class,
     ];
 
+    public $css = [
+        'css/gallery-viewer.css',
+    ];
+
     public $js = [
         'js/image-viewer.js',
         'js/image-selection.js',

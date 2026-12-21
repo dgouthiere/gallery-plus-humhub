@@ -1,12 +1,12 @@
 <?php
 
 use humhub\helpers\Html;
-use humhub\modules\gallery_plus\assets\GalleryStyleAsset;
+use humhub\modules\gallery_plus\assets\GalleryWallAsset;
 use humhub\modules\gallery_plus\components\ImageVariant;
 
 /* @var $image \humhub\modules\gallery_plus\models\GalleryImage */
 
-GalleryStyleAsset::register($this);
+GalleryWallAsset::register($this);
 
 $gallery = $image->gallery;
 $galleryUrl = $gallery !== null ? $gallery->getUrl() : '';
