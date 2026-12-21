@@ -9,14 +9,6 @@ use humhub\modules\content\widgets\stream\WallStreamEntryWidget;
  */
 class GalleryImageWallEntry extends WallStreamEntryWidget
 {
-    public function init()
-    {
-        parent::init();
-
-        $this->renderOptions->disableAddons();
-        $this->renderOptions->disableControlsMenu();
-    }
-
     protected function renderContent()
     {
         return $this->render('gallery-image-wall-entry', [
