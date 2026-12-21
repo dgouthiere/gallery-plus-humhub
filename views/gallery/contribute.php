@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\widgets\ImageDropZone;
@@ -13,6 +14,7 @@ use humhub\widgets\form\ActiveForm;
 /* @var $isFull bool */
 
 GalleryAsset::register($this);
+DropZoneAsset::register($this);
 
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;

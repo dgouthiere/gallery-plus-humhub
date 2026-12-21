@@ -831,14 +831,14 @@ class Gallery extends ContentActiveRecord
     {
         $cover = $this->getDisplayedCoverImage();
 
-        return $cover !== null ? $cover->getThumbUrl($width) : '';
+        return $cover !== null ? $cover->getThumbUrl($width, $this) : '';
     }
 
     public function getCoverFullUrl(): string
     {
         $cover = $this->getDisplayedCoverImage();
 
-        return $cover !== null ? $cover->getFullUrl() : '';
+        return $cover !== null ? $cover->getFullUrl($this) : '';
     }
 
     public function getCoverRatio(): float

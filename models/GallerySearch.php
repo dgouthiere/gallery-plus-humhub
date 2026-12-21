@@ -288,10 +288,17 @@ class GallerySearch extends Model
                 . 'gp_gallery_project.name ASC, gp_gallery_project.id ASC',
             ));
             $query->addOrderBy($sortOrder);
-            $query->with(['project']);
         } else {
             $query->orderBy(array_merge($order, $sortOrder));
         }
+
+        $with = ['content', 'creator.profile', 'coverImage.file'];
+
+        if ($projectJoined) {
+            $with[] = 'project';
+        }
+
+        $query->with($with);
 
         return $query;
     }

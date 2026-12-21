@@ -4,11 +4,16 @@ namespace humhub\modules\gallery_plus\widgets;
 
 use humhub\helpers\Html;
 use humhub\models\RecordMap;
+use humhub\modules\comment\models\Comment;
 use humhub\modules\comment\services\CommentListService;
 use humhub\modules\gallery_plus\models\Gallery;
+use humhub\modules\gallery_plus\models\GalleryImage;
+use humhub\modules\like\models\Like;
 use humhub\modules\like\services\LikeService;
 use humhub\modules\space\models\Space;
+use humhub\modules\user\models\User;
 use Yii;
+use yii\db\Expression;
 use yii\helpers\Url;
 
 /**
@@ -27,9 +32,24 @@ class GalleryGrid extends ImageGrid
 
     public string $group = 'none';
 
+    /** @var array<int, int> Comment counts keyed by content ID */
+    private static array $commentCounts = [];
+
+    /** @var array<int, int> Like counts keyed by content ID */
+    private static array $likeCounts = [];
+
+    /** @var array<int, bool> Content IDs liked by the current user */
+    private static array $likedContentIds = [];
+
+    private static bool $commentMetricsReady = false;
+
+    private static bool $likeMetricsReady = false;
+
     public function init()
     {
         parent::init();
+
+        self::prepareGalleries($this->galleries);
 
         $this->items = [];
         $currentAuthorId = null;
@@ -72,6 +92,193 @@ class GalleryGrid extends ImageGrid
             'section' => $label,
             'options' => [],
         ];
+    }
+
+    /**
+     * Preload relations and aggregate comment/like metrics for a batch of
+     * galleries so card rendering does not issue queries per gallery.
+     *
+     * @param Gallery[] $galleries
+     */
+    public static function prepareGalleries(array $galleries): void
+    {
+        self::$commentCounts = [];
+        self::$likeCounts = [];
+        self::$likedContentIds = [];
+        self::$commentMetricsReady = false;
+        self::$likeMetricsReady = false;
+
+        if (empty($galleries)) {
+            return;
+        }
+
+        $contentIds = [];
+        $creatorIds = [];
+
+        foreach ($galleries as $gallery) {
+            $content = $gallery->content;
+
+            if ($content !== null && (int)$content->id > 0) {
+                $contentIds[(int)$content->id] = (int)$content->id;
+            }
+
+            if (!$gallery->isRelationPopulated('creator') && (int)$gallery->created_by > 0) {
+                $creatorIds[(int)$gallery->created_by] = (int)$gallery->created_by;
+            }
+        }
+
+        if (!empty($creatorIds)) {
+            $users = User::find()
+                ->where(['id' => array_values($creatorIds)])
+                ->with(['profile'])
+                ->all();
+            $usersById = [];
+
+            foreach ($users as $user) {
+                $usersById[(int)$user->id] = $user;
+            }
+
+            foreach ($galleries as $gallery) {
+                $creatorId = (int)$gallery->created_by;
+
+                if (isset($usersById[$creatorId]) && !$gallery->isRelationPopulated('creator')) {
+                    $gallery->populateRelation('creator', $usersById[$creatorId]);
+                }
+            }
+        }
+
+        $coverIds = [];
+
+        foreach ($galleries as $gallery) {
+            $coverId = (int)$gallery->cover_image_id;
+
+            if ($coverId > 0
+                && (!$gallery->isRelationPopulated('coverImage') || $gallery->coverImage === null)) {
+                $coverIds[$coverId] = $coverId;
+            }
+        }
+
+        if (!empty($coverIds)) {
+            $covers = GalleryImage::find()
+                ->where(['id' => array_values($coverIds)])
+                ->with(['file'])
+                ->all();
+            $coversById = [];
+
+            foreach ($covers as $cover) {
+                $coversById[(int)$cover->id] = $cover;
+            }
+
+            foreach ($galleries as $gallery) {
+                $coverId = (int)$gallery->cover_image_id;
+                $cover = $coversById[$coverId] ?? null;
+
+                if ($cover !== null && (int)$cover->gallery_id === (int)$gallery->id) {
+                    $gallery->populateRelation('coverImage', $cover);
+                }
+            }
+        }
+
+        $missingCoverGalleryIds = [];
+
+        foreach ($galleries as $gallery) {
+            $cover = $gallery->isRelationPopulated('coverImage') ? $gallery->coverImage : null;
+
+            if ($cover === null || (int)$cover->gallery_id !== (int)$gallery->id) {
+                $missingCoverGalleryIds[] = (int)$gallery->id;
+            }
+        }
+
+        if (!empty($missingCoverGalleryIds)) {
+            $fallbackImages = GalleryImage::find()
+                ->where(['gallery_id' => array_values(array_unique($missingCoverGalleryIds))])
+                ->with(['file'])
+                ->orderBy(['gallery_id' => SORT_ASC, 'sort_order' => SORT_ASC, 'id' => SORT_ASC])
+                ->all();
+            $firstByGallery = [];
+
+            foreach ($fallbackImages as $fallbackImage) {
+                $galleryId = (int)$fallbackImage->gallery_id;
+
+                if (!isset($firstByGallery[$galleryId])) {
+                    $firstByGallery[$galleryId] = $fallbackImage;
+                }
+            }
+
+            foreach ($galleries as $gallery) {
+                $galleryId = (int)$gallery->id;
+                $cover = $gallery->isRelationPopulated('coverImage') ? $gallery->coverImage : null;
+
+                if (($cover === null || (int)$cover->gallery_id !== $galleryId)
+                    && isset($firstByGallery[$galleryId])) {
+                    $gallery->populateRelation('coverImage', $firstByGallery[$galleryId]);
+                }
+            }
+        }
+
+        if (empty($contentIds)) {
+            return;
+        }
+
+        $contentIds = array_values($contentIds);
+
+        if (class_exists(Comment::class)) {
+            try {
+                $rows = Comment::find()
+                    ->select(['content_id', 'cnt' => new Expression('COUNT(*)')])
+                    ->where(['content_id' => $contentIds])
+                    ->groupBy('content_id')
+                    ->asArray()
+                    ->all();
+
+                foreach ($rows as $row) {
+                    self::$commentCounts[(int)$row['content_id']] = (int)$row['cnt'];
+                }
+
+                self::$commentMetricsReady = true;
+            } catch (\Throwable $e) {
+                self::$commentMetricsReady = false;
+            }
+        }
+
+        if (class_exists(Like::class)) {
+            try {
+                $rows = Like::find()
+                    ->select(['content_id', 'cnt' => new Expression('COUNT(*)')])
+                    ->where([
+                        'content_id' => $contentIds,
+                        'content_addon_record_id' => null,
+                    ])
+                    ->groupBy('content_id')
+                    ->asArray()
+                    ->all();
+
+                foreach ($rows as $row) {
+                    self::$likeCounts[(int)$row['content_id']] = (int)$row['cnt'];
+                }
+
+                $userId = (int)Yii::$app->user->id;
+
+                if ($userId > 0) {
+                    $likedIds = Like::find()
+                        ->select('content_id')
+                        ->where([
+                            'content_id' => $contentIds,
+                            'content_addon_record_id' => null,
+                            'created_by' => $userId,
+                        ])
+                        ->column();
+
+                    foreach ($likedIds as $likedId) {
+                        self::$likedContentIds[(int)$likedId] = true;
+                    }
+                }
+
+                self::$likeMetricsReady = true;
+            } catch (\Throwable $e) {
+                self::$likeMetricsReady = false;
+            }
+        }
     }
 
     public static function authorLabel(Gallery $gallery): string
@@ -141,7 +348,14 @@ class GalleryGrid extends ImageGrid
             ];
         }
 
-        $commentCount = CommentListService::create($gallery)->getCount();
+        $contentId = $gallery->content !== null ? (int)$gallery->content->id : 0;
+
+        if (self::$commentMetricsReady && $contentId > 0) {
+            $commentCount = self::$commentCounts[$contentId] ?? 0;
+        } else {
+            $commentCount = CommentListService::create($gallery)->getCount();
+        }
+
         $hasComments = $commentCount > 0;
         $commentModule = Yii::$app->getModule('comment');
         $canComment = $commentModule !== null && $commentModule->canComment($gallery->content);
@@ -152,9 +366,16 @@ class GalleryGrid extends ImageGrid
         ]);
 
         $likeService = new LikeService($gallery);
-        $likeCount = $likeService->getCount();
-        $hasLiked = $likeService->hasLiked();
         $canLike = $likeService->canLike();
+
+        if (self::$likeMetricsReady && $contentId > 0) {
+            $likeCount = self::$likeCounts[$contentId] ?? 0;
+            $hasLiked = isset(self::$likedContentIds[$contentId]);
+        } else {
+            $likeCount = $likeService->getCount();
+            $hasLiked = $likeService->hasLiked();
+        }
+
         $likeTitle = $likeCount > 0
             ? $likeService->generateLikeTitleText()
             : Yii::t('GalleryPlusModule.base', 'Aucun j’aime');
@@ -211,7 +432,7 @@ class GalleryGrid extends ImageGrid
         return [
             'id' => (string)$gallery->id,
             'title' => $gallery->title,
-            'imageUrl' => $hasCover ? $cover->getThumbUrl(800) : null,
+            'imageUrl' => $hasCover ? $cover->getThumbUrl(800, $gallery) : null,
             'href' => $space->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]),
             'ratio' => $hasCover ? $cover->getRatio() : 1.0,
             'alt' => $gallery->title,

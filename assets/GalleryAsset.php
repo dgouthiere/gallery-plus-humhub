@@ -12,7 +12,6 @@ class GalleryAsset extends AssetBundle
     public $css = [
         'css/gallery-heading.css',
         'css/gallery.css',
-        'css/board-overlay.css',
     ];
 
     public $js = [
@@ -20,9 +19,7 @@ class GalleryAsset extends AssetBundle
         'js/gallery-fullscreen.js',
         'js/image-grid.js',
         'js/image-selection.js',
-        'js/image-dropzone.js',
         'js/gallery.js',
-        'js/board-overlay.js',
     ];
 
     public $jsOptions = [

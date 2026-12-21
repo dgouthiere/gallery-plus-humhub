@@ -2,6 +2,7 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\BoardAsset;
+use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
@@ -24,6 +25,10 @@ use humhub\widgets\bootstrap\Button;
 /* @var $csrfParam string */
 
 GalleryAsset::register($this);
+
+if ($tab === 'photos') {
+    DropZoneAsset::register($this);
+}
 
 if ($canOperate && $boardEnabled && $tab === 'board') {
     BoardAsset::register($this);

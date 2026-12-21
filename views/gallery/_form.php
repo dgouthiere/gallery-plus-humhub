@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryAsset;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryProject;
@@ -28,6 +29,10 @@ $canManageCreator = $canManageUploadAuthor && !empty($uploadAuthorOptions);
 $selectedUploadAuthor = (int)($model->authorId ?: ($currentUser !== null ? $currentUser->id : 0));
 $selectedGalleryCreator = (int)($model->creatorId ?: ($model->created_by ?: ($currentUser !== null ? $currentUser->id : 0)));
 $projectOptions = GalleryProject::getOptionsForSpace($space, !$model->isNewRecord);
+
+if (!$metadataOnly) {
+    DropZoneAsset::register($this);
+}
 ?>
 
 <?php

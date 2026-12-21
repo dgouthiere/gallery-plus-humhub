@@ -6,6 +6,7 @@ use humhub\helpers\Html;
 use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\gallery_plus\widgets\GalleryImageWallEntry;
 use humhub\modules\user\helpers\UserHelper;
@@ -133,6 +134,7 @@ class GalleryImage extends ContentActiveRecord
     public function afterDelete()
     {
         if (!empty($this->file_id)) {
+            ImageVariant::purgeFile((int)$this->file_id);
             $file = File::findOne(['id' => $this->file_id]);
 
             if ($file !== null) {
@@ -439,9 +441,9 @@ class GalleryImage extends ContentActiveRecord
         return $width > 0 && $height > 0 ? $width / $height : 1.0;
     }
 
-    public function getThumbUrl(int $width = 800): string
+    public function getThumbUrl(int $width = 800, ?Gallery $gallery = null): string
     {
-        $gallery = $this->gallery;
+        $gallery = $gallery ?? $this->gallery;
         $space = $gallery !== null ? $gallery->getSpace() : null;
 
         return $space !== null
@@ -453,9 +455,9 @@ class GalleryImage extends ContentActiveRecord
             : '';
     }
 
-    public function getFullUrl(): string
+    public function getFullUrl(?Gallery $gallery = null): string
     {
-        $gallery = $this->gallery;
+        $gallery = $gallery ?? $this->gallery;
         $space = $gallery !== null ? $gallery->getSpace() : null;
 
         return $space !== null

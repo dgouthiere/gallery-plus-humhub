@@ -36,7 +36,7 @@ $authorName = $creator !== null ? trim((string)$creator->displayName) : '';
                 style="--gp-gallery-cover-ratio: <?= $coverRatio ?>;"
             >
                 <img
-                    src="<?= Html::encode($cover->getThumbUrl(240)) ?>"
+                    src="<?= Html::encode($cover->getThumbUrl(240, $gallery)) ?>"
                     alt="<?= Html::encode($gallery->title) ?>"
                 >
             </span>

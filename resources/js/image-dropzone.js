@@ -1212,4 +1212,12 @@
         init: init,
         initAll: initAll
     };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () {
+            GalleryPlus.ImageDropZone.initAll(document);
+        });
+    } else {
+        GalleryPlus.ImageDropZone.initAll(document);
+    }
 }(window, document));

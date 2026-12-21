@@ -13,12 +13,14 @@ class BoardAsset extends AssetBundle
         'css/vendor/cropper.min.css',
         'css/gallery-heading.css',
         'css/board.css',
+        'css/board-overlay.css',
     ];
 
     public $js = [
         'js/vendor/fabric.min.js',
         'js/vendor/cropper.min.js',
         'js/board-editor.js',
+        'js/board-overlay.js',
     ];
 
     public $jsOptions = [

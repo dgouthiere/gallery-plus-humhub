@@ -11,10 +11,28 @@ use Yii;
 class ImageVariant
 {
     /**
+     * Canonical widths used by the gallery UI. Other requested widths are
+     * rounded up so repeated arbitrary widths cannot multiply cache files.
+     */
+    public const WIDTHS = [200, 240, 600, 800, 1200, 1600];
+
+    public static function normalizeWidth(int $width): int
+    {
+        foreach (self::WIDTHS as $allowed) {
+            if ($width <= $allowed) {
+                return $allowed;
+            }
+        }
+
+        return self::WIDTHS[count(self::WIDTHS) - 1];
+    }
+
+    /**
      * @return array{0: string, 1: string} Binary content and mime type
      */
     public static function get(File $file, int $width, string $cacheDirName = 'images'): array
     {
+        $width = self::normalizeWidth($width);
         $fallbackMime = $file->mime_type ?: 'application/octet-stream';
 
         if (!function_exists('imagecreatefromstring')) {
@@ -33,10 +51,10 @@ class ImageVariant
         $hash = $file->getHash(8);
         $cacheFile = $hash !== '' ? self::cacheFile($cacheDir, $file, $width, $hash) : null;
 
-        if ($cacheFile !== null && is_file($cacheFile) && filesize($cacheFile) > 0) {
-            $cached = @file_get_contents($cacheFile);
+        if ($cacheFile !== null) {
+            $cached = self::readCached($cacheFile);
 
-            if ($cached !== false) {
+            if ($cached !== null) {
                 return [$cached, 'image/jpeg'];
             }
         }
@@ -45,13 +63,10 @@ class ImageVariant
 
         if ($cacheFile === null) {
             $cacheFile = self::cacheFile($cacheDir, $file, $width, md5($original));
+            $cached = self::readCached($cacheFile);
 
-            if (is_file($cacheFile) && filesize($cacheFile) > 0) {
-                $cached = @file_get_contents($cacheFile);
-
-                if ($cached !== false) {
-                    return [$cached, 'image/jpeg'];
-                }
+            if ($cached !== null) {
+                return [$cached, 'image/jpeg'];
             }
         }
 
@@ -70,6 +85,8 @@ class ImageVariant
         int $width,
         string $cacheDirName = 'images',
     ): array {
+        $width = self::normalizeWidth($width);
+
         if (!function_exists('imagecreatefromstring')) {
             return [$content, 'image/jpeg'];
         }
@@ -82,16 +99,42 @@ class ImageVariant
 
         $hash = $file->getHash(8) ?: md5($content);
         $cacheFile = self::cacheFile($cacheDir, $file, $width, $hash);
+        $cached = self::readCached($cacheFile);
 
-        if (is_file($cacheFile) && filesize($cacheFile) > 0) {
-            $cached = @file_get_contents($cacheFile);
-
-            if ($cached !== false) {
-                return [$cached, 'image/jpeg'];
-            }
+        if ($cached !== null) {
+            return [$cached, 'image/jpeg'];
         }
 
         return self::generate($content, $cacheFile, 'image/jpeg', $width);
+    }
+
+    /**
+     * Remove all cached variants (and temporary lock files) of a stored file.
+     * Called when an image is deleted or its stored content is replaced.
+     */
+    public static function purgeFile(int $fileId, string $cacheDirName = 'images'): void
+    {
+        if ($fileId <= 0) {
+            return;
+        }
+
+        $cacheDir = self::cacheDir($cacheDirName);
+
+        if ($cacheDir === null) {
+            return;
+        }
+
+        $files = glob($cacheDir . '/' . $fileId . '_*');
+
+        if (!is_array($files)) {
+            return;
+        }
+
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
     }
 
     private static function cacheDir(string $cacheDirName): ?string
@@ -110,38 +153,85 @@ class ImageVariant
         return $cacheDir . '/' . $file->id . '_' . $width . '_' . $hash . '.jpg';
     }
 
+    private static function readCached(string $cacheFile): ?string
+    {
+        if (!is_file($cacheFile) || filesize($cacheFile) <= 0) {
+            return null;
+        }
+
+        $cached = @file_get_contents($cacheFile);
+
+        return $cached !== false && $cached !== '' ? $cached : null;
+    }
+
+    private static function writeCache(string $cacheFile, string $content): void
+    {
+        $temporary = $cacheFile . '.' . getmypid() . '.tmp';
+
+        if (@file_put_contents($temporary, $content) === false) {
+            @unlink($temporary);
+
+            return;
+        }
+
+        if (!@rename($temporary, $cacheFile)) {
+            @unlink($temporary);
+        }
+    }
+
     /**
      * @return array{0: string, 1: string}
      */
     private static function generate(string $source, string $cacheFile, string $fallbackMime, int $width): array
     {
-        $image = @imagecreatefromstring($source);
+        $lock = @fopen($cacheFile . '.lock', 'c');
 
-        if ($image === false) {
-            return [$source, $fallbackMime];
+        if ($lock !== false) {
+            @flock($lock, LOCK_EX);
         }
 
-        $scaled = @imagescale($image, $width, -1, IMG_BILINEAR_FIXED);
+        try {
+            // Another request may have generated the variant while we waited.
+            $cached = self::readCached($cacheFile);
 
-        if ($scaled === false) {
+            if ($cached !== null) {
+                return [$cached, 'image/jpeg'];
+            }
+
+            $image = @imagecreatefromstring($source);
+
+            if ($image === false) {
+                return [$source, $fallbackMime];
+            }
+
+            $scaled = @imagescale($image, $width, -1, IMG_BILINEAR_FIXED);
+
+            if ($scaled === false) {
+                imagedestroy($image);
+
+                return [$source, $fallbackMime];
+            }
+
+            ob_start();
+            imagejpeg($scaled, null, 85);
+            $thumbnail = ob_get_clean();
+
+            imagedestroy($scaled);
             imagedestroy($image);
 
-            return [$source, $fallbackMime];
+            if (!is_string($thumbnail) || $thumbnail === '') {
+                return [$source, $fallbackMime];
+            }
+
+            self::writeCache($cacheFile, $thumbnail);
+
+            return [$thumbnail, 'image/jpeg'];
+        } finally {
+            if ($lock !== false) {
+                @flock($lock, LOCK_UN);
+                @fclose($lock);
+                @unlink($cacheFile . '.lock');
+            }
         }
-
-        ob_start();
-        imagejpeg($scaled, null, 85);
-        $thumbnail = ob_get_clean();
-
-        imagedestroy($scaled);
-        imagedestroy($image);
-
-        if ($thumbnail === false || $thumbnail === '') {
-            return [$source, $fallbackMime];
-        }
-
-        @file_put_contents($cacheFile, $thumbnail);
-
-        return [$thumbnail, 'image/jpeg'];
     }
 }

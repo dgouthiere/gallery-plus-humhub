@@ -98,6 +98,7 @@ class GalleryController extends ContentContainerController
         }
 
         $isOwner = $user !== null && $space->isSpaceOwner($user->id);
+        GalleryGrid::prepareGalleries($galleries);
         $html = '';
         $lastGroupParam = Yii::$app->request->get('lastGroupValue', null);
         if ($lastGroupParam === null || $lastGroupParam === '') {
@@ -1803,6 +1804,7 @@ class GalleryController extends ContentContainerController
                     $currentContent = $file->getStore()->getContent();
                     $result = ImageRotation::rotateContent($currentContent, $rotation);
                     $file->setStoredFileContent($result['content']);
+                    ImageVariant::purgeFile((int)$file->id);
                     $image->updateAttributes([
                         'width' => (int)$result['width'],
                         'height' => (int)$result['height'],
@@ -2382,7 +2384,7 @@ class GalleryController extends ContentContainerController
             $dimensions = @getimagesizefromstring($originalContent);
             $format = ImageFormat::detectFromContent((string)$originalContent)['format'];
 
-            [$variantContent] = ImageVariant::getFromContent($file, $originalContent, 1000, 'images');
+            [$variantContent] = ImageVariant::getFromContent($file, $originalContent, 800, 'images');
             // The board strip uses 240px thumbnails, so create this variant
             // during upload as well instead of waiting for the first view.
             ImageVariant::getFromContent($file, $variantContent, 240, 'images');
@@ -2900,6 +2902,7 @@ class GalleryController extends ContentContainerController
                     $result = ImageRotation::rotateContent($originalContent, $entry['rotation']);
                     $rotationBackups[] = ['file' => $file, 'content' => $originalContent];
                     $file->setStoredFileContent($result['content']);
+                    ImageVariant::purgeFile((int)$file->id);
                 } catch (\Throwable $e) {
                     $message = trim($e->getMessage());
 
@@ -3026,6 +3029,7 @@ class GalleryController extends ContentContainerController
 
             try {
                 $file->setStoredFileContent($content, true);
+                ImageVariant::purgeFile((int)$file->id);
             } catch (\Throwable $e) {
                 Yii::error($e, 'gallery_plus');
             }
