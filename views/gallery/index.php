@@ -1,7 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
-use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\assets\GalleryGridAsset;
 use humhub\modules\gallery_plus\components\GalleryFilterHelper;
 use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\models\Gallery;
@@ -22,7 +22,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $keywordTagOptions array<int, string> */
 /* @var $projectOptions array<int, string> */
 
-GalleryAsset::register($this);
+GalleryGridAsset::register($this);
 
 $statusOptions = Gallery::getVisibilityShortOptions();
 $selectedStatuses = array_map('intval', (array)$search->statuses);

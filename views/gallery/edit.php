@@ -2,14 +2,14 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\BoardAsset;
-use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
 use humhub\modules\gallery_plus\Module;
 use humhub\widgets\bootstrap\Button;
 
 /* @var $model \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
 
-GalleryAsset::register($this);
+GalleryBaseAsset::register($this);
 
 $galleryModule = Yii::$app->getModule('gallery_plus');
 $boardEnabled = $galleryModule instanceof Module && $galleryModule->isBoardEnabled($space);

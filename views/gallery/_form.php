@@ -2,7 +2,6 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
-use humhub\modules\gallery_plus\assets\GalleryAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryProject;
@@ -36,28 +35,22 @@ if (!$metadataOnly) {
 ?>
 
 <?php
-$modalForm = $modalForm ?? null;
+$formConfig = [
+    'options' => [
+        'enctype' => 'multipart/form-data',
+        'data-gallery-submit-once' => '1',
+    ],
+];
 
-if ($modalForm !== null) {
-    $form = $modalForm;
-} else {
-    $formConfig = [
-        'options' => [
-            'enctype' => 'multipart/form-data',
-            'data-gallery-submit-once' => '1',
-        ],
-    ];
-
-    if ($manageForm) {
-        $formConfig['options']['data-gp-gallery-fullscreen-form'] = '1';
-    }
-
-    if ($formAction !== null) {
-        $formConfig['action'] = $formAction;
-    }
-
-    $form = ActiveForm::begin($formConfig);
+if ($manageForm) {
+    $formConfig['options']['data-gp-gallery-fullscreen-form'] = '1';
 }
+
+if ($formAction !== null) {
+    $formConfig['action'] = $formAction;
+}
+
+$form = ActiveForm::begin($formConfig);
 ?>
 
 <?php if (!empty($createToken)): ?>
@@ -195,25 +188,21 @@ if ($modalForm !== null) {
     <?php endif; ?>
 <?php endif; ?>
 
-<?php if ($modalForm !== null): ?>
-    <div class="text-danger" data-gp-gallery-edit-error></div>
-<?php else: ?>
-    <div class="form-group">
-        <?= Html::submitButton(
-            Yii::t('GalleryPlusModule.base', 'Enregistrer'),
-            [
-                'class' => 'btn btn-primary',
-                'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
-            ],
-        ) ?>
-        <?= Html::a(
-            Yii::t('GalleryPlusModule.base', 'Annuler'),
-            $model->isNewRecord
-                ? $space->createUrl('/gallery_plus/gallery')
-                : $space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]),
-            ['class' => 'btn btn-light'],
-        ) ?>
-    </div>
+<div class="form-group">
+    <?= Html::submitButton(
+        Yii::t('GalleryPlusModule.base', 'Enregistrer'),
+        [
+            'class' => 'btn btn-primary',
+            'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
+        ],
+    ) ?>
+    <?= Html::a(
+        Yii::t('GalleryPlusModule.base', 'Annuler'),
+        $model->isNewRecord
+            ? $space->createUrl('/gallery_plus/gallery')
+            : $space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]),
+        ['class' => 'btn btn-light'],
+    ) ?>
+</div>
 
-    <?php ActiveForm::end(); ?>
-<?php endif; ?>
+<?php ActiveForm::end(); ?>

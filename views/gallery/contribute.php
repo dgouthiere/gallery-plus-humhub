@@ -2,7 +2,7 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
-use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
 use humhub\modules\gallery_plus\Module;
 use humhub\modules\gallery_plus\widgets\ImageDropZone;
 use humhub\widgets\bootstrap\Button;
@@ -13,7 +13,7 @@ use humhub\widgets\form\ActiveForm;
 /* @var $remaining int */
 /* @var $isFull bool */
 
-GalleryAsset::register($this);
+GalleryBaseAsset::register($this);
 DropZoneAsset::register($this);
 
 $galleryModule = Yii::$app->getModule('gallery_plus');

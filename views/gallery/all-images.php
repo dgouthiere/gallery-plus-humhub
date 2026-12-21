@@ -1,7 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
-use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\assets\GalleryViewAsset;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $space \humhub\modules\space\models\Space */
@@ -20,7 +20,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $csrf string */
 /* @var $csrfParam string */
 
-GalleryAsset::register($this);
+GalleryViewAsset::register($this);
 
 $listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
 $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;

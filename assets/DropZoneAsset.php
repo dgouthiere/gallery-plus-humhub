@@ -9,6 +9,10 @@ class DropZoneAsset extends AssetBundle
 {
     public $sourcePath = '@gallery_plus/resources';
 
+    public $depends = [
+        GalleryViewAsset::class,
+    ];
+
     public $js = [
         'js/image-dropzone.js',
     ];

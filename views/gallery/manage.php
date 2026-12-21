@@ -3,7 +3,8 @@
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\BoardAsset;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
-use humhub\modules\gallery_plus\assets\GalleryAsset;
+use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
+use humhub\modules\gallery_plus\assets\GalleryFullscreenAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
@@ -25,7 +26,8 @@ use humhub\widgets\bootstrap\Button;
 /* @var $csrf string */
 /* @var $csrfParam string */
 
-GalleryAsset::register($this);
+GalleryBaseAsset::register($this);
+GalleryFullscreenAsset::register($this);
 
 if ($tab === 'photos') {
     DropZoneAsset::register($this);

@@ -3,26 +3,20 @@
 namespace humhub\modules\gallery_plus\assets;
 
 use humhub\components\assets\AssetBundle;
-use yii\web\View;
 
+/**
+ * Backward-compatible aggregate bundle. New code should register the focused
+ * assets (GalleryBaseAsset, GalleryGridAsset, GalleryViewAsset,
+ * GalleryFullscreenAsset) instead.
+ */
 class GalleryAsset extends AssetBundle
 {
     public $sourcePath = '@gallery_plus/resources';
 
-    public $css = [
-        'css/gallery-heading.css',
-        'css/gallery.css',
+    public $depends = [
+        GalleryViewAsset::class,
+        GalleryFullscreenAsset::class,
     ];
 
-    public $js = [
-        'js/image-viewer.js',
-        'js/gallery-fullscreen.js',
-        'js/image-grid.js',
-        'js/image-selection.js',
-        'js/gallery.js',
-    ];
-
-    public $jsOptions = [
-        'position' => View::POS_END,
-    ];
+    public $js = [];
 }
