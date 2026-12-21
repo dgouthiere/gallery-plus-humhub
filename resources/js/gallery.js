@@ -1185,12 +1185,20 @@
             return;
         }
 
-        root.dataset.gpManageDraftInitialized = '1';
-
         var indicator = root.querySelector('[data-gp-manage-unsaved]');
         var saveButton = form.querySelector('button[type="submit"], input[type="submit"]');
         var grid = root.querySelector('[data-gp-grid]');
         var zone = root.querySelector('[data-gp-dropzone]');
+
+        // Ensure the dropzone has populated its initial order/cover fields
+        // before snapshotting them, even if the bundle order changes.
+        if (zone && window.GalleryPlus && window.GalleryPlus.ImageDropZone
+            && typeof window.GalleryPlus.ImageDropZone.initAll === 'function') {
+            window.GalleryPlus.ImageDropZone.initAll(root);
+        }
+
+        root.dataset.gpManageDraftInitialized = '1';
+
         var orderInput = zone ? zone.querySelector('[data-gp-order-input]') : null;
         var coverInput = zone ? zone.querySelector('[data-gp-cover-input]') : null;
         var existingRemoveName = zone
@@ -3039,10 +3047,13 @@
         }
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initGalleryPlus);
-    } else {
+    if (document.readyState === 'complete') {
         initGalleryPlus();
+    } else {
+        // Deferred scripts execute while the DOM is still "interactive".
+        // Wait for DOMContentLoaded so dropzone/grid bundles loaded after this
+        // file are initialized before the management draft snapshots them.
+        document.addEventListener('DOMContentLoaded', initGalleryPlus);
     }
 
     if (window.jQuery) {

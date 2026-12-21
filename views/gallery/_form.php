@@ -20,7 +20,7 @@ $formAction = $formAction ?? null;
 $manageForm = $manageForm ?? false;
 $navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $galleryModule = Yii::$app->getModule('gallery_plus');
-$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
+$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes($space) : null;
 $currentUser = Yii::$app->user->identity;
 $canManageUploadAuthor = $model->canManageUploadAuthor($currentUser);
 $uploadAuthorOptions = $canManageUploadAuthor ? $model->getAuthorOptions() : [];
@@ -138,7 +138,7 @@ if ($modalForm !== null) {
             'name' => 'Gallery[imageUploads][]',
             'inputId' => 'gallery-plus-images-input',
             'minFiles' => 0,
-            'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0,
+            'maxFiles' => $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery($space) : 0,
             'accept' => 'image/*',
             'maxSize' => $imageMaxSize,
             'placeholder' => Yii::t(

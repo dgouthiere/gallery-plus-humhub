@@ -59,8 +59,8 @@ class GalleryController extends ContentContainerController
             ? $query->all()
             : $query->limit(self::PAGE_SIZE)->all();
         $memberOptions = $search->getDepositingMembers($space, $user);
-        $genreTagOptions = GalleryImageTag::getOptions('genre');
-        $keywordTagOptions = GalleryImageTag::getOptions('keyword');
+        $genreTagOptions = GalleryImageTag::getOptions('genre', $space);
+        $keywordTagOptions = GalleryImageTag::getOptions('keyword', $space);
 
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Galeries');
 
@@ -773,7 +773,9 @@ class GalleryController extends ContentContainerController
             : $this->contentContainer->createUrl('/gallery_plus/gallery/view', ['id' => $gallery->id]);
 
         $module = Yii::$app->getModule('gallery_plus');
-        $maxImages = $module instanceof Module ? $module->getMaxImagesPerGallery() : 0;
+        $maxImages = $module instanceof Module
+            ? $module->getMaxImagesPerGallery($this->contentContainer)
+            : 0;
         $existingCount = (int)GalleryImage::find()->where(['gallery_id' => $gallery->id])->count();
         $remaining = $maxImages > 0 ? max(0, $maxImages - $existingCount) : 0;
         $isFull = $maxImages > 0 && $remaining <= 0;
@@ -1119,7 +1121,7 @@ class GalleryController extends ContentContainerController
             ];
         }
 
-        if ((int)$upload->size > $module->getCoverMaxSizeBytes()) {
+        if ((int)$upload->size > $module->getCoverMaxSizeBytes($this->contentContainer)) {
             return [
                 'success' => false,
                 'message' => Yii::t('GalleryPlusModule.base', 'L’image de la planche est trop volumineuse.'),
@@ -1267,8 +1269,8 @@ class GalleryController extends ContentContainerController
             'boardEnabled' => $module instanceof Module && $module->isBoardEnabled($this->contentContainer),
             'memberOptions' => GallerySearch::getMemberOptions($gallery->getDepositorIds()),
             'selectedMemberIds' => $selectedMemberIds,
-            'genreTagOptions' => GalleryImageTag::getOptions('genre'),
-            'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
+            'genreTagOptions' => GalleryImageTag::getOptions('genre', $space),
+            'keywordTagOptions' => GalleryImageTag::getOptions('keyword', $space),
             'projectOptions' => GalleryProject::getOptionsForSpace($space, true),
             'csrf' => Yii::$app->request->csrfToken,
             'csrfParam' => Yii::$app->request->csrfParam,
@@ -1305,8 +1307,8 @@ class GalleryController extends ContentContainerController
             'lastGroupValue' => $lastGroupValue,
             'lastAuthorId' => $lastGroupValue,
             'memberOptions' => $this->imageMemberOptions($galleryIds, $space),
-            'genreTagOptions' => GalleryImageTag::getOptions('genre'),
-            'keywordTagOptions' => GalleryImageTag::getOptions('keyword'),
+            'genreTagOptions' => GalleryImageTag::getOptions('genre', $space),
+            'keywordTagOptions' => GalleryImageTag::getOptions('keyword', $space),
             'projectOptions' => GalleryProject::getOptionsForSpace($space, true),
             'filtered' => $search->hasFilters(),
             'hasMore' => $hasMore,
@@ -1743,12 +1745,14 @@ class GalleryController extends ContentContainerController
             throw new HttpException(404);
         }
 
+        $gallery = $this->findGallery((int)$image->gallery_id);
+        $space = $this->contentContainer;
+
         if (!$image->canEditImage()) {
             throw new HttpException(403);
         }
 
-        $gallery = $image->gallery;
-        $tags = GalleryImageTag::findByCategory('genre')->with('addition')->all();
+        $tags = GalleryImageTag::findByCategory('genre', $space)->with('addition')->all();
         $authorOptions = $gallery->getAuthorOptions();
 
         if ($image->created_by && !isset($authorOptions[(int)$image->created_by])) {
@@ -1866,10 +1870,12 @@ class GalleryController extends ContentContainerController
 
             $selectedTags = empty($tagIds)
                 ? []
-                : GalleryImageTag::findByCategory('genre')->andWhere(['content_tag.id' => $tagIds])->all();
+                : GalleryImageTag::findByCategory('genre', $space)
+                    ->andWhere(['content_tag.id' => $tagIds])
+                    ->all();
 
             $keywordNames = (array)Yii::$app->request->post('keywords', []);
-            $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($keywordNames));
+            $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($keywordNames, $space));
 
             $content = $image->content;
             if ($content === null) {
@@ -1919,6 +1925,7 @@ class GalleryController extends ContentContainerController
     public function actionBulkImageTagsForm($id)
     {
         $gallery = $this->findGallery((int)$id);
+        $space = $this->contentContainer;
         $isOwner = $gallery->canManageContent();
         $canOperate = $gallery->canOperate();
         $canContribute = $gallery->canContribute();
@@ -1929,7 +1936,7 @@ class GalleryController extends ContentContainerController
 
         return $this->renderAjax('image-bulk-tags', [
             'draftMode' => (string)Yii::$app->request->get('mode') === 'manage',
-            'tags' => GalleryImageTag::findByCategory('genre')->with('addition')->all(),
+            'tags' => GalleryImageTag::findByCategory('genre', $space)->with('addition')->all(),
             'suggestionsUrl' => $this->contentContainer->createUrl('/gallery_plus/gallery/tag-suggestions'),
             'tagsUrl' => $this->contentContainer->createUrl(
                 '/gallery_plus/gallery/bulk-image-tags',
@@ -1947,6 +1954,7 @@ class GalleryController extends ContentContainerController
         }
 
         $gallery = $this->findGallery((int)$id);
+        $space = $this->contentContainer;
         $isOwner = $gallery->canManageContent();
         $canOperate = $gallery->canOperate();
         $canContribute = $gallery->canContribute();
@@ -1974,9 +1982,11 @@ class GalleryController extends ContentContainerController
 
         $selectedTags = empty($tagIds)
             ? []
-            : GalleryImageTag::findByCategory('genre')->andWhere(['content_tag.id' => $tagIds])->all();
+            : GalleryImageTag::findByCategory('genre', $space)
+                ->andWhere(['content_tag.id' => $tagIds])
+                ->all();
         $keywordNames = (array)Yii::$app->request->post('keywords', []);
-        $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($keywordNames));
+        $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($keywordNames, $space));
 
         $uniqueTags = [];
         foreach ($selectedTags as $tag) {
@@ -2036,7 +2046,7 @@ class GalleryController extends ContentContainerController
         ];
     }
 
-    private function resolveKeywordTags(array $names): array
+    private function resolveKeywordTags(array $names, Space $space): array
     {
         $tags = [];
         $seen = [];
@@ -2058,16 +2068,10 @@ class GalleryController extends ContentContainerController
 
             $seen[$key] = true;
 
-            $tag = GalleryImageTag::find()
-                ->where([
-                    'module_id' => 'gallery_plus',
-                    'type' => GalleryImageTag::class,
-                ])
-                ->andWhere('LOWER(content_tag.name) = :name', [':name' => $key])
-                ->one();
+            $tag = GalleryImageTag::findByNameInSpace($name, $space);
 
             if ($tag === null) {
-                $tag = new GalleryImageTag(['name' => $name]);
+                $tag = new GalleryImageTag($space, $name);
                 $tag->addition->category = 'keyword';
 
                 if (!$tag->save()) {
@@ -2090,6 +2094,7 @@ class GalleryController extends ContentContainerController
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
 
+        $space = $this->contentContainer;
         $term = trim((string)$q);
         $category = (string)$category;
 
@@ -2097,7 +2102,7 @@ class GalleryController extends ContentContainerController
             $category = 'keyword';
         }
 
-        $query = GalleryImageTag::findByCategory($category)
+        $query = GalleryImageTag::findByCategory($category, $space)
             ->andWhere([
                 'content_tag.module_id' => 'gallery_plus',
                 'content_tag.type' => GalleryImageTag::class,
@@ -2129,10 +2134,7 @@ class GalleryController extends ContentContainerController
         }, $tags);
 
         $counts = [];
-        $contentContainer = $this->contentContainer;
-        $contentContainerId = $contentContainer !== null && $contentContainer->contentContainerRecord !== null
-            ? (int)$contentContainer->contentContainerRecord->id
-            : 0;
+        $contentContainerId = (int)$space->contentcontainer_id;
 
         if ($contentContainerId > 0) {
             $rows = (new Query())
@@ -2865,9 +2867,10 @@ class GalleryController extends ContentContainerController
         }
 
         $existingGenreTagIds = [];
+        $space = $gallery->getSpace() ?? $this->contentContainer;
 
         if (!empty($requestedTagIds)) {
-            $existingTags = GalleryImageTag::findByCategory('genre')
+            $existingTags = GalleryImageTag::findByCategory('genre', $space)
                 ->andWhere(['content_tag.id' => array_values(array_unique($requestedTagIds))])
                 ->all();
 
@@ -2932,8 +2935,8 @@ class GalleryController extends ContentContainerController
             $image->updateAttributes($attributes);
 
             if ($entry['tagsSet']) {
-                $selectedTags = $this->resolveDraftGenreTags($entry['tagIds']);
-                $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($entry['keywordNames']));
+                $selectedTags = $this->resolveDraftGenreTags($entry['tagIds'], $space);
+                $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($entry['keywordNames'], $space));
 
                 GalleryImageTag::deleteContentRelations($image->content);
                 (new ContentTagService($image->content))->addTags($selectedTags);
@@ -2943,8 +2946,8 @@ class GalleryController extends ContentContainerController
 
         foreach ($preparedBulk as $entry) {
             $image = $entry['image'];
-            $selectedTags = $this->resolveDraftGenreTags($entry['tagIds']);
-            $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($entry['keywordNames']));
+            $selectedTags = $this->resolveDraftGenreTags($entry['tagIds'], $space);
+            $selectedTags = array_merge($selectedTags, $this->resolveKeywordTags($entry['keywordNames'], $space));
 
             if (empty($selectedTags)) {
                 throw new \RuntimeException(
@@ -3008,13 +3011,13 @@ class GalleryController extends ContentContainerController
      * @param int[] $tagIds
      * @return GalleryImageTag[]
      */
-    private function resolveDraftGenreTags(array $tagIds): array
+    private function resolveDraftGenreTags(array $tagIds, Space $space): array
     {
         if (empty($tagIds)) {
             return [];
         }
 
-        return GalleryImageTag::findByCategory('genre')
+        return GalleryImageTag::findByCategory('genre', $space)
             ->andWhere(['content_tag.id' => $tagIds])
             ->all();
     }

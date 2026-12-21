@@ -96,11 +96,12 @@ class Gallery extends ContentActiveRecord
     public function rules()
     {
         $module = Yii::$app->getModule('gallery_plus');
+        $space = $this->getSpace();
         $imageMaxSize = $module instanceof Module
-            ? $module->getCoverMaxSizeBytes()
+            ? $module->getCoverMaxSizeBytes($space)
             : Module::DEFAULT_COVER_MAX_SIZE_MB * 1000 * 1000;
         $maxImages = $module instanceof Module
-            ? $module->getMaxImagesPerGallery()
+            ? $module->getMaxImagesPerGallery($space)
             : Module::DEFAULT_MAX_IMAGES;
 
         $imageUploadRule = [
@@ -193,7 +194,8 @@ class Gallery extends ContentActiveRecord
     public function validateImageCount($attribute, $params)
     {
         $module = Yii::$app->getModule('gallery_plus');
-        $max = $module instanceof Module ? $module->getMaxImagesPerGallery() : Module::DEFAULT_MAX_IMAGES;
+        $space = $this->getSpace();
+        $max = $module instanceof Module ? $module->getMaxImagesPerGallery($space) : Module::DEFAULT_MAX_IMAGES;
 
         if ($max <= 0) {
             return;

@@ -17,8 +17,8 @@ GalleryAsset::register($this);
 DropZoneAsset::register($this);
 
 $galleryModule = Yii::$app->getModule('gallery_plus');
-$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
-$maxImages = $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0;
+$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes($space) : null;
+$maxImages = $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery($space) : 0;
 $currentUser = Yii::$app->user->identity;
 $canManageUploadAuthor = $gallery->canManageUploadAuthor($currentUser);
 $uploadAuthorOptions = $canManageUploadAuthor ? $gallery->getAuthorOptions() : [];

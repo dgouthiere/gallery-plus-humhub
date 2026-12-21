@@ -2,22 +2,27 @@
 
 namespace humhub\modules\gallery_plus\controllers;
 
-use humhub\modules\admin\components\Controller;
+use humhub\modules\content\components\ContentContainerController;
 use humhub\modules\content\models\ContentTagRelation;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
 use humhub\modules\gallery_plus\models\GalleryImageTagAddition;
+use humhub\modules\space\models\Space;
 use humhub\widgets\modal\ModalClose;
 use Yii;
 use yii\data\ActiveDataProvider;
 use yii\db\Expression;
 use yii\db\Query;
+use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
-class TagController extends Controller
+class TagController extends ContentContainerController
 {
+    public $validContentContainerClasses = [Space::class];
+
     public function actionIndex()
     {
+        $space = $this->requireSpaceAdmin();
         $categories = GalleryImageTag::getCategories();
         $category = (string)Yii::$app->request->get('category', 'genre');
 
@@ -25,10 +30,10 @@ class TagController extends Controller
             $category = 'genre';
         }
 
-        $addModel = new GalleryImageTag();
+        $addModel = new GalleryImageTag($space);
         $addModel->category = $category;
 
-        $maxSortOrder = GalleryImageTag::find()->max('sort_order');
+        $maxSortOrder = GalleryImageTag::findByContainer($space)->max('sort_order');
         $addModel->sort_order = $maxSortOrder === null ? 0 : ((int)$maxSortOrder + 1);
 
         if ($addModel->load(Yii::$app->request->post())) {
@@ -38,7 +43,10 @@ class TagController extends Controller
 
             if ($addModel->validate() && $addModel->save()) {
                 $this->view->saved();
-                return $this->redirect(['index', 'category' => $category]);
+
+                return $this->redirect($space->createUrl('/gallery_plus/tag', [
+                    'category' => $category,
+                ]));
             }
         }
 
@@ -49,8 +57,9 @@ class TagController extends Controller
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Mots-clés des images');
 
         return $this->render('index', [
+            'space' => $space,
             'dataProvider' => new ActiveDataProvider([
-                'query' => GalleryImageTag::findByCategory($category),
+                'query' => GalleryImageTag::findByCategory($category, $space),
                 'pagination' => false,
                 'sort' => false,
             ]),
@@ -63,6 +72,7 @@ class TagController extends Controller
     public function actionReorder()
     {
         $this->forcePostRequest();
+        $space = $this->requireSpaceAdmin();
         Yii::$app->response->format = Response::FORMAT_JSON;
 
         $category = (string)Yii::$app->request->post('category', '');
@@ -70,6 +80,7 @@ class TagController extends Controller
 
         if (!isset($categories[$category])) {
             Yii::$app->response->statusCode = 400;
+
             return ['success' => false];
         }
 
@@ -84,7 +95,7 @@ class TagController extends Controller
 
         foreach ($order as $id) {
             $id = (int)$id;
-            $tag = $id > 0 ? GalleryImageTag::findOne($id) : null;
+            $tag = $id > 0 ? GalleryImageTag::findInSpace($id, $space) : null;
 
             if ($tag === null
                 || $tag->getCategoryValue() !== $category
@@ -98,7 +109,7 @@ class TagController extends Controller
         }
 
         // Keep tags that were not part of the submitted order at the end.
-        $remainingIds = GalleryImageTag::findByCategory($category)
+        $remainingIds = GalleryImageTag::findByCategory($category, $space)
             ->select('content_tag.id')
             ->orderBy(null)
             ->column();
@@ -119,7 +130,8 @@ class TagController extends Controller
 
     public function actionEdit($id)
     {
-        $model = $this->findTag((int)$id);
+        $space = $this->requireSpaceAdmin();
+        $model = $this->findTag((int)$id, $space);
         $model->description = $model->getDescription();
         $model->category = $model->getCategoryValue();
 
@@ -135,19 +147,23 @@ class TagController extends Controller
             }
         }
 
-        return $this->renderAjax('edit', ['model' => $model]);
+        return $this->renderAjax('edit', [
+            'space' => $space,
+            'model' => $model,
+        ]);
     }
 
     public function actionMerge($id)
     {
-        $source = $this->findTag((int)$id);
+        $space = $this->requireSpaceAdmin();
+        $source = $this->findTag((int)$id, $space);
         $category = (string)$source->getCategoryValue();
 
         if (!array_key_exists($category, GalleryImageTag::getCategories())) {
             throw new NotFoundHttpException();
         }
 
-        $targets = GalleryImageTag::findByCategory($category)
+        $targets = GalleryImageTag::findByCategory($category, $space)
             ->andWhere(['!=', 'content_tag.id', $source->id])
             ->orderBy(['content_tag.name' => SORT_ASC])
             ->all();
@@ -175,6 +191,7 @@ class TagController extends Controller
 
             foreach ($usageRows as $row) {
                 $targetId = (int)$row['tag_id'];
+
                 if (array_key_exists($targetId, $targetCounts)) {
                     $targetCounts[$targetId] = (int)$row['usage_count'];
                 }
@@ -252,6 +269,7 @@ class TagController extends Controller
         }
 
         return $this->renderAjax('merge', [
+            'space' => $space,
             'source' => $source,
             'targets' => $targets,
             'targetCounts' => $targetCounts,
@@ -263,8 +281,8 @@ class TagController extends Controller
     public function actionDelete($id)
     {
         $this->forcePostRequest();
-
-        $this->findTag((int)$id)->delete();
+        $space = $this->requireSpaceAdmin();
+        $this->findTag((int)$id, $space)->delete();
 
         if (Yii::$app->request->isAjax) {
             return $this->asJson([
@@ -275,12 +293,25 @@ class TagController extends Controller
 
         $category = (string)Yii::$app->request->get('category', 'genre');
 
-        return $this->redirect(['index', 'category' => $category]);
+        return $this->redirect($space->createUrl('/gallery_plus/tag', [
+            'category' => $category,
+        ]));
     }
 
-    private function findTag(int $id): GalleryImageTag
+    private function requireSpaceAdmin(): Space
     {
-        $model = GalleryImageTag::findOne($id);
+        $space = $this->contentContainer;
+
+        if (!$space instanceof Space || !$space->isAdmin()) {
+            throw new HttpException(403);
+        }
+
+        return $space;
+    }
+
+    private function findTag(int $id, Space $space): GalleryImageTag
+    {
+        $model = GalleryImageTag::findInSpace($id, $space);
 
         if ($model === null) {
             throw new NotFoundHttpException();

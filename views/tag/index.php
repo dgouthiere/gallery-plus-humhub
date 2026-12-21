@@ -8,23 +8,29 @@ use humhub\widgets\form\ActiveForm;
 use humhub\widgets\GridView;
 use humhub\widgets\modal\ModalButton;
 use yii\grid\ActionColumn;
-use yii\helpers\Url;
 
+/* @var $space \humhub\modules\space\models\Space */
 /* @var $dataProvider \yii\data\ActiveDataProvider */
 /* @var $addModel GalleryImageTag */
 /* @var $category string */
 /* @var $categories array<string, string> */
 
 TagAdminAsset::register($this);
+
+$tagUrl = static function (string $action = '', array $params = []) use ($space): string {
+    $route = '/gallery_plus/tag' . ($action !== '' ? '/' . $action : '');
+
+    return $space->createUrl($route, $params);
+};
 ?>
-<?= $this->renderFile(Yii::$app->getModule('gallery_plus')->getViewPath() . '/config/_tabs.php') ?>
+<?= $this->renderFile(Yii::$app->getModule('gallery_plus')->getViewPath() . '/space-config/_tabs.php', ['space' => $space]) ?>
 
 <ul class="nav nav-pills mb-3">
     <?php foreach ($categories as $key => $label): ?>
         <li class="nav-item">
             <?= Html::a(
                 Html::encode($label),
-                Url::to(['/gallery_plus/tag', 'category' => $key]),
+                $tagUrl('', ['category' => $key]),
                 ['class' => 'nav-link' . ($category === $key ? ' active' : '')],
             ) ?>
         </li>
@@ -42,11 +48,11 @@ TagAdminAsset::register($this);
         <p class="text-body-secondary">
             <?= Yii::t(
                 'GalleryPlusModule.base',
-                'Ces mots-clés sont communs à toutes les galeries d’un espace. Seul un administrateur peut les créer, les renommer, les fusionner ou les supprimer.',
+                'Ces mots-clés sont propres à cet espace et communs à toutes ses galeries. Seul un administrateur de l’espace peut les créer, les renommer, les fusionner ou les supprimer.',
             ) ?>
         </p>
 
-        <?php $form = ActiveForm::begin(['action' => Url::to(['/gallery_plus/tag', 'category' => $category])]); ?>
+        <?php $form = ActiveForm::begin(['action' => $tagUrl('', ['category' => $category])]); ?>
         <div class="row g-3">
             <div class="col-md-4">
                 <div class="mb-3">
@@ -97,7 +103,7 @@ TagAdminAsset::register($this);
                 'options' => [
                     'class' => 'grid-view',
                     'data-gp-tag-order' => '1',
-                    'data-gp-tag-order-url' => Url::to(['/gallery_plus/tag/reorder']),
+                    'data-gp-tag-order-url' => $tagUrl('reorder'),
                     'data-gp-tag-category' => $category,
                     'data-gp-tag-csrf' => Yii::$app->request->csrfToken,
                     'data-gp-tag-csrf-param' => Yii::$app->request->csrfParam,
@@ -149,24 +155,24 @@ TagAdminAsset::register($this);
                     'options' => ['width' => '230px'],
                     'template' => '{update} {merge} {delete}',
                     'buttons' => [
-                        'update' => static function ($url, GalleryImageTag $model): string {
+                        'update' => static function ($url, GalleryImageTag $model) use ($tagUrl): string {
                             return ModalButton::primary()
-                                ->load(Url::to(['/gallery_plus/tag/edit', 'id' => $model->id]))
+                                ->load($tagUrl('edit', ['id' => $model->id]))
                                 ->icon('edit')
                                 ->options(['aria-label' => Yii::t('base', 'Edit')])
                                 ->sm()
                                 ->loader(false);
                         },
-                        'merge' => static function ($url, GalleryImageTag $model): string {
+                        'merge' => static function ($url, GalleryImageTag $model) use ($tagUrl): string {
                             return ModalButton::light(Yii::t('GalleryPlusModule.base', 'Fusionner'))
-                                ->load(Url::to(['/gallery_plus/tag/merge', 'id' => $model->id]))
+                                ->load($tagUrl('merge', ['id' => $model->id]))
                                 ->icon('exchange')
                                 ->sm()
                                 ->loader(false);
                         },
-                        'delete' => static function ($url, GalleryImageTag $model) use ($category): string {
+                        'delete' => static function ($url, GalleryImageTag $model) use ($tagUrl, $category): string {
                             return Html::beginForm(
-                                Url::to(['/gallery_plus/tag/delete', 'id' => $model->id, 'category' => $category]),
+                                $tagUrl('delete', ['id' => $model->id, 'category' => $category]),
                                 'post',
                                 [
                                     'class' => 'd-inline',

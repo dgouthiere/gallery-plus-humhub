@@ -18,8 +18,8 @@ use humhub\widgets\form\ActiveForm;
 
 $navigation = $navigation ?? GalleryNavigationContext::fromRequest();
 $galleryModule = Yii::$app->getModule('gallery_plus');
-$maxImages = $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery() : 0;
-$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes() : null;
+$maxImages = $galleryModule instanceof Module ? $galleryModule->getMaxImagesPerGallery($space) : 0;
+$imageMaxSize = $galleryModule instanceof Module ? $galleryModule->getCoverMaxSizeBytes($space) : null;
 
 GalleryImage::preloadTags($images);
 

@@ -5,6 +5,7 @@ use humhub\modules\gallery_plus\models\GalleryImageTag;
 use humhub\widgets\modal\Modal;
 use humhub\widgets\modal\ModalButton;
 
+/* @var $space \humhub\modules\space\models\Space */
 /* @var $source GalleryImageTag */
 /* @var $targets GalleryImageTag[] */
 /* @var $targetCounts array<int, int> */
@@ -36,7 +37,7 @@ $form = Modal::beginFormDialog([
                 'disabled' => true,
             ]),
     'form' => [
-        'action' => ['/gallery_plus/tag/merge', 'id' => $source->id],
+        'action' => $space->createUrl('/gallery_plus/tag/merge', ['id' => $source->id]),
     ],
 ]);
 ?>

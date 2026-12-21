@@ -6,6 +6,7 @@ use humhub\helpers\Html;
 
 $controllerId = Yii::$app->controller->id;
 $spaceConfigUrl = $space->createUrl('/gallery_plus/space-config');
+$tagUrl = $space->createUrl('/gallery_plus/tag');
 $projectUrl = $space->createUrl('/gallery_plus/project');
 ?>
 
@@ -13,6 +14,11 @@ $projectUrl = $space->createUrl('/gallery_plus/project');
     <li class="nav-item">
         <a href="<?= Html::encode($spaceConfigUrl) ?>" class="nav-link<?= $controllerId === 'space-config' ? ' active' : '' ?>">
             <?= Yii::t('GalleryPlusModule.base', 'Réglages') ?>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a href="<?= Html::encode($tagUrl) ?>" class="nav-link<?= $controllerId === 'tag' ? ' active' : '' ?>">
+            <?= Yii::t('GalleryPlusModule.base', 'Mots-clés des images') ?>
         </a>
     </li>
     <li class="nav-item">
