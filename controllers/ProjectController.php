@@ -3,11 +3,13 @@
 namespace humhub\modules\gallery_plus\controllers;
 
 use humhub\modules\content\components\ContentContainerController;
+use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\space\models\Space;
 use humhub\widgets\modal\ModalClose;
 use Yii;
 use yii\data\ActiveDataProvider;
+use yii\db\Expression;
 use yii\web\HttpException;
 use yii\web\Response;
 
@@ -60,12 +62,32 @@ class ProjectController extends ContentContainerController
             ->orderBy(['sort_order' => SORT_ASC, 'id' => SORT_ASC])
             ->all();
 
+        $galleryCounts = [];
+        $projectIds = GalleryProject::find()
+            ->select('id')
+            ->where(['contentcontainer_id' => $contentContainerId])
+            ->column();
+
+        if (!empty($projectIds)) {
+            $rows = Gallery::find()
+                ->select(['project_id', 'gallery_count' => new Expression('COUNT(*)')])
+                ->where(['project_id' => array_map('intval', $projectIds)])
+                ->groupBy('project_id')
+                ->asArray()
+                ->all();
+
+            foreach ($rows as $row) {
+                $galleryCounts[(int)$row['project_id']] = (int)$row['gallery_count'];
+            }
+        }
+
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Projets');
 
         return $this->render('index', [
             'space' => $space,
             'dataProvider' => $activeProvider,
             'deletedProjects' => $deletedProjects,
+            'galleryCounts' => $galleryCounts,
             'addModel' => $addModel,
         ]);
     }

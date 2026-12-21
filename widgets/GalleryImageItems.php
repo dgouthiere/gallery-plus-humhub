@@ -13,6 +13,7 @@ use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryProject;
+use humhub\modules\gallery_plus\models\ImageFileFormat;
 use humhub\modules\post\models\Post;
 use humhub\modules\space\models\Space;
 use Yii;
@@ -111,12 +112,13 @@ class GalleryImageItems
             }
 
             $displayName = $image->getDisplayName();
+            $viewer = self::viewerData($image, $gallery);
             $items[] = [
                 'id' => (string)$image->id,
                 'title' => $displayName,
                 'imageUrl' => $image->getThumbUrl(ImageVariant::WIDTH_GRID, $gallery),
-                'viewerUrl' => $image->getThumbUrl(ImageVariant::WIDTH_VIEWER, $gallery),
-                'viewerFullUrl' => $image->getFullUrl($gallery),
+                'viewerUrl' => $viewer['url'],
+                'viewerFullUrl' => $viewer['full'],
                 'exifUrl' => $exifUrl,
                 'ratio' => $image->getRatio(),
                 'alt' => $displayName,
@@ -157,6 +159,26 @@ class GalleryImageItems
         $items = [];
         $currentGroupKey = $lastGroupKey;
 
+        $streamFileIds = [];
+        foreach ($entries as $entry) {
+            if (($entry['type'] ?? '') === 'stream'
+                && isset($entry['file'])
+                && $entry['file'] instanceof File) {
+                $streamFileIds[(int)$entry['file']->id] = (int)$entry['file']->id;
+            }
+        }
+
+        $fileFormats = [];
+        if (!empty($streamFileIds)) {
+            $formats = ImageFileFormat::find()
+                ->where(['file_id' => array_values($streamFileIds)])
+                ->all();
+
+            foreach ($formats as $format) {
+                $fileFormats[(int)$format->file_id] = $format;
+            }
+        }
+
         foreach ($entries as $entry) {
             $groupInfo = self::entryGroup($entry, $group);
 
@@ -174,6 +196,7 @@ class GalleryImageItems
                     $entry['post'] ?? null,
                     $entry['comment'] ?? null,
                     $space,
+                    $fileFormats[(int)$entry['file']->id] ?? null,
                 );
             } else {
                 $item = null;
@@ -336,6 +359,7 @@ class GalleryImageItems
         ?Post $post,
         ?Comment $comment,
         Space $space,
+        ?ImageFileFormat $format = null,
     ): ?array {
         $preview = new PreviewImage();
 
@@ -390,7 +414,7 @@ class GalleryImageItems
             'viewerUrl' => $file->getUrl(),
             'viewerFullUrl' => $file->getUrl(),
             'exifUrl' => $space->createUrl('/gallery_plus/gallery/file-exif', ['id' => (int)$file->id]),
-            'ratio' => self::streamFileRatio($file),
+            'ratio' => self::streamFileRatio($file, $format),
             'alt' => $fileName,
             'meta' => $meta,
             'menu' => $menu,
@@ -398,8 +422,12 @@ class GalleryImageItems
         ];
     }
 
-    private static function streamFileRatio(File $file): float
+    private static function streamFileRatio(File $file, ?ImageFileFormat $format = null): float
     {
+        if ($format !== null && (int)$format->width > 0 && (int)$format->height > 0) {
+            return (float)$format->width / (float)$format->height;
+        }
+
         try {
             $size = @getimagesizefromstring($file->store->getContent());
 
@@ -434,6 +462,28 @@ class GalleryImageItems
                 'data-action-click' => 'ui.modal.load',
                 'data-action-url' => $exifUrl,
             ],
+        ];
+    }
+
+    /**
+     * Previews are capped at the viewer width. Images no wider than that use
+     * their original as preview and offer no full-image button.
+     *
+     * @return array{url: string, full: string}
+     */
+    private static function viewerData(GalleryImage $image, Gallery $gallery): array
+    {
+        $originalWidth = (int)$image->width;
+
+        if ($originalWidth > 0 && $originalWidth <= ImageVariant::WIDTH_VIEWER) {
+            $url = $image->getFullUrl($gallery);
+
+            return ['url' => $url, 'full' => $url];
+        }
+
+        return [
+            'url' => $image->getThumbUrl(ImageVariant::WIDTH_VIEWER, $gallery),
+            'full' => $image->getFullUrl($gallery),
         ];
     }
 
@@ -476,6 +526,7 @@ class GalleryImageItems
 
         $displayName = $image->getDisplayName();
         $authorName = $image->creator !== null ? $image->creator->displayName : '';
+        $viewer = self::viewerData($image, $gallery);
 
         return [
             'id' => (string)$image->id,
@@ -485,8 +536,8 @@ class GalleryImageItems
             'captionTitle' => $includeGallery ? $gallery->title : '',
             'captionSubtitle' => $includeGallery ? $authorName : '',
             'imageUrl' => $image->getThumbUrl(ImageVariant::WIDTH_CARD, $gallery),
-            'viewerUrl' => $image->getThumbUrl(ImageVariant::WIDTH_VIEWER, $gallery),
-            'viewerFullUrl' => $image->getFullUrl($gallery),
+            'viewerUrl' => $viewer['url'],
+            'viewerFullUrl' => $viewer['full'],
             'exifUrl' => $exifUrl,
             'ratio' => $image->getRatio(),
             'alt' => $displayName,

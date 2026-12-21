@@ -54,10 +54,28 @@ class TagController extends ContentContainerController
             $this->view->error($addModel->getFirstError('name'));
         }
 
+        $usageCounts = [];
+        $usageRows = (new Query())
+            ->select(['ctr.tag_id', 'usage_count' => new Expression('COUNT(*)')])
+            ->from(['ctr' => 'content_tag_relation'])
+            ->innerJoin(['ct' => 'content_tag'], 'ct.id = ctr.tag_id')
+            ->where([
+                'ct.module_id' => 'gallery_plus',
+                'ct.type' => GalleryImageTag::class,
+                'ct.contentcontainer_id' => GalleryImageTag::contentContainerId($space),
+            ])
+            ->groupBy('ctr.tag_id')
+            ->all();
+
+        foreach ($usageRows as $row) {
+            $usageCounts[(int)$row['tag_id']] = (int)$row['usage_count'];
+        }
+
         $this->view->title = Yii::t('GalleryPlusModule.base', 'Mots-clés des images');
 
         return $this->render('index', [
             'space' => $space,
+            'usageCounts' => $usageCounts,
             'dataProvider' => new ActiveDataProvider([
                 'query' => GalleryImageTag::findByCategory($category, $space),
                 'pagination' => false,

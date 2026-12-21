@@ -10,6 +10,7 @@ use humhub\widgets\modal\ModalButton;
 use yii\grid\ActionColumn;
 
 /* @var $space \humhub\modules\space\models\Space */
+/* @var $usageCounts array<int, int> */
 /* @var $dataProvider \yii\data\ActiveDataProvider */
 /* @var $addModel GalleryImageTag */
 /* @var $category string */
@@ -145,8 +146,8 @@ $tagUrl = static function (string $action = '', array $params = []) use ($space)
                         'label' => Yii::t('GalleryPlusModule.base', 'Images'),
                         'headerOptions' => ['style' => 'width: 80px;'],
                         'contentOptions' => ['class' => 'text-center'],
-                        'value' => static function (GalleryImageTag $model): int {
-                            return $model->getUsageCount();
+                        'value' => static function (GalleryImageTag $model) use ($usageCounts): int {
+                            return (int)($usageCounts[(int)$model->id] ?? 0);
                         },
                     ],
                 [

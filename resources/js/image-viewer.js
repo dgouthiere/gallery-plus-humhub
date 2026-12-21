@@ -17,7 +17,8 @@
         preloaded: {},
         preloading: {},
         preloaders: {},
-        labels: {}
+        labels: {},
+        fullLoading: false
     };
 
     var el = null;
@@ -72,6 +73,22 @@
         corner.className = 'gp-viewer__corner';
         corner.hidden = true;
 
+        var full = document.createElement('button');
+        full.type = 'button';
+        full.className = 'gp-viewer__full';
+        full.hidden = true;
+
+        var fullIcon = document.createElement('i');
+        fullIcon.className = 'fa fa-picture-o';
+        fullIcon.setAttribute('aria-hidden', 'true');
+
+        var fullLabel = document.createElement('span');
+        fullLabel.className = 'gp-viewer__full-label';
+        fullLabel.textContent = 'Original';
+
+        full.appendChild(fullIcon);
+        full.appendChild(fullLabel);
+
         var exif = document.createElement('a');
         exif.className = 'gp-viewer__exif';
         exif.href = '#';
@@ -86,6 +103,7 @@
         stage.appendChild(image);
         stage.appendChild(corner);
         viewer.appendChild(close);
+        viewer.appendChild(full);
         viewer.appendChild(prev);
         viewer.appendChild(stage);
         viewer.appendChild(thumbs);
@@ -99,10 +117,18 @@
             thumbs: thumbs,
             corner: corner,
             exif: exif,
+            full: full,
+            fullIcon: fullIcon,
+            fullLabel: fullLabel,
             close: close,
             prev: prev,
             next: next
         };
+
+        full.addEventListener('click', function (event) {
+            event.stopPropagation();
+            loadFullImage();
+        });
 
         close.addEventListener('click', closeViewer);
         prev.addEventListener('click', function (event) {
@@ -231,7 +257,10 @@
             close: grid.getAttribute('data-gp-viewer-close-label') || 'Fermer le visualisateur',
             dialog: grid.getAttribute('data-gp-viewer-dialog-label') || 'Visualiseur d’images',
             exif: grid.getAttribute('data-gp-viewer-exif-label') || 'Données EXIF',
-            exifTitle: grid.getAttribute('data-gp-viewer-exif-title') || 'Afficher les données EXIF'
+            exifTitle: grid.getAttribute('data-gp-viewer-exif-title') || 'Afficher les données EXIF',
+            fullLabel: grid.getAttribute('data-gp-viewer-full-label') || 'Original',
+            fullTitle: grid.getAttribute('data-gp-viewer-full-title') || 'Afficher l’image en qualité originale',
+            fullLoading: grid.getAttribute('data-gp-viewer-full-loading') || 'Chargement de l’image originale…'
         };
 
         el.viewer.setAttribute('aria-label', state.labels.dialog);
@@ -241,6 +270,8 @@
         el.prev.setAttribute('aria-label', state.labels.prev);
         el.next.title = state.labels.next;
         el.next.setAttribute('aria-label', state.labels.next);
+        el.full.title = state.labels.fullTitle;
+        el.full.setAttribute('aria-label', state.labels.fullTitle);
 
         el.viewer.classList.remove('d-none');
         document.body.classList.add('gp-viewer-open');
@@ -298,6 +329,7 @@
         el.image.alt = '';
         el.thumbs.innerHTML = '';
         el.corner.hidden = true;
+        resetFullButton();
         setExifActionUrl('');
         document.body.classList.remove('gp-viewer-open');
 
@@ -390,6 +422,93 @@
         el.corner.style.top = (top - stageRect.top) + 'px';
     }
 
+    function resetFullButton() {
+        state.fullLoading = false;
+
+        if (!el || !el.full) {
+            return;
+        }
+
+        el.full.hidden = true;
+        el.full.disabled = false;
+        el.fullIcon.className = 'fa fa-picture-o';
+        el.fullLabel.textContent = state.labels.fullLabel || 'Original';
+    }
+
+    function updateFullButton(item) {
+        if (!el || !el.full) {
+            return;
+        }
+
+        var preview = item ? (item.url || item.thumb || '') : '';
+        var full = item ? (item.full || '') : '';
+        var canLoad = full !== '' && full !== preview;
+
+        state.fullLoading = false;
+        el.full.hidden = !canLoad;
+        el.full.disabled = false;
+        el.fullIcon.className = 'fa fa-picture-o';
+        el.fullLabel.textContent = state.labels.fullLabel || 'Original';
+        el.full.title = state.labels.fullTitle || '';
+        el.full.setAttribute('aria-label', state.labels.fullTitle || state.labels.fullLabel || '');
+    }
+
+    function loadFullImage() {
+        if (!state.open || !el || state.fullLoading) {
+            return;
+        }
+
+        var item = state.items[state.index];
+        if (!item) {
+            return;
+        }
+
+        var preview = item.url || item.thumb || '';
+        var full = item.full || '';
+
+        if (full === '' || full === preview) {
+            return;
+        }
+
+        var token = state.loadToken;
+        state.fullLoading = true;
+        el.full.disabled = true;
+        el.fullIcon.className = 'fa fa-refresh fa-spin';
+        el.fullLabel.textContent = state.labels.fullLoading || '';
+        el.full.title = state.labels.fullLoading || '';
+        el.full.setAttribute('aria-label', state.labels.fullLoading || '');
+
+        var loader = new Image();
+
+        loader.onload = function () {
+            if (token !== state.loadToken || !state.open || state.items[state.index] !== item) {
+                return;
+            }
+
+            state.fullLoading = false;
+            el.image.src = full;
+            el.full.hidden = true;
+            el.full.disabled = false;
+            el.fullIcon.className = 'fa fa-picture-o';
+            el.fullLabel.textContent = state.labels.fullLabel || 'Original';
+        };
+
+        loader.onerror = function () {
+            if (token !== state.loadToken || !state.open || state.items[state.index] !== item) {
+                return;
+            }
+
+            state.fullLoading = false;
+            el.full.disabled = false;
+            el.fullIcon.className = 'fa fa-picture-o';
+            el.fullLabel.textContent = state.labels.fullLabel || 'Original';
+            el.full.title = state.labels.fullTitle || '';
+            el.full.setAttribute('aria-label', state.labels.fullTitle || state.labels.fullLabel || '');
+        };
+
+        loader.src = full;
+    }
+
     function show(index) {
         state.index = index;
         resetZoom();
@@ -400,11 +519,11 @@
         }
 
         updateExifAction(item);
+        updateFullButton(item);
 
         var token = ++state.loadToken;
         var thumb = item.thumb || item.url || '';
         var preview = item.url || thumb;
-        var full = item.full || preview;
 
         el.image.alt = item.alt || '';
         fitImage();
@@ -451,51 +570,16 @@
             }
         };
 
-        var showFull = function () {
-            if (full === preview) {
-                return;
-            }
-
-            window.setTimeout(function () {
-                if (!isCurrent()) {
-                    return;
-                }
-
-                var restorePreview = function () {
-                    el.image.removeEventListener('load', onFullLoad);
-                    el.image.removeEventListener('error', restorePreview);
-
-                    if (isCurrent()) {
-                        el.image.src = preview;
-                    }
-                };
-
-                var onFullLoad = function () {
-                    el.image.removeEventListener('load', onFullLoad);
-                    el.image.removeEventListener('error', restorePreview);
-                };
-
-                el.image.addEventListener('load', onFullLoad);
-                el.image.addEventListener('error', restorePreview);
-                el.image.src = full;
-            }, 200);
-        };
-
-        loadStage(thumb, function (thumbLoaded) {
+        // Only the thumbnail and capped preview are loaded automatically.
+        // The original file is requested explicitly through the full button.
+        loadStage(thumb, function () {
             if (preview === thumb) {
                 preloadAround(index);
-
-                if (thumbLoaded) {
-                    showFull();
-                }
-
                 return;
             }
 
-            loadStage(preview, function (previewLoaded) {
-                if (previewLoaded) {
-                    showFull();
-                }
+            loadStage(preview, function () {
+                // Preview loaded; keep the full original on demand.
             });
 
             preloadAround(index);

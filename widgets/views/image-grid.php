@@ -45,6 +45,15 @@ if ($viewer) {
     $attributes['data-gp-viewer-open-label'] = Yii::t('GalleryPlusModule.base', 'Voir la photo');
     $attributes['data-gp-viewer-exif-label'] = Yii::t('GalleryPlusModule.base', 'Données EXIF');
     $attributes['data-gp-viewer-exif-title'] = Yii::t('GalleryPlusModule.base', 'Afficher les données EXIF');
+    $attributes['data-gp-viewer-full-label'] = Yii::t('GalleryPlusModule.base', 'Original');
+    $attributes['data-gp-viewer-full-title'] = Yii::t(
+        'GalleryPlusModule.base',
+        'Afficher l’image en qualité originale',
+    );
+    $attributes['data-gp-viewer-full-loading'] = Yii::t(
+        'GalleryPlusModule.base',
+        'Chargement de l’image originale…',
+    );
 }
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>

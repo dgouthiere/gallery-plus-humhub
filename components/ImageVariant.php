@@ -4,6 +4,7 @@ namespace humhub\modules\gallery_plus\components;
 
 use humhub\modules\file\models\File;
 use Yii;
+use yii\helpers\StringHelper;
 
 /**
  * Generates and caches resized JPEG variants of gallery images.
@@ -31,6 +32,9 @@ class ImageVariant
     public const MIN_WIDTH = self::WIDTH_THUMB;
     public const MAX_WIDTH = self::WIDTH_VIEWER;
 
+    /** Absolute pixel ceiling protecting the server from oversized uploads. */
+    public const MAX_SOURCE_PIXELS = 80000000;
+
     /**
      * Canonical widths used by the gallery UI. Other requested widths are
      * rounded up so repeated arbitrary widths cannot multiply cache files.
@@ -53,6 +57,80 @@ class ImageVariant
         }
 
         return self::MAX_WIDTH;
+    }
+
+    /**
+     * Validate source image dimensions against the pixel ceiling and the
+     * available PHP memory before decoding it with GD.
+     */
+    public static function validateDimensions(?int $width, ?int $height): ?string
+    {
+        $width = (int)$width;
+        $height = (int)$height;
+
+        if ($width <= 0 || $height <= 0) {
+            return Yii::t('GalleryPlusModule.base', 'Le fichier image est illisible ou corrompu.');
+        }
+
+        $pixels = $width * $height;
+
+        if ($pixels > self::MAX_SOURCE_PIXELS) {
+            return Yii::t(
+                'GalleryPlusModule.base',
+                'Cette image est trop grande pour être traitée ({width} × {height} px).',
+                ['width' => $width, 'height' => $height],
+            );
+        }
+
+        $memoryLimit = self::memoryLimitBytes();
+
+        if ($memoryLimit > 0) {
+            // GD stores truecolor pixels on four bytes; reserve additional room
+            // for the scaled copy, JPEG encoding buffer and application memory.
+            $estimated = (int)ceil($pixels * 4.2) + 8 * 1024 * 1024;
+            $available = $memoryLimit - memory_get_usage(true);
+
+            if ($estimated > $available) {
+                return Yii::t(
+                    'GalleryPlusModule.base',
+                    'Mémoire insuffisante pour traiter cette image ({width} × {height} px). Utilisez une image plus petite.',
+                    ['width' => $width, 'height' => $height],
+                );
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Validate raw image content before any stored record is created.
+     */
+    public static function validateSourceContent(string $content): ?string
+    {
+        if (!function_exists('getimagesizefromstring')) {
+            return null;
+        }
+
+        $info = @getimagesizefromstring($content);
+
+        if (!is_array($info) || empty($info[0]) || empty($info[1])) {
+            return Yii::t('GalleryPlusModule.base', 'Le fichier image est illisible ou corrompu.');
+        }
+
+        return self::validateDimensions((int)$info[0], (int)$info[1]);
+    }
+
+    private static function memoryLimitBytes(): int
+    {
+        $raw = trim((string)ini_get('memory_limit'));
+
+        if ($raw === '' || $raw === '-1') {
+            return 0;
+        }
+
+        $bytes = (int)StringHelper::convertIniSizeToBytes($raw);
+
+        return $bytes > 0 ? $bytes : 0;
     }
 
     /**
@@ -106,7 +184,7 @@ class ImageVariant
      * the black-and-white status from that same decoded image.
      *
      * @param int[] $widths
-     * @return array{contents: array<int, string>, is_black_white: bool}
+     * @return array{contents: array<int, string>, is_black_white: bool, error: string|null}
      */
     public static function prepareFromContent(
         File $file,
@@ -122,6 +200,21 @@ class ImageVariant
 
         $normalizedWidths = array_values(array_unique($normalizedWidths));
         $contents = [];
+        $validationError = self::validateSourceContent($content);
+
+        if ($validationError !== null) {
+            Yii::error('ImageVariant rejected upload: ' . $validationError, 'gallery_plus');
+
+            foreach ($normalizedWidths as $width) {
+                $contents[$width] = $content;
+            }
+
+            return [
+                'contents' => $contents,
+                'is_black_white' => false,
+                'error' => $validationError,
+            ];
+        }
 
         if (!function_exists('imagecreatefromstring')
             || !function_exists('imagescale')
@@ -130,7 +223,7 @@ class ImageVariant
                 $contents[$width] = $content;
             }
 
-            return ['contents' => $contents, 'is_black_white' => false];
+            return ['contents' => $contents, 'is_black_white' => false, 'error' => null];
         }
 
         $cacheDir = self::cacheDir($cacheDirName);
@@ -140,7 +233,7 @@ class ImageVariant
                 $contents[$width] = $content;
             }
 
-            return ['contents' => $contents, 'is_black_white' => false];
+            return ['contents' => $contents, 'is_black_white' => false, 'error' => null];
         }
 
         $hash = $file->getHash(8) ?: md5($content);
@@ -162,11 +255,13 @@ class ImageVariant
         $image = @imagecreatefromstring($content);
 
         if ($image === false) {
+            Yii::error('ImageVariant could not decode the uploaded image content.', 'gallery_plus');
+
             foreach ($missingWidths as $width) {
                 $contents[$width] = $content;
             }
 
-            return ['contents' => $contents, 'is_black_white' => false];
+            return ['contents' => $contents, 'is_black_white' => false, 'error' => null];
         }
 
         $isBlackWhite = false;
@@ -188,7 +283,7 @@ class ImageVariant
             imagedestroy($image);
         }
 
-        return ['contents' => $contents, 'is_black_white' => $isBlackWhite];
+        return ['contents' => $contents, 'is_black_white' => $isBlackWhite, 'error' => null];
     }
 
     /**
@@ -267,6 +362,14 @@ class ImageVariant
      */
     private static function generate(string $source, string $cacheFile, string $fallbackMime, int $width): array
     {
+        $validationError = self::validateSourceContent($source);
+
+        if ($validationError !== null) {
+            Yii::error('ImageVariant skipped variant generation: ' . $validationError, 'gallery_plus');
+
+            return [$source, $fallbackMime];
+        }
+
         $thumbnail = self::renderLocked(
             $cacheFile,
             static function () use ($source, $width): ?string {

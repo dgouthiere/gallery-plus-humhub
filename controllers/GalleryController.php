@@ -1063,7 +1063,17 @@ class GalleryController extends ContentContainerController
         $publish = (bool)$gallery->publish_to_stream
             && (int)$gallery->visibility !== Gallery::VISIBILITY_DRAFT;
         $duplicates = [];
-        $newImageIds = $this->saveImages($gallery, [$upload], $publish, null, $duplicates, false);
+
+        try {
+            $newImageIds = $this->saveImages($gallery, [$upload], $publish, null, $duplicates, false);
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'message' => trim($e->getMessage()) !== ''
+                    ? trim($e->getMessage())
+                    : Yii::t('GalleryPlusModule.base', 'Impossible d’ajouter la planche à la galerie.'),
+            ];
+        }
 
         if (empty($newImageIds)) {
             return [
@@ -2084,6 +2094,24 @@ class GalleryController extends ContentContainerController
             return $created;
         }
 
+        foreach ($uploads as $upload) {
+            $uploadInfo = $upload->tempName !== '' && is_file($upload->tempName)
+                ? @getimagesize($upload->tempName)
+                : false;
+
+            if (!is_array($uploadInfo) || empty($uploadInfo[0]) || empty($uploadInfo[1])) {
+                throw new \RuntimeException(
+                    Yii::t('GalleryPlusModule.base', 'Le fichier image est illisible ou corrompu.'),
+                );
+            }
+
+            $sourceError = ImageVariant::validateDimensions((int)$uploadInfo[0], (int)$uploadInfo[1]);
+
+            if ($sourceError !== null) {
+                throw new \RuntimeException($sourceError);
+            }
+        }
+
         $authorId = $authorId !== null && $authorId > 0 ? $authorId : (int)Yii::$app->user->id;
         $excludeImageIds = array_values(array_unique(array_filter(array_map(
             'intval',
@@ -2162,6 +2190,11 @@ class GalleryController extends ContentContainerController
                 ImageVariant::WIDTH_CARD,
                 ImageVariant::WIDTH_STRIP,
             ], 'images');
+
+            if (!empty($prepared['error'])) {
+                throw new \RuntimeException((string)$prepared['error']);
+            }
+
             $isBlackWhite = $prepared['is_black_white'];
 
             $image->updateAttributes([

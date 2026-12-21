@@ -12,6 +12,7 @@ use yii\grid\ActionColumn;
 /* @var $space \humhub\modules\space\models\Space */
 /* @var $dataProvider \yii\data\ActiveDataProvider */
 /* @var $deletedProjects GalleryProject[] */
+/* @var $galleryCounts array<int, int> */
 /* @var $addModel GalleryProject */
 
 ProjectAdminAsset::register($this);
@@ -125,8 +126,8 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
                             'label' => Yii::t('GalleryPlusModule.base', 'Galeries'),
                             'headerOptions' => ['style' => 'width: 80px;'],
                             'contentOptions' => ['class' => 'text-center'],
-                            'value' => static function (GalleryProject $model): int {
-                                return $model->getGalleryCount();
+                            'value' => static function (GalleryProject $model) use ($galleryCounts): int {
+                                return (int)($galleryCounts[(int)$model->id] ?? 0);
                             },
                         ],
                         [
@@ -205,7 +206,7 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
                             <tr>
                                 <td><?= Html::encode($project->name) ?></td>
                                 <td><?= Html::encode((string)$project->description) ?></td>
-                                <td class="text-center"><?= $project->getGalleryCount() ?></td>
+                                <td class="text-center"><?= (int)($galleryCounts[(int)$project->id] ?? 0) ?></td>
                                 <td>
                                     <form
                                         method="post"
