@@ -15,8 +15,12 @@ use humhub\widgets\modal\ModalButton;
 /* @var $authorOptions array<int, string> */
 /* @var $suggestionsUrl string */
 /* @var $tagsUrl string */
+/* @var $draftMode bool */
 
-$footer = ModalButton::cancel() . ' ' . Button::save()->submit();
+$draftMode = !empty($draftMode);
+$footer = ModalButton::cancel() . ' ' . ($draftMode
+    ? Button::save(Yii::t('GalleryPlusModule.base', 'Ajouter aux changements'))->submit()
+    : Button::save()->submit());
 
 $thumbnailUrl = $image->getThumbUrl(120);
 $title = '<span>' . Html::encode(Yii::t('GalleryPlusModule.base', 'Modifier l’image')) . '</span>';
@@ -25,19 +29,31 @@ if ($thumbnailUrl !== '') {
     $title .= '<img class="gp-image-edit-thumb" src="' . Html::encode($thumbnailUrl) . '" alt="">';
 }
 
+$formOptions = [
+    'data-gp-image-tags-form' => '1',
+    'data-gp-image-id' => (string)$image->id,
+];
+
+if ($draftMode) {
+    $formOptions['data-gp-image-edit-draft'] = '1';
+}
+
 $form = Modal::beginFormDialog([
     'title' => $title,
     'titleOptions' => ['class' => 'gp-image-edit-modal-title'],
     'footer' => $footer,
     'form' => [
         'action' => $tagsUrl,
-        'options' => [
-            'data-gp-image-tags-form' => '1',
-            'data-gp-image-id' => (string)$image->id,
-        ],
+        'options' => $formOptions,
     ],
 ]);
 ?>
+
+<?php if ($draftMode): ?>
+    <p class="text-body-secondary small">
+        <?= Yii::t('GalleryPlusModule.base', 'Les modifications seront appliquées avec « Appliquer les changements ».') ?>
+    </p>
+<?php endif; ?>
 
 <?= $form->field($image, 'title')->textInput([
     'maxlength' => 255,

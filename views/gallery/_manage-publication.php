@@ -10,93 +10,118 @@ use humhub\modules\gallery_plus\models\Gallery;
 /* @var $csrf string */
 /* @var $csrfParam string */
 
-$isDraft = (int)$gallery->visibility === Gallery::VISIBILITY_DRAFT;
+$isDraft = !$gallery->isPublished();
 $canPublish = $imageCount > 0 && $hasCover;
-$publishUrl = $space->createUrl('/gallery_plus/gallery/publish', ['id' => $gallery->id]);
-$unpublishUrl = $space->createUrl('/gallery_plus/gallery/unpublish', ['id' => $gallery->id]);
+$selectedTarget = $gallery->getPublicationTargetVisibility();
+$updateUrl = $space->createUrl('/gallery_plus/gallery/update-publication', ['id' => $gallery->id]);
 $managePhotosUrl = $space->createUrl('/gallery_plus/gallery/manage', [
     'id' => $gallery->id,
     'tab' => 'photos',
 ]);
-$statusLabel = $gallery->getVisibilityLabel();
+$targetOptions = Gallery::getPublicationVisibilityOptions();
 ?>
 
 <div class="gp-manage-publication">
-    <div class="gp-manage-publication__status">
-        <span class="text-body-secondary"><?= Yii::t('GalleryPlusModule.base', 'Statut actuel') ?></span>
-        <strong><?= Html::encode($statusLabel) ?></strong>
-    </div>
+    <form
+        method="post"
+        action="<?= Html::encode($updateUrl) ?>"
+        class="gp-manage-publish-form"
+        data-gp-publication-form="1"
+        data-gallery-submit-once="1"
+    >
+        <?= Html::hiddenInput($csrfParam, $csrf) ?>
 
-    <ul class="gp-manage-checklist">
-        <li class="<?= trim((string)$gallery->title) !== '' ? 'is-ok' : 'is-missing' ?>">
-            <i class="fa <?= trim((string)$gallery->title) !== '' ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
-            <?= Yii::t('GalleryPlusModule.base', 'Un titre') ?>
-        </li>
-        <li class="<?= $imageCount > 0 ? 'is-ok' : 'is-missing' ?>">
-            <i class="fa <?= $imageCount > 0 ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
-            <?= Yii::t('GalleryPlusModule.base', 'Au moins une image') ?>
-            <span class="text-body-secondary">(<?= (int)$imageCount ?>)</span>
-        </li>
-        <li class="<?= $hasCover ? 'is-ok' : 'is-missing' ?>">
-            <i class="fa <?= $hasCover ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
-            <?= Yii::t('GalleryPlusModule.base', 'Une couverture') ?>
-        </li>
-        <li class="<?= trim((string)$gallery->description) !== '' ? 'is-ok' : 'is-recommended' ?>">
-            <i class="fa <?= trim((string)$gallery->description) !== '' ? 'fa-check' : 'fa-circle-o' ?>" aria-hidden="true"></i>
-            <?= Yii::t('GalleryPlusModule.base', 'Une description (recommandée)') ?>
-        </li>
-    </ul>
+        <fieldset class="mb-3">
+            <legend class="form-label">
+                <?= Yii::t('GalleryPlusModule.base', 'Statut') ?>
+            </legend>
 
-    <?php if (!$canPublish): ?>
-        <div class="alert alert-danger">
-            <?= Yii::t(
-                'GalleryPlusModule.base',
-                'Impossible de publier : la galerie est vide ou sans couverture.',
-            ) ?>
-            <?= Html::a(
-                Yii::t('GalleryPlusModule.base', 'Ajouter des photos'),
-                $managePhotosUrl,
-                ['class' => 'alert-link'],
-            ) ?>
-        </div>
-    <?php endif; ?>
+            <div class="form-check">
+                <input
+                    class="form-check-input"
+                    type="radio"
+                    name="status"
+                    id="gp-publication-status-draft"
+                    value="draft"
+                    <?= $isDraft ? 'checked' : '' ?>
+                >
+                <label class="form-check-label" for="gp-publication-status-draft">
+                    <?= Yii::t('GalleryPlusModule.base', 'Brouillon') ?>
+                </label>
+            </div>
 
-    <?php if ($isDraft): ?>
-        <form method="post" action="<?= Html::encode($publishUrl) ?>" class="gp-manage-publish-form">
-            <?= Html::hiddenInput($csrfParam, $csrf) ?>
+            <div class="form-check">
+                <input
+                    class="form-check-input"
+                    type="radio"
+                    name="status"
+                    id="gp-publication-status-published"
+                    value="published"
+                    <?= !$isDraft ? 'checked' : '' ?>
+                    <?= $canPublish ? '' : 'disabled' ?>
+                >
+                <label class="form-check-label" for="gp-publication-status-published">
+                    <?= Yii::t('GalleryPlusModule.base', 'Publié') ?>
+                </label>
+            </div>
 
-            <fieldset class="mb-3" <?= $canPublish ? '' : 'disabled' ?>>
-                <legend class="form-label">
-                    <?= Yii::t('GalleryPlusModule.base', 'Publier pour') ?>
-                </legend>
+            <ul class="gp-manage-checklist">
+                <li class="<?= trim((string)$gallery->title) !== '' ? 'is-ok' : 'is-missing' ?>">
+                    <i class="fa <?= trim((string)$gallery->title) !== '' ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
+                    <?= Yii::t('GalleryPlusModule.base', 'Un titre') ?>
+                </li>
+                <li class="<?= $imageCount > 0 ? 'is-ok' : 'is-missing' ?>">
+                    <i class="fa <?= $imageCount > 0 ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
+                    <?= Yii::t('GalleryPlusModule.base', 'Au moins une image') ?>
+                    <span class="text-body-secondary">(<?= (int)$imageCount ?>)</span>
+                </li>
+                <li class="<?= $hasCover ? 'is-ok' : 'is-missing' ?>">
+                    <i class="fa <?= $hasCover ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
+                    <?= Yii::t('GalleryPlusModule.base', 'Une couverture') ?>
+                </li>
+                <li class="<?= trim((string)$gallery->description) !== '' ? 'is-ok' : 'is-recommended' ?>">
+                    <i class="fa <?= trim((string)$gallery->description) !== '' ? 'fa-check' : 'fa-circle-o' ?>" aria-hidden="true"></i>
+                    <?= Yii::t('GalleryPlusModule.base', 'Une description (recommandée)') ?>
+                </li>
+            </ul>
 
-                <label class="form-check">
+            <?php if (!$canPublish): ?>
+                <div class="alert alert-danger mb-0">
+                    <?= Yii::t(
+                        'GalleryPlusModule.base',
+                        'Impossible de publier : la galerie est vide ou sans couverture.',
+                    ) ?>
+                    <?= Html::a(
+                        Yii::t('GalleryPlusModule.base', 'Ajouter des photos'),
+                        $managePhotosUrl,
+                        ['class' => 'alert-link'],
+                    ) ?>
+                </div>
+            <?php endif; ?>
+        </fieldset>
+
+        <fieldset class="mb-3">
+            <legend class="form-label">
+                <?= Yii::t('GalleryPlusModule.base', 'Portée de publication') ?>
+            </legend>
+
+            <?php foreach ($targetOptions as $value => $label): ?>
+                <div class="form-check">
                     <input
                         class="form-check-input"
                         type="radio"
-                        name="target"
-                        value="<?= (int)Gallery::VISIBILITY_MEMBERS ?>"
-                        checked
+                        name="publication_visibility"
+                        id="gp-publication-target-<?= (int)$value ?>"
+                        value="<?= (int)$value ?>"
+                        <?= $selectedTarget === (int)$value ? 'checked' : '' ?>
                     >
-                    <span class="form-check-label">
-                        <?= Yii::t('GalleryPlusModule.base', 'Les membres de l’espace') ?>
-                    </span>
-                </label>
+                    <label class="form-check-label" for="gp-publication-target-<?= (int)$value ?>">
+                        <?= Html::encode($label) ?>
+                    </label>
+                </div>
+            <?php endforeach; ?>
 
-                <label class="form-check">
-                    <input
-                        class="form-check-input"
-                        type="radio"
-                        name="target"
-                        value="<?= (int)Gallery::VISIBILITY_PUBLIC ?>"
-                    >
-                    <span class="form-check-label">
-                        <?= Yii::t('GalleryPlusModule.base', 'Le public externe') ?>
-                    </span>
-                </label>
-            </fieldset>
-
-            <label class="form-check mb-3">
+            <label class="form-check">
                 <input
                     class="form-check-input"
                     type="checkbox"
@@ -108,33 +133,21 @@ $statusLabel = $gallery->getVisibilityLabel();
                     <?= Yii::t('GalleryPlusModule.base', 'Publier aussi dans le fil de l’espace') ?>
                 </span>
             </label>
+        </fieldset>
 
-            <button type="submit" class="btn btn-primary" <?= $canPublish ? '' : 'disabled' ?>>
-                <i class="fa fa-bullhorn me-1" aria-hidden="true"></i>
-                <?= Yii::t('GalleryPlusModule.base', 'Publier la galerie') ?>
-            </button>
-        </form>
-    <?php else: ?>
-        <form
-            method="post"
-            action="<?= Html::encode($unpublishUrl) ?>"
-            data-gp-grid
-            data-gp-confirm-title="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Remettre en brouillon')) ?>"
-            data-gp-confirm-cancel="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Annuler')) ?>"
-        >
-            <?= Html::hiddenInput($csrfParam, $csrf) ?>
-
+        <div class="d-flex flex-wrap align-items-center gap-3">
             <button
                 type="submit"
-                class="btn btn-light"
-                data-gp-confirm="<?= Html::encode(Yii::t(
-                    'GalleryPlusModule.base',
-                    'La galerie ne sera plus visible par les membres. Continuer ?',
-                )) ?>"
+                class="btn btn-primary"
+                data-loading-label="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Enregistrement…')) ?>"
+                disabled
             >
-                <i class="fa fa-eye-slash me-1" aria-hidden="true"></i>
-                <?= Yii::t('GalleryPlusModule.base', 'Remettre en brouillon') ?>
+                <?= Yii::t('GalleryPlusModule.base', 'Enregistrer') ?>
             </button>
-        </form>
-    <?php endif; ?>
+
+            <span class="gp-manage__unsaved" data-gp-publication-unsaved hidden>
+                <?= Yii::t('GalleryPlusModule.base', 'Modifications non enregistrées') ?>
+            </span>
+        </div>
+    </form>
 </div>

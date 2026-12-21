@@ -21,6 +21,7 @@ use yii\db\Query;
  * @property string|null $description
  * @property int|null $cover_image_id
  * @property int $visibility
+ * @property int $publication_visibility
  * @property int $publish_to_stream
  * @property string|null $board_layout
  * @property int $sort_order
@@ -80,6 +81,10 @@ class Gallery extends ContentActiveRecord
         if ($this->isNewRecord && $this->publish_to_stream === null) {
             $this->publish_to_stream = 1;
         }
+
+        if ($this->isNewRecord && $this->publication_visibility === null) {
+            $this->publication_visibility = self::VISIBILITY_MEMBERS;
+        }
     }
 
     public static function tableName()
@@ -121,8 +126,10 @@ class Gallery extends ContentActiveRecord
             [['cover_image_id', 'sort_order', 'project_id'], 'integer'],
             [['project_id'], 'validateProject'],
             [['visibility'], 'integer'],
+            [['publication_visibility'], 'integer'],
             [['publish_to_stream'], 'boolean'],
             [['visibility'], 'in', 'range' => array_keys(self::getVisibilityOptions())],
+            [['publication_visibility'], 'in', 'range' => array_keys(self::getPublicationVisibilityOptions())],
             [['removeImages'], 'safe'],
             [['imageOrder'], 'safe'],
             [['coverToken'], 'safe'],
@@ -257,21 +264,32 @@ class Gallery extends ContentActiveRecord
     /**
      * SHA1 hashes of the images already stored in this gallery.
      *
+     * @param int[] $excludeImageIds
      * @return string[]
      */
-    public function getImageHashes(): array
+    public function getImageHashes(array $excludeImageIds = []): array
     {
         if ($this->isNewRecord) {
             return [];
         }
 
-        $hashes = (new Query())
+        $excludeImageIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            $excludeImageIds,
+        ))));
+
+        $query = (new Query())
             ->select('f.hash_sha1')
             ->from(['gi' => GalleryImage::tableName()])
             ->innerJoin(['f' => File::tableName()], 'f.id = gi.file_id')
             ->where(['gi.gallery_id' => $this->id])
-            ->andWhere(['not', ['f.hash_sha1' => null]])
-            ->column();
+            ->andWhere(['not', ['f.hash_sha1' => null]]);
+
+        if (!empty($excludeImageIds)) {
+            $query->andWhere(['not in', 'gi.id', $excludeImageIds]);
+        }
+
+        $hashes = $query->column();
 
         $result = [];
 
@@ -481,9 +499,37 @@ class Gallery extends ContentActiveRecord
         ];
     }
 
+    public static function getPublicationVisibilityOptions(): array
+    {
+        return [
+            self::VISIBILITY_MEMBERS => Yii::t('GalleryPlusModule.base', 'Membres de l’espace uniquement'),
+            self::VISIBILITY_PUBLIC => Yii::t('GalleryPlusModule.base', 'Membre de l’espace et public externe'),
+        ];
+    }
+
     public function getVisibilityLabel(): string
     {
         return self::getVisibilityShortOptions()[(int)$this->visibility] ?? '';
+    }
+
+    public function isPublished(): bool
+    {
+        return (int)$this->visibility !== self::VISIBILITY_DRAFT;
+    }
+
+    public function getPublicationTargetVisibility(): int
+    {
+        $visibility = (int)$this->visibility;
+
+        if (in_array($visibility, [self::VISIBILITY_MEMBERS, self::VISIBILITY_PUBLIC], true)) {
+            return $visibility;
+        }
+
+        $target = (int)$this->publication_visibility;
+
+        return in_array($target, [self::VISIBILITY_MEMBERS, self::VISIBILITY_PUBLIC], true)
+            ? $target
+            : self::VISIBILITY_MEMBERS;
     }
 
     public function beforeSave($insert)
@@ -506,12 +552,12 @@ class Gallery extends ContentActiveRecord
         $isDraft = (int)$this->visibility === self::VISIBILITY_DRAFT;
         $wasDraft = $insert || (int)$this->getOldAttribute('visibility') === self::VISIBILITY_DRAFT;
 
-        // The option is disabled while the gallery stays a draft. Preserve its
-        // previous value even if the hidden checkbox field was submitted.
-        if ($isDraft && $wasDraft) {
-            $this->publish_to_stream = $insert
-                ? 1
-                : (int)$this->getOldAttribute('publish_to_stream');
+        $publishedVisibility = (int)$this->visibility;
+
+        if (in_array($publishedVisibility, [self::VISIBILITY_MEMBERS, self::VISIBILITY_PUBLIC], true)) {
+            $this->publication_visibility = $publishedVisibility;
+        } elseif (!in_array((int)$this->publication_visibility, [self::VISIBILITY_MEMBERS, self::VISIBILITY_PUBLIC], true)) {
+            $this->publication_visibility = self::VISIBILITY_MEMBERS;
         }
 
         // A gallery is announced once, when it is created outside draft or when it
@@ -647,17 +693,13 @@ class Gallery extends ContentActiveRecord
         $user = UserHelper::getUserByParam($user);
         $space = $this->getSpace();
 
-        if ($space === null || $user === null || !$this->canView($user)) {
+        if ($space === null || $user === null) {
             return false;
         }
 
-        if ($this->canManageContent($user)) {
-            return true;
-        }
-
-        return $user->isSystemAdmin()
-            || $space->isAdmin($user)
-            || $this->canManageAllGalleries($user);
+        // Do not call canView() here: for unpublished content, Content::canView()
+        // delegates to canEdit(), which would recurse back into canOperate().
+        return $this->canManageContent($user);
     }
 
     /**

@@ -132,6 +132,19 @@
         var form = target.closest('form');
 
         if (form) {
+            var submitLock = window.GalleryPlus && window.GalleryPlus.SubmitLock
+                ? window.GalleryPlus.SubmitLock
+                : null;
+
+            if (submitLock && form.hasAttribute('data-gallery-submit-once')) {
+                submitLock.lock(form, true);
+
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit(target);
+                    return;
+                }
+            }
+
             // Submit natively so a submit button carrying data-gp-confirm does
             // not re-open the confirmation dialog through requestSubmit().
             form.submit();

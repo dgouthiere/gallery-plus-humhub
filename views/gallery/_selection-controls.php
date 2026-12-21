@@ -13,6 +13,7 @@ $actionLabel = $actionLabel ?? '';
 $actionType = $actionType ?? 'modal';
 $actionIcon = $actionIcon ?? null;
 $actionAttributes = $actionAttributes ?? [];
+$showHint = $showHint ?? true;
 ?>
 <div
     class="gallery-plus-selection"
@@ -20,6 +21,17 @@ $actionAttributes = $actionAttributes ?? [];
     data-gp-msg-selected-one="<?= Html::encode($selectedOne) ?>"
     data-gp-msg-selected-many="<?= Html::encode($selectedMany) ?>"
 >
+    <span
+        class="gallery-plus-selection__count"
+        data-gp-selection-count
+        aria-live="polite"
+        hidden
+    ></span>
+
+    <?php if ($showHint): ?>
+        <?= $this->render('_selection-hint') ?>
+    <?php endif; ?>
+
     <?php if ($actionLabel !== ''): ?>
         <button
             type="button"
@@ -34,13 +46,6 @@ $actionAttributes = $actionAttributes ?? [];
             <?= Html::encode($actionLabel) ?>
         </button>
     <?php endif; ?>
-
-    <span
-        class="gallery-plus-selection__count"
-        data-gp-selection-count
-        aria-live="polite"
-        hidden
-    ></span>
 
     <span
         class="gallery-plus-selection__status"

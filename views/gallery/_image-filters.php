@@ -19,6 +19,7 @@ use humhub\modules\gallery_plus\widgets\TypeFilter;
 /* @var $filterBodyId string */
 /* @var $csrf string */
 /* @var $csrfParam string */
+/* @var $headerExtra string */
 
 $selectedGenreTagIds = $search->normalizedGenreTagIds();
 $selectedKeywordTagIds = $search->normalizedKeywordTagIds();
@@ -285,6 +286,7 @@ $sortingBlocks = [
     'showReset' => $showReset,
     'filterBodyId' => $filterBodyId,
     'formClass' => 'gallery-plus-view__filters',
+    'headerExtra' => $headerExtra ?? '',
     'panels' => [
         'search' => $searchBlocks,
         'taxonomy' => $taxonomyBlocks,

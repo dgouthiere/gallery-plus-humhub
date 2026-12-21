@@ -30,7 +30,7 @@ $canManageContent = $gallery->canManageContent();
 $canOperate = $gallery->canOperate();
 $canContribute = $gallery->canContribute();
 $manageLabel = ($canManageContent || $canOperate)
-    ? Yii::t('GalleryPlusModule.base', 'Gérer')
+    ? Yii::t('GalleryPlusModule.base', 'Modifier la galerie et/ou ses images')
     : ($canContribute ? Yii::t('GalleryPlusModule.base', 'Contribuer') : null);
 $manageUrl = $space->createUrl('/gallery_plus/gallery/manage', ['id' => $gallery->id]);
 
@@ -86,6 +86,7 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
             <?= $this->render('_selection-controls', [
                 'selectedOne' => Yii::t('GalleryPlusModule.base', '1 photo sélectionnée'),
                 'selectedMany' => Yii::t('GalleryPlusModule.base', '{count} photos sélectionnées'),
+                'showHint' => false,
             ]) ?>
         <?php endif; ?>
     </div>
@@ -104,6 +105,9 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $gallery, fals
         'filterBodyId' => 'gallery-plus-photo-filter-body',
         'csrf' => $csrf,
         'csrfParam' => $csrfParam,
+        'headerExtra' => !empty($imageItems)
+            ? $this->render('_selection-hint', ['hintClass' => 'gallery-plus-selection__hint--filters'])
+            : '',
     ]) ?>
 
     <div class="gallery-plus-view__images">

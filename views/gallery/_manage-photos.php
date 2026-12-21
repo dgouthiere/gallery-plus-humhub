@@ -21,10 +21,6 @@ GalleryImage::preloadTags($images);
 
 $coverImage = $gallery->getDisplayedCoverImage();
 $coverImageId = $coverImage !== null ? (string)$coverImage->id : '';
-$currentUser = Yii::$app->user->identity;
-$canManageUploadAuthor = $gallery->canManageUploadAuthor($currentUser);
-$uploadAuthorOptions = $canManageUploadAuthor ? $gallery->getAuthorOptions() : [];
-$selectedUploadAuthor = (int)($gallery->authorId ?: ($currentUser !== null ? $currentUser->id : 0));
 $isFull = $maxImages > 0 && count($images) >= $maxImages;
 
 $existingItems = [];
@@ -35,7 +31,13 @@ foreach ($images as $image) {
         continue;
     }
 
-    $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', ['id' => $image->id]);
+    $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', [
+        'id' => $image->id,
+        'mode' => 'manage',
+    ]);
+    $exifUrl = $space->createUrl('/gallery_plus/gallery/image-exif', [
+        'id' => $image->id,
+    ]);
     $canEditImage = $image->canEditImage(null, $gallery);
 
     if ($canEditImage) {
@@ -54,28 +56,25 @@ foreach ($images as $image) {
                 'data-action-url' => $tagsUrl,
             ],
         ];
+    }
 
-        if (!$canOperate) {
-            $menu[] = [
-                'label' => Yii::t('GalleryPlusModule.base', 'Supprimer'),
-                'icon' => 'fa-trash',
-                'url' => $space->createUrl('/gallery_plus/gallery/delete-image', [
-                    'id' => $image->id,
-                    'returnUrl' => Yii::$app->request->url,
-                ]),
-                'method' => 'post',
-                'danger' => true,
-                'confirm' => Yii::t('GalleryPlusModule.base', 'Supprimer cette image ?'),
-                'formAttributes' => [
-                    'data-gp-confirm-title' => Yii::t('GalleryPlusModule.base', 'Confirmer la suppression'),
-                    'data-gp-confirm-cancel' => Yii::t('GalleryPlusModule.base', 'Annuler'),
-                    'data-gp-confirm-image' => $image->getDisplayName(),
-                    'data-gp-confirm-thumb' => $image->getThumbUrl(800),
-                    'data-gp-no-viewer' => '1',
-                ],
-                'loadingLabel' => Yii::t('GalleryPlusModule.base', 'Suppression…'),
-            ];
-        }
+    $menu[] = [
+        'label' => Yii::t('GalleryPlusModule.base', 'Données EXIF'),
+        'icon' => 'fa-camera',
+        'url' => $exifUrl,
+        'attributes' => [
+            'data-action-click' => 'ui.modal.load',
+            'data-action-url' => $exifUrl,
+        ],
+    ];
+
+    if ($canEditImage && !$canOperate) {
+        $menu[] = [
+            'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
+            'icon' => 'fa-trash',
+            'action' => 'remove',
+            'danger' => true,
+        ];
     }
 
     $itemData = $coverImageId === (string)$image->id ? ['gp-cover' => '1'] : [];
@@ -90,6 +89,7 @@ foreach ($images as $image) {
         'imageUrl' => $image->getThumbUrl(600),
         'viewerUrl' => $image->getThumbUrl(1600),
         'viewerFullUrl' => $image->getFullUrl(),
+        'exifUrl' => $exifUrl,
         'ratio' => $image->getRatio(),
         'alt' => $image->getDisplayName(),
         'existing' => true,
@@ -118,7 +118,14 @@ if ($canOperate) {
 $uploadLimit = $canContribute ? $maxImages : 1;
 ?>
 
-<div class="gp-manage-photos gp-manage-photos--dropzone" data-gp-selection-root="1">
+<div
+    class="gp-manage-photos gp-manage-photos--dropzone"
+    data-gp-selection-root="1"
+    data-gp-leave-title="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Modifications non enregistrées')) ?>"
+    data-gp-leave-message="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Vous avez des modifications non enregistrées. Voulez-vous vraiment quitter sans les enregistrer ?')) ?>"
+    data-gp-leave-confirm="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Abandonner les modifications')) ?>"
+    data-gp-leave-cancel="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Continuer l’édition')) ?>"
+>
     <?php if (!$isOwner && !$canOperate && $canContribute): ?>
         <div class="alert alert-light border gp-manage__notice">
             <?= Yii::t(
@@ -135,18 +142,10 @@ $uploadLimit = $canContribute ? $maxImages : 1;
     <?php endif; ?>
 
     <?php if ($hasEditableImages): ?>
-        <?php $bulkTagsFormUrl = $space->createUrl('/gallery_plus/gallery/bulk-image-tags-form', ['id' => $gallery->id]); ?>
-        <?= $this->render('_selection-controls', [
-            'selectedOne' => Yii::t('GalleryPlusModule.base', '1 image sélectionnée'),
-            'selectedMany' => Yii::t('GalleryPlusModule.base', '{count} images sélectionnées'),
-            'actionLabel' => Yii::t('GalleryPlusModule.base', 'Assigner un tag'),
-            'actionType' => 'modal',
-            'actionIcon' => 'fa-tag',
-            'actionAttributes' => [
-                'data-action-click' => 'ui.modal.load',
-                'data-action-url' => $bulkTagsFormUrl,
-            ],
-        ]) ?>
+        <?php $bulkTagsFormUrl = $space->createUrl('/gallery_plus/gallery/bulk-image-tags-form', [
+            'id' => $gallery->id,
+            'mode' => 'manage',
+        ]); ?>
     <?php endif; ?>
 
     <?php $form = ActiveForm::begin([
@@ -154,8 +153,42 @@ $uploadLimit = $canContribute ? $maxImages : 1;
         'options' => [
             'enctype' => 'multipart/form-data',
             'data-gallery-submit-once' => '1',
+            'data-gp-manage-photos-form' => '1',
         ],
     ]); ?>
+
+    <div class="gp-manage__topbar">
+        <div class="form-group gp-manage__save">
+            <?= Html::submitButton(
+                Yii::t('GalleryPlusModule.base', 'Appliquer les changements'),
+                [
+                    'class' => 'btn btn-primary btn-sm',
+                    'disabled' => true,
+                    'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Application…'),
+                ],
+            ) ?>
+
+            <span class="gp-manage__unsaved" data-gp-manage-unsaved hidden>
+                <?= Yii::t('GalleryPlusModule.base', 'Modifications non enregistrées') ?>
+            </span>
+        </div>
+
+        <?php if ($hasEditableImages): ?>
+            <?= $this->render('_selection-controls', [
+                'selectedOne' => Yii::t('GalleryPlusModule.base', '1 image sélectionnée'),
+                'selectedMany' => Yii::t('GalleryPlusModule.base', '{count} images sélectionnées'),
+                'actionLabel' => Yii::t('GalleryPlusModule.base', 'Assigner un tag'),
+                'actionType' => 'modal',
+                'actionIcon' => 'fa-tag',
+                'actionAttributes' => [
+                    'data-action-click' => 'ui.modal.load',
+                    'data-action-url' => $bulkTagsFormUrl,
+                ],
+            ]) ?>
+        <?php endif; ?>
+    </div>
+
+    <?= Html::hiddenInput('Gallery[draftState]', '', ['data-gp-manage-draft' => '1']) ?>
 
     <?= ImageDropZone::widget([
         'name' => 'Gallery[imageUploads][]',
@@ -166,7 +199,7 @@ $uploadLimit = $canContribute ? $maxImages : 1;
         'maxSize' => $imageMaxSize,
         'existingItems' => $existingItems,
         'existingHashes' => $gallery->getImageHashes(),
-        'existingRemoveName' => $canOperate ? 'Gallery[removeImages][]' : null,
+        'existingRemoveName' => ($canOperate || $canContribute) ? 'Gallery[removeImages][]' : null,
         'orderName' => $canOperate ? 'Gallery[imageOrder]' : null,
         'coverName' => $canOperate ? 'Gallery[coverToken]' : null,
         'draggable' => $canOperate,
@@ -184,42 +217,6 @@ $uploadLimit = $canContribute ? $maxImages : 1;
     ]) ?>
 
     <?= $this->render('_upload-errors', ['model' => $gallery]) ?>
-
-    <?php if ($canManageUploadAuthor && !empty($uploadAuthorOptions)): ?>
-        <div class="mb-3">
-            <label class="form-label" for="gallery-plus-manage-photos-author">
-                <?= Yii::t('GalleryPlusModule.base', 'Auteur des nouvelles photos') ?>
-            </label>
-
-            <?= Html::dropDownList(
-                'Gallery[authorId]',
-                $selectedUploadAuthor,
-                $uploadAuthorOptions,
-                [
-                    'id' => 'gallery-plus-manage-photos-author',
-                    'class' => 'form-select',
-                ],
-            ) ?>
-
-            <div class="form-text">
-                <?= Yii::t(
-                    'GalleryPlusModule.base',
-                    'Les photos ajoutées seront attribuées à ce membre.',
-                ) ?>
-            </div>
-            <?= Html::error($gallery, 'authorId', ['class' => 'invalid-feedback d-block']) ?>
-        </div>
-    <?php endif; ?>
-
-    <div class="form-group">
-        <?= Html::submitButton(
-            Yii::t('GalleryPlusModule.base', 'Enregistrer les photos'),
-            [
-                'class' => 'btn btn-primary',
-                'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
-            ],
-        ) ?>
-    </div>
 
     <?php ActiveForm::end() ?>
 </div>

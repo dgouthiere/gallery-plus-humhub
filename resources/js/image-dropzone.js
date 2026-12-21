@@ -275,6 +275,11 @@
 
                 event.preventDefault();
                 event.stopImmediatePropagation();
+
+                if (window.GalleryPlus && window.GalleryPlus.SubmitLock) {
+                    window.GalleryPlus.SubmitLock.unlock(form);
+                }
+
                 return;
             }
 
@@ -302,29 +307,44 @@
             event.stopImmediatePropagation();
             form.dataset.gpDuplicateChecking = '1';
 
+            var submitLock = window.GalleryPlus && window.GalleryPlus.SubmitLock
+                ? window.GalleryPlus.SubmitLock
+                : null;
             var buttons = Array.prototype.slice.call(
                 form.querySelectorAll('button[type="submit"], input[type="submit"]')
             );
-            var restoreButtons = function () {
-                buttons.forEach(function (button) {
-                    button.disabled = false;
-                });
+            var lockButtons = function () {
+                if (submitLock) {
+                    submitLock.lock(form, true);
+                } else {
+                    buttons.forEach(function (button) {
+                        button.disabled = true;
+                    });
+                }
+            };
+            var unlockButtons = function () {
+                if (submitLock) {
+                    submitLock.unlock(form);
+                } else {
+                    buttons.forEach(function (button) {
+                        button.disabled = false;
+                    });
+                }
             };
 
-            buttons.forEach(function (button) {
-                button.disabled = true;
-            });
+            lockButtons();
 
             duplicateFileNames(files, existingHashesFor(zone))
                 .then(function (duplicates) {
                     delete form.dataset.gpDuplicateChecking;
-                    restoreButtons();
 
                     if (!duplicates.length) {
                         form.dataset.gpDuplicateConfirmed = '1';
                         submitForm(form);
                         return;
                     }
+
+                    unlockButtons();
 
                     var duplicateBody = duplicateModalBody(zone, duplicates);
 
@@ -363,12 +383,14 @@
 
                         hidden.value = '1';
                         form.dataset.gpDuplicateConfirmed = '1';
+                        lockButtons();
                         submitForm(form);
+                    }, function () {
+                        // Dialog dismissed without a choice: stay on the page.
                     });
                 })
                 .catch(function () {
                     delete form.dataset.gpDuplicateChecking;
-                    restoreButtons();
                     form.dataset.gpDuplicateConfirmed = '1';
                     submitForm(form);
                 });
@@ -590,17 +612,20 @@
 
             if (!coverItem || !rows.contains(coverItem)) {
                 coverInput.value = '';
+                zone.dispatchEvent(new CustomEvent('gp:dropzone:changed'));
                 return;
             }
 
             if (coverItem.hasAttribute('data-gp-existing')) {
                 var id = coverItem.getAttribute('data-gp-item-id') || '';
                 coverInput.value = id !== '' ? 'existing:' + id : '';
+                zone.dispatchEvent(new CustomEvent('gp:dropzone:changed'));
                 return;
             }
 
             var index = previewItems().indexOf(coverItem);
             coverInput.value = index >= 0 ? 'new:' + index : '';
+            zone.dispatchEvent(new CustomEvent('gp:dropzone:changed'));
         }
 
         function setCoverItem(item) {
@@ -654,6 +679,7 @@
 
             syncOrderInput();
             syncCoverInput();
+            zone.dispatchEvent(new CustomEvent('gp:dropzone:changed'));
         }
 
         function updateAddTile() {

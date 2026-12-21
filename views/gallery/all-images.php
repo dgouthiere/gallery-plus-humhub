@@ -47,6 +47,7 @@ $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
             <?= $this->render('_selection-controls', [
                 'selectedOne' => Yii::t('GalleryPlusModule.base', '1 photo sélectionnée'),
                 'selectedMany' => Yii::t('GalleryPlusModule.base', '{count} photos sélectionnées'),
+                'showHint' => false,
             ]) ?>
         <?php endif; ?>
     </div>
@@ -65,6 +66,9 @@ $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
         'filterBodyId' => 'gallery-plus-all-images-filter-body',
         'csrf' => $csrf,
         'csrfParam' => $csrfParam,
+        'headerExtra' => !empty($imageItems)
+            ? $this->render('_selection-hint', ['hintClass' => 'gallery-plus-selection__hint--filters'])
+            : '',
     ]) ?>
 
     <div class="gallery-plus-view__images">

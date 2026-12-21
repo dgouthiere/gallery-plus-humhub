@@ -22,7 +22,12 @@ $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id'
 </p>
 
 <?php if (!empty($availableContributorOptions)): ?>
-    <form method="post" action="<?= Html::encode($addUrl) ?>" class="mb-4">
+    <form
+        method="post"
+        action="<?= Html::encode($addUrl) ?>"
+        class="mb-4"
+        data-gallery-submit-once="1"
+    >
         <?= Html::hiddenInput($csrfParam, $csrf) ?>
 
         <label class="form-label" for="gp-gallery-contributor-add">
@@ -39,9 +44,14 @@ $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id'
                     'class' => 'form-select',
                     'style' => 'max-width: 360px;',
                     'prompt' => Yii::t('GalleryPlusModule.base', 'Sélectionnez un membre de l’espace'),
+                    'required' => true,
                 ],
             ) ?>
-            <button type="submit" class="btn btn-primary">
+            <button
+                type="submit"
+                class="btn btn-primary"
+                data-loading-label="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Ajout…')) ?>"
+            >
                 <?= Yii::t('GalleryPlusModule.base', 'Ajouter') ?>
             </button>
         </div>
@@ -88,13 +98,25 @@ $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id'
                                 method="post"
                                 action="<?= Html::encode($removeUrl) ?>"
                                 class="d-inline"
-                                onsubmit="return confirm(<?= Html::encode(json_encode(
-                                    Yii::t('GalleryPlusModule.base', 'Retirer ce contributeur de la galerie ?'),
-                                )) ?>);"
+                                data-gp-grid
+                                data-gp-confirm-title="<?= Html::encode(Yii::t(
+                                    'GalleryPlusModule.base',
+                                    'Retirer le contributeur',
+                                )) ?>"
+                                data-gp-confirm-cancel="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Annuler')) ?>"
+                                data-gallery-submit-once="1"
                             >
                                 <?= Html::hiddenInput($csrfParam, $csrf) ?>
                                 <?= Html::hiddenInput('userId', (string)(int)$contributor->user_id) ?>
-                                <button type="submit" class="btn btn-sm btn-light text-danger">
+                                <button
+                                    type="submit"
+                                    class="btn btn-sm btn-light text-danger"
+                                    data-gp-confirm="<?= Html::encode(Yii::t(
+                                        'GalleryPlusModule.base',
+                                        'Retirer ce contributeur de la galerie ?',
+                                    )) ?>"
+                                    data-loading-label="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Retrait…')) ?>"
+                                >
                                     <i class="fa fa-user-times me-1" aria-hidden="true"></i>
                                     <?= Yii::t('GalleryPlusModule.base', 'Retirer') ?>
                                 </button>

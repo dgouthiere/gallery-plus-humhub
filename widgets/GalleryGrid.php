@@ -130,7 +130,7 @@ class GalleryGrid extends ImageGrid
         }
 
         $manageLabel = ($gallery->canManageContent() || $gallery->canOperate())
-            ? Yii::t('GalleryPlusModule.base', 'Gérer')
+            ? Yii::t('GalleryPlusModule.base', 'Modifier la galerie et/ou ses images')
             : ($gallery->canContribute() ? Yii::t('GalleryPlusModule.base', 'Contribuer') : null);
 
         if ($manageLabel !== null) {

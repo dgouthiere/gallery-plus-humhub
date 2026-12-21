@@ -234,11 +234,6 @@ class GalleryImage extends ContentActiveRecord
                 continue;
             }
 
-            $style = '';
-            if (preg_match('/^#[0-9a-f]{6}$/i', (string)$tag->color)) {
-                $style = ' style="--gp-tag-color: ' . Html::encode($tag->color) . '"';
-            }
-
             $description = $tag->getDescription();
             $title = $description !== null && $description !== ''
                 ? ' title="' . Html::encode($description) . '"'
@@ -246,7 +241,7 @@ class GalleryImage extends ContentActiveRecord
 
             $html .= '<span class="gp-grid__tag gp-grid__tag--' . Html::encode($category) . '"'
                 . ' data-gp-tag-category="' . Html::encode($category) . '"'
-                . $style . $title . '>'
+                . $title . '>'
                 . Html::encode($tag->name)
                 . '</span>';
         }

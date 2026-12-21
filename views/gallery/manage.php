@@ -36,6 +36,7 @@ $tabs = ['photos' => Yii::t('GalleryPlusModule.base', 'Photos')];
 if ($canManageContent) {
     $tabs['informations'] = Yii::t('GalleryPlusModule.base', 'Informations');
     $tabs['contributors'] = Yii::t('GalleryPlusModule.base', 'Contributeurs');
+    $tabs['publication'] = Yii::t('GalleryPlusModule.base', 'Publication');
 }
 
 if ($canOperate && $boardEnabled) {
@@ -43,7 +44,6 @@ if ($canOperate && $boardEnabled) {
 }
 
 if ($canManageContent) {
-    $tabs['publication'] = Yii::t('GalleryPlusModule.base', 'Publication');
     $tabs['danger'] = Yii::t('GalleryPlusModule.base', 'Suppression');
 }
 
@@ -61,11 +61,24 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
 
 <div class="gallery-plus-manage">
     <div class="gp-manage__header">
-        <div class="gp-manage__back">
-            <?= Button::back(
-                $viewUrl,
-                Yii::t('GalleryPlusModule.base', 'Retour à la galerie'),
-            )->right(false) ?>
+        <div class="gp-manage__top">
+            <div class="gp-manage__top-back">
+                <?= Button::back(
+                    $space->createUrl('/gallery_plus/gallery'),
+                    Yii::t('GalleryPlusModule.base', 'Retour aux galeries'),
+                )->right(false) ?>
+            </div>
+
+            <?php if ($gallery->canView()): ?>
+                <div class="gp-manage__top-actions">
+                    <?= Html::a(
+                        '<i class="fa fa-eye me-1" aria-hidden="true"></i>'
+                        . Html::encode(Yii::t('GalleryPlusModule.base', 'Visualiser la galerie et/ou ses images')),
+                        $viewUrl,
+                        ['class' => 'btn btn-light btn-sm', 'encode' => false],
+                    ) ?>
+                </div>
+            <?php endif; ?>
         </div>
 
         <?= $this->render('_gallery-heading', [
