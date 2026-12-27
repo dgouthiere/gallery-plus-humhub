@@ -3,6 +3,7 @@
 namespace humhub\modules\gallery_plus\controllers;
 
 use humhub\modules\content\components\ContentContainerController;
+use humhub\modules\gallery_plus\components\GalleryFilterCache;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\modules\space\models\Space;
@@ -34,6 +35,7 @@ class ProjectController extends ContentContainerController
             $addModel->sort_order = $this->nextSortOrder($contentContainerId);
 
             if ($addModel->validate() && $addModel->save()) {
+                GalleryFilterCache::invalidateSpace($space);
                 $this->view->saved();
                 return $this->redirect($this->indexUrl($space));
             }
@@ -113,6 +115,7 @@ class ProjectController extends ContentContainerController
             $project->contentcontainer_id = $contentContainerId;
 
             if ($project->validate() && $project->save()) {
+                GalleryFilterCache::invalidateSpace($space);
                 return ModalClose::widget([
                     'saved' => true,
                     'script' => 'window.location.reload();',
@@ -139,6 +142,7 @@ class ProjectController extends ContentContainerController
             $project->state = GalleryProject::STATE_DELETED;
 
             if ($project->save(false)) {
+                GalleryFilterCache::invalidateSpace($space);
                 $this->view->success(
                     Yii::t('GalleryPlusModule.base', 'Le projet a été supprimé.'),
                 );
@@ -166,6 +170,7 @@ class ProjectController extends ContentContainerController
             $project->sort_order = $this->nextSortOrder(GalleryProject::contentContainerId($space));
 
             if ($project->save(false)) {
+                GalleryFilterCache::invalidateSpace($space);
                 $this->view->success(
                     Yii::t('GalleryPlusModule.base', 'Le projet a été restauré.'),
                 );
@@ -251,6 +256,8 @@ class ProjectController extends ContentContainerController
             ], ['id' => $id]);
             $position++;
         }
+
+        GalleryFilterCache::invalidateSpace($space);
 
         return ['success' => true];
     }

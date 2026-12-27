@@ -220,6 +220,57 @@
         return wrapper.innerHTML;
     }
 
+    function confirmDuplicateBatch(zone, duplicates) {
+        return new Promise(function (resolve) {
+            var modal = null;
+
+            try {
+                modal = window.humhub && window.humhub.require
+                    ? window.humhub.require('ui.modal')
+                    : null;
+            } catch (exception) {
+                modal = null;
+            }
+
+            if (!modal || typeof modal.confirm !== 'function') {
+                var duplicateMessage = zoneMessage(
+                    zone,
+                    'duplicateBody',
+                    'Ces photos existent déjà dans cette galerie. Voulez-vous vraiment les ajouter ?'
+                );
+                var duplicateTitle = zoneMessage(zone, 'duplicateTitle', 'Photos déjà présentes');
+                var duplicateConfirm = zoneMessage(zone, 'duplicateConfirm', 'Ajouter quand même');
+                var duplicateCancel = zoneMessage(zone, 'duplicateCancel', 'Retirer les doublons');
+
+                if (window.GalleryPlus && typeof window.GalleryPlus.confirm === 'function') {
+                    window.GalleryPlus.confirm(duplicateMessage, {
+                        title: duplicateTitle,
+                        confirmText: duplicateConfirm,
+                        cancelText: duplicateCancel
+                    }).then(function (confirmed) {
+                        resolve(!!confirmed);
+                    }, function () {
+                        resolve(false);
+                    });
+                } else {
+                    resolve(false);
+                }
+                return;
+            }
+
+            modal.confirm({
+                header: zoneMessage(zone, 'duplicateTitle', 'Photos déjà présentes'),
+                body: duplicateModalBody(zone, duplicates),
+                confirmText: zoneMessage(zone, 'duplicateConfirm', 'Ajouter quand même'),
+                cancelText: zoneMessage(zone, 'duplicateCancel', 'Retirer les doublons')
+            }).then(function (confirmed) {
+                resolve(!!confirmed);
+            }, function () {
+                resolve(false);
+            });
+        });
+    }
+
     function submitForm(form) {
         if (typeof form.requestSubmit === 'function') {
             form.requestSubmit();
@@ -435,6 +486,11 @@
         var addLabel = zone.getAttribute('data-gp-add-label') || 'Ajouter';
         var addTile = null;
         var previewSeq = 0;
+        var autoRoot = zone.closest('.gp-manage-photos[data-gp-autosave]');
+        var autoUploadUrl = autoRoot ? (autoRoot.getAttribute('data-gp-upload-url') || '') : '';
+        var autoRemove = !!(autoRoot && autoRoot.getAttribute('data-gp-remove-url'));
+        var knownHashes = existingHashesFor(zone);
+        var uploadChain = Promise.resolve();
 
         if (!input || !area || !grid || !rows || !template || !template.content) {
             return;
@@ -456,6 +512,246 @@
 
         function clearError() {
             setError('');
+        }
+
+        function autoBegin() {
+            zone.dispatchEvent(new CustomEvent('gp:autosave:begin', { bubbles: true }));
+        }
+
+        function autoEnd(success, text) {
+            zone.dispatchEvent(new CustomEvent('gp:autosave:end', {
+                bubbles: true,
+                detail: {
+                    success: success !== false,
+                    message: text || ''
+                }
+            }));
+        }
+
+        function setKnownHashes(hashes) {
+            knownHashes = {};
+
+            (hashes || []).forEach(function (hash) {
+                if (hash) {
+                    knownHashes[String(hash).toLowerCase()] = true;
+                }
+            });
+
+            zone.setAttribute('data-gp-existing-hashes', JSON.stringify(Object.keys(knownHashes)));
+        }
+
+        function rememberHashes(files) {
+            return Promise.all(files.map(function (file) {
+                return sha1File(file).then(function (hash) {
+                    if (hash) {
+                        knownHashes[String(hash).toLowerCase()] = true;
+                    }
+                }).catch(function () {
+                    // Hashing is optional; the server still checks duplicates.
+                });
+            })).then(function () {
+                zone.setAttribute('data-gp-existing-hashes', JSON.stringify(Object.keys(knownHashes)));
+            });
+        }
+
+        function markUploading(item) {
+            if (!item) {
+                return;
+            }
+
+            item.classList.add('is-uploading');
+            item.setAttribute('aria-busy', 'true');
+        }
+
+        function processUploadBatch(batch) {
+            var active = batch.filter(function (entry) {
+                return entry.item
+                    && entry.item.parentNode
+                    && entry.item.classList.contains('is-uploading');
+            });
+
+            if (!active.length || !autoUploadUrl) {
+                return Promise.resolve();
+            }
+
+            var files = active.map(function (entry) {
+                return entry.file;
+            });
+
+            return duplicateFileNames(files, knownHashes)
+                .then(function (duplicates) {
+                    if (!duplicates.length) {
+                        return { batch: active, confirm: false };
+                    }
+
+                    return confirmDuplicateBatch(zone, duplicates).then(function (confirmed) {
+                        if (confirmed) {
+                            return { batch: active, confirm: true };
+                        }
+
+                        var duplicateFiles = duplicates.map(function (duplicate) {
+                            return duplicate.file;
+                        });
+
+                        active.forEach(function (entry) {
+                            if (duplicateFiles.indexOf(entry.file) !== -1) {
+                                removePreview(entry.item);
+                            }
+                        });
+
+                        syncInput();
+                        render();
+
+                        return {
+                            batch: active.filter(function (entry) {
+                                return duplicateFiles.indexOf(entry.file) === -1;
+                            }),
+                            confirm: false
+                        };
+                    });
+                })
+                .then(function (decision) {
+                    if (!decision || !decision.batch.length) {
+                        return;
+                    }
+
+                    var body = new FormData();
+                    var csrfName = autoRoot.getAttribute('data-gp-csrf-name') || '_csrf';
+                    var csrf = autoRoot.getAttribute('data-gp-csrf') || '';
+
+                    if (csrf !== '') {
+                        body.append(csrfName, csrf);
+                    }
+
+                    if (decision.confirm) {
+                        body.append('confirmDuplicates', '1');
+                    }
+
+                    decision.batch.forEach(function (entry) {
+                        body.append('Gallery[imageUploads][]', entry.file, entry.file.name);
+                        body.append('uploadTokens[]', entry.item.getAttribute('data-gp-item-id') || '');
+                    });
+
+                    autoBegin();
+
+                    return fetch(autoUploadUrl, {
+                        method: 'POST',
+                        body: body,
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        }
+                    })
+                        .then(function (response) {
+                            return response.text().then(function (text) {
+                                var data = null;
+
+                                try {
+                                    data = JSON.parse(text);
+                                } catch (exception) {
+                                    data = null;
+                                }
+
+                                if (!response.ok || !data || !data.success) {
+                                    throw new Error((data && data.message)
+                                        || message('upload', 'Impossible d’ajouter ces photos.'));
+                                }
+
+                                return data;
+                            });
+                        })
+                        .then(function (data) {
+                            var duplicates = Array.isArray(data.duplicates) ? data.duplicates : [];
+                            var addedIds = [];
+
+                            decision.batch.forEach(function (entry) {
+                                var token = entry.item.getAttribute('data-gp-item-id') || '';
+                                var match = null;
+
+                                (data.items || []).forEach(function (item) {
+                                    if (String(item.token) === String(token)) {
+                                        match = item;
+                                    }
+                                });
+
+                                if (match && match.html) {
+                                    var wrapper = document.createElement('div');
+                                    wrapper.innerHTML = match.html.trim();
+                                    var newTile = wrapper.firstElementChild;
+
+                                    if (newTile && entry.item.parentNode) {
+                                        entry.item.parentNode.replaceChild(newTile, entry.item);
+                                        addedIds.push(String(match.id || newTile.getAttribute('data-gp-item-id') || ''));
+                                        return;
+                                    }
+                                }
+
+                                removePreview(entry.item);
+                            });
+
+                            syncInput();
+
+                            if (Array.isArray(data.hashes)) {
+                                setKnownHashes(data.hashes);
+                            }
+
+                            setCoverById(data.coverId);
+                            render();
+
+                            if (duplicates.length) {
+                                setError('Photos déjà présentes ignorées : ' + duplicates.join(', '));
+                            }
+
+                            var finish = Array.isArray(data.hashes)
+                                ? Promise.resolve()
+                                : rememberHashes(decision.batch.map(function (entry) {
+                                    return entry.file;
+                                }));
+
+                            return finish.then(function () {
+                                autoEnd(true);
+                                zone.dispatchEvent(new CustomEvent('gp:dropzone:uploaded', {
+                                    bubbles: true,
+                                    detail: {
+                                        ids: addedIds,
+                                        imageCount: data.imageCount
+                                    }
+                                }));
+                            });
+                        })
+                        .catch(function (error) {
+                            decision.batch.forEach(function (entry) {
+                                if (entry.item && entry.item.parentNode) {
+                                    removePreview(entry.item);
+                                }
+                            });
+
+                            syncInput();
+                            render();
+
+                            var text = (error && error.message)
+                                || message('upload', 'Impossible d’ajouter ces photos.');
+                            setError(text);
+                            autoEnd(false, text);
+                        });
+                })
+                .catch(function () {
+                    // Duplicate detection failure must not block other batches.
+                    active.forEach(function (entry) {
+                        if (entry.item && entry.item.parentNode) {
+                            removePreview(entry.item);
+                        }
+                    });
+                    syncInput();
+                    render();
+                });
+        }
+
+        function enqueueUploadBatch(batch) {
+            uploadChain = uploadChain.then(function () {
+                return processUploadBatch(batch);
+            });
         }
 
         function renderRejected(rejected, extraMessages) {
@@ -640,6 +936,24 @@
             }
 
             syncCoverInput();
+        }
+
+        function setCoverById(id) {
+            id = parseInt(id, 10) || 0;
+            var target = null;
+
+            if (id > 0) {
+                var tiles = rows.querySelectorAll('[data-gp-existing][data-gp-item-id]');
+
+                for (var i = 0; i < tiles.length; i++) {
+                    if ((parseInt(tiles[i].getAttribute('data-gp-item-id'), 10) || 0) === id) {
+                        target = tiles[i];
+                        break;
+                    }
+                }
+            }
+
+            setCoverItem(target);
         }
 
         function ensureDefaultCover() {
@@ -866,10 +1180,12 @@
         }
 
         function removeExisting(item) {
-            if (existingRemoveName) {
-                addExistingRemoveInput(item);
-            } else {
-                setExistingRemoved(true);
+            if (!autoRoot) {
+                if (existingRemoveName) {
+                    addExistingRemoveInput(item);
+                } else {
+                    setExistingRemoved(true);
+                }
             }
 
             if (item.parentNode) {
@@ -898,6 +1214,7 @@
             var accepted = [];
             var rejected = [];
             var extraMessages = [];
+            var uploadBatch = [];
 
             incoming.forEach(function (file) {
                 if (maxSize > 0 && file.size > maxSize) {
@@ -931,7 +1248,12 @@
                 clearPreviews();
                 setExistingHidden(true);
                 setExistingRemoved(false);
-                createPreview(accepted[0]);
+                var singlePreview = createPreview(accepted[0]);
+
+                if (singlePreview && autoUploadUrl) {
+                    markUploading(singlePreview);
+                    uploadBatch.push({ file: accepted[0], item: singlePreview });
+                }
             } else {
                 var room = max > 0 ? max - total() : Infinity;
 
@@ -964,7 +1286,14 @@
                     usedSize += file.size;
                 });
 
-                fitting.forEach(createPreview);
+                fitting.forEach(function (file) {
+                    var previewItem = createPreview(file);
+
+                    if (previewItem && autoUploadUrl) {
+                        markUploading(previewItem);
+                        uploadBatch.push({ file: file, item: previewItem });
+                    }
+                });
 
                 if (rejectedForTotal) {
                     extraMessages.push(totalSizeMessage(zone, requestedSize));
@@ -980,6 +1309,10 @@
             renderRejected(rejected, extraMessages);
             syncInput();
             render();
+
+            if (uploadBatch.length && autoUploadUrl) {
+                enqueueUploadBatch(uploadBatch);
+            }
         }
 
         function importFromUrl(rawUrl) {
@@ -1135,7 +1468,9 @@
             }
 
             if (event.detail.action === 'cover') {
-                if (event.detail.item) {
+                if (event.detail.item
+                    && !event.detail.item.classList.contains('is-uploading')
+                    && !event.detail.item.classList.contains('is-removing')) {
                     setCoverItem(event.detail.item);
                 }
 
@@ -1148,7 +1483,18 @@
 
             var item = event.detail.item;
 
-            if (!item) {
+            if (!item
+                || item.classList.contains('is-uploading')
+                || item.classList.contains('is-removing')) {
+                return;
+            }
+
+            if (autoRemove && item.hasAttribute('data-gp-existing')) {
+                zone.dispatchEvent(new CustomEvent('gp:dropzone:remove-request', {
+                    bubbles: true,
+                    cancelable: true,
+                    detail: { item: item }
+                }));
                 return;
             }
 
@@ -1190,6 +1536,22 @@
                 ensureDefaultCover();
             }
         });
+
+        zone._gpDropzoneApi = {
+            setCoverById: setCoverById,
+            setHashes: setKnownHashes,
+            removeExistingItem: function (item) {
+                if (!item || !item.hasAttribute('data-gp-existing')) {
+                    return;
+                }
+
+                removeExisting(item);
+                syncInput();
+                render();
+                syncCoverInput();
+                syncOrderInput();
+            }
+        };
 
         ensureDefaultCover();
         syncCoverInput();

@@ -158,9 +158,10 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
                                         'post',
                                         [
                                             'class' => 'd-inline',
-                                            'onsubmit' => 'return confirm(' . Html::encode(json_encode(
-                                                Yii::t('GalleryPlusModule.base', 'Supprimer ce projet ? Les galeries liées conserveront leur référence.'),
-                                            )) . ');',
+                                            'data-gp-confirm-form' => Yii::t('GalleryPlusModule.base', 'Supprimer ce projet ? Les galeries liées conserveront leur référence.'),
+                                            'data-gp-confirm-title' => Yii::t('GalleryPlusModule.base', 'Supprimer le projet'),
+                                            'data-gp-confirm-confirm' => Yii::t('GalleryPlusModule.base', 'Supprimer'),
+                                            'data-gp-confirm-cancel' => Yii::t('GalleryPlusModule.base', 'Annuler'),
                                         ],
                                     )
                                         . Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken)

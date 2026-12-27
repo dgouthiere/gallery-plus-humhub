@@ -38,12 +38,14 @@ if (!$metadataOnly) {
 $formConfig = [
     'options' => [
         'enctype' => 'multipart/form-data',
-        'data-gallery-submit-once' => '1',
     ],
 ];
 
 if ($manageForm) {
+    $formConfig['options']['data-gp-autosave-form'] = 'metadata';
     $formConfig['options']['data-gp-gallery-fullscreen-form'] = '1';
+} else {
+    $formConfig['options']['data-gallery-submit-once'] = '1';
 }
 
 if ($formAction !== null) {
@@ -188,21 +190,28 @@ $form = ActiveForm::begin($formConfig);
     <?php endif; ?>
 <?php endif; ?>
 
-<div class="form-group">
-    <?= Html::submitButton(
-        Yii::t('GalleryPlusModule.base', 'Enregistrer'),
-        [
-            'class' => 'btn btn-primary',
-            'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
-        ],
-    ) ?>
-    <?= Html::a(
-        Yii::t('GalleryPlusModule.base', 'Annuler'),
-        $model->isNewRecord
-            ? $space->createUrl('/gallery_plus/gallery')
-            : $space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]),
-        ['class' => 'btn btn-light'],
-    ) ?>
-</div>
+<?php if ($manageForm): ?>
+    <div class="form-text">
+        <?= Yii::t('GalleryPlusModule.base', 'Les modifications sont enregistrées automatiquement.') ?>
+    </div>
+    <div class="gp-autosave-error text-danger small mt-2" data-gp-autosave-error hidden></div>
+<?php else: ?>
+    <div class="form-group">
+        <?= Html::submitButton(
+            Yii::t('GalleryPlusModule.base', 'Enregistrer'),
+            [
+                'class' => 'btn btn-primary',
+                'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Enregistrement…'),
+            ],
+        ) ?>
+        <?= Html::a(
+            Yii::t('GalleryPlusModule.base', 'Annuler'),
+            $model->isNewRecord
+                ? $space->createUrl('/gallery_plus/gallery')
+                : $space->createUrl('/gallery_plus/gallery/view', ['id' => $model->id]),
+            ['class' => 'btn btn-light'],
+        ) ?>
+    </div>
+<?php endif; ?>
 
 <?php ActiveForm::end(); ?>

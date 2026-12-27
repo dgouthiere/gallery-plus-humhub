@@ -8,6 +8,7 @@ use humhub\modules\gallery_plus\assets\GalleryFullscreenAsset;
 use humhub\modules\gallery_plus\assets\GalleryViewAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\GalleryImage;
+use humhub\modules\gallery_plus\widgets\GalleryFilterPanel;
 use humhub\modules\gallery_plus\widgets\GalleryImageItems;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
 use humhub\widgets\bootstrap\Button;
@@ -52,8 +53,10 @@ $galleryLinks = ContentObjectLinks::widget([
     ],
 ]);
 
-GalleryImage::preloadTags($images);
-$imageItems = GalleryImageItems::build($images, $space, $gallery, $search->group);
+if (!isset($imageItems) || !is_array($imageItems)) {
+    GalleryImage::preloadTags($images);
+    $imageItems = GalleryImageItems::build($images, $space, $gallery, $search->group);
+}
 ?>
 
 <div
@@ -141,24 +144,25 @@ $imageItems = GalleryImageItems::build($images, $space, $gallery, $search->group
         <?php endif; ?>
     </div>
 
-    <?= $this->render('_image-filters', [
-        'space' => $space,
+    <?= GalleryFilterPanel::widget([
         'search' => $search,
-        'memberOptions' => $memberOptions,
-        'genreTagOptions' => $genreTagOptions,
-        'keywordTagOptions' => $keywordTagOptions,
-        'projectOptions' => $projectOptions,
-        'filtered' => $filtered,
+        'space' => $space,
+        'context' => 'gallery',
         'actionUrl' => $space->createUrl('/gallery_plus/gallery/view'),
         'resetUrl' => $navigation->url($space, '/gallery_plus/gallery/view', ['id' => $gallery->id]),
-        'galleryId' => $gallery->id,
-        'navigation' => $navigation,
+        'filtered' => $filtered,
         'filterBodyId' => 'gallery-plus-photo-filter-body',
-        'csrf' => $csrf,
-        'csrfParam' => $csrfParam,
         'headerExtra' => !empty($imageItems)
             ? $this->render('_selection-hint', ['hintClass' => 'gallery-plus-selection__hint--filters'])
             : '',
+        'memberOptions' => $memberOptions,
+        'projectOptions' => $projectOptions,
+        'genreTagOptions' => $genreTagOptions,
+        'keywordTagOptions' => $keywordTagOptions,
+        'hiddenInputs' => array_merge(
+            ['id' => (string)$gallery->id],
+            $navigation->contextParams(),
+        ),
     ]) ?>
 
     <div class="gallery-plus-view__images">

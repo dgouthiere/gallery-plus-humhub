@@ -3,7 +3,9 @@
 use humhub\helpers\Html;
 
 /* @var $space \humhub\modules\space\models\Space */
-/* @var $fieldName string */
+/* @var $keywordFieldName string */
+/* @var $tagFieldName string */
+/* @var $keywordValue string */
 /* @var $selectedIds int[] */
 /* @var $options array<int, string> */
 
@@ -12,9 +14,9 @@ $suggestionsUrl = $space->createUrl('/gallery_plus/gallery/tag-suggestions', ['c
 ?>
 
 <div
-    class="gp-filter-tag"
+    class="gp-filter-tag gp-filter-search"
     data-gp-filter-tag
-    data-gp-filter-tag-name="<?= Html::encode($fieldName) ?>"
+    data-gp-filter-tag-name="<?= Html::encode($tagFieldName) ?>"
     data-gp-filter-tag-suggestions-url="<?= Html::encode($suggestionsUrl) ?>"
 >
     <div class="gp-tag-input" data-gp-filter-tag-box>
@@ -34,7 +36,7 @@ $suggestionsUrl = $space->createUrl('/gallery_plus/gallery/tag-suggestions', ['c
                             data-gp-filter-tag-remove
                             aria-label="<?= Yii::t('GalleryPlusModule.base', 'Retirer ce mot-clé') ?>"
                         >&times;</button>
-                        <input type="hidden" name="<?= Html::encode($fieldName) ?>" value="<?= (int)$tagId ?>">
+                        <input type="hidden" name="<?= Html::encode($tagFieldName) ?>" value="<?= (int)$tagId ?>">
                     </span>
                 <?php endif; ?>
             <?php endforeach; ?>
@@ -44,8 +46,10 @@ $suggestionsUrl = $space->createUrl('/gallery_plus/gallery/tag-suggestions', ['c
             type="text"
             class="form-control gp-tag-input__field"
             data-gp-filter-tag-input
-            placeholder="<?= Yii::t('GalleryPlusModule.base', 'Rechercher un mot-clé…') ?>"
-            aria-label="<?= Yii::t('GalleryPlusModule.base', 'Rechercher un mot-clé') ?>"
+            name="<?= Html::encode($keywordFieldName) ?>"
+            value="<?= Html::encode($keywordValue) ?>"
+            placeholder="<?= Yii::t('GalleryPlusModule.base', 'Rechercher dans les textes ou les mots-clés…') ?>"
+            aria-label="<?= Yii::t('GalleryPlusModule.base', 'Recherche / Contient / mots clés') ?>"
             autocomplete="off"
         >
     </div>

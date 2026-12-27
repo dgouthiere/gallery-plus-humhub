@@ -264,6 +264,7 @@ class ImageVariant
             return ['contents' => $contents, 'is_black_white' => false, 'error' => null];
         }
 
+        $image = self::normalizeOrientation($image, $content);
         $isBlackWhite = false;
 
         try {
@@ -380,6 +381,8 @@ class ImageVariant
                 }
 
                 try {
+                    $image = self::normalizeOrientation($image, $source);
+
                     return self::resizeJpeg($image, $width);
                 } finally {
                     imagedestroy($image);
@@ -425,6 +428,35 @@ class ImageVariant
                 @fclose($lock);
                 @unlink($cacheFile . '.lock');
             }
+        }
+    }
+
+    /**
+     * GD ignores EXIF orientation when decoding JPEG files, whereas browsers
+     * display the original with its orientation applied. Normalize the decoded
+     * resource so generated variants match the full-size image.
+     *
+     * @param \GdImage|resource $image
+     * @return \GdImage|resource
+     */
+    private static function normalizeOrientation($image, string $content)
+    {
+        if (substr($content, 0, 2) !== "\xFF\xD8") {
+            return $image;
+        }
+
+        $orientation = ImageFormat::readJpegOrientation($content);
+
+        if ($orientation < 2 || $orientation > 8) {
+            return $image;
+        }
+
+        try {
+            return ImageRotation::applyExifOrientation($image, $orientation);
+        } catch (\Throwable $e) {
+            Yii::warning('ImageVariant could not apply EXIF orientation: ' . $e->getMessage(), 'gallery_plus');
+
+            return $image;
         }
     }
 

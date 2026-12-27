@@ -4,7 +4,6 @@ use humhub\helpers\Html;
 use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
-use humhub\widgets\bootstrap\Button;
 use humhub\widgets\modal\Modal;
 use humhub\widgets\modal\ModalButton;
 
@@ -16,12 +15,11 @@ use humhub\widgets\modal\ModalButton;
 /* @var $authorOptions array<int, string> */
 /* @var $suggestionsUrl string */
 /* @var $tagsUrl string */
-/* @var $draftMode bool */
+/* @var $extraFormHtml string */
 
-$draftMode = !empty($draftMode);
-$footer = ModalButton::cancel() . ' ' . ($draftMode
-    ? Button::save(Yii::t('GalleryPlusModule.base', 'Ajouter aux changements'))->submit()
-    : Button::save()->submit());
+$extraFormHtml = (string)($extraFormHtml ?? '');
+$footer = '<span class="gp-autosave-indicator" data-gp-autosave-indicator role="status" aria-live="polite" hidden></span>'
+    . ModalButton::cancel(Yii::t('GalleryPlusModule.base', 'Fermer'));
 
 $thumbnailUrl = $image->getThumbUrl(ImageVariant::WIDTH_THUMB);
 $title = '<span>' . Html::encode(Yii::t('GalleryPlusModule.base', 'Modifier l’image')) . '</span>';
@@ -35,10 +33,6 @@ $formOptions = [
     'data-gp-image-id' => (string)$image->id,
 ];
 
-if ($draftMode) {
-    $formOptions['data-gp-image-edit-draft'] = '1';
-}
-
 $form = Modal::beginFormDialog([
     'title' => $title,
     'titleOptions' => ['class' => 'gp-image-edit-modal-title'],
@@ -49,12 +43,6 @@ $form = Modal::beginFormDialog([
     ],
 ]);
 ?>
-
-<?php if ($draftMode): ?>
-    <p class="text-body-secondary small">
-        <?= Yii::t('GalleryPlusModule.base', 'Les modifications seront appliquées avec « Appliquer les changements ».') ?>
-    </p>
-<?php endif; ?>
 
 <?= $form->field($image, 'title')->textInput([
     'maxlength' => 255,
@@ -144,6 +132,15 @@ $form = Modal::beginFormDialog([
     </span>
 </label>
 
+<?php if ($extraFormHtml !== ''): ?>
+    <div class="gp-image-extra-form">
+        <?= $extraFormHtml ?>
+    </div>
+<?php endif; ?>
+
 <div class="gp-image-tags-error text-danger" data-gp-image-tags-error></div>
+<div class="form-text">
+    <?= Yii::t('GalleryPlusModule.base', 'Les modifications sont enregistrées automatiquement.') ?>
+</div>
 
 <?php Modal::endFormDialog(); ?>

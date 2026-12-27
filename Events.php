@@ -4,6 +4,7 @@ namespace humhub\modules\gallery_plus;
 
 use humhub\helpers\ControllerHelper;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\components\GalleryFilterCache;
 use humhub\modules\gallery_plus\components\GalleryPlusStreamFilter;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
@@ -13,6 +14,31 @@ use Yii;
 
 class Events
 {
+    public static function onGalleryFilterDataChanged($event)
+    {
+        if (is_object($event) && isset($event->sender)) {
+            GalleryFilterCache::invalidateForSender($event->sender);
+        }
+    }
+
+    /**
+     * Visiting a space only updates the membership last_visit timestamp.
+     * That is not a content change and must not flush the filtered cache.
+     */
+    public static function onGalleryFilterMembershipChanged($event)
+    {
+        if (is_object($event) && isset($event->sender)) {
+            $changed = array_keys((array)($event->changedAttributes ?? []));
+
+            if (!empty($changed)
+                && array_diff($changed, ['last_visit', 'updated_at', 'updated_by']) === []) {
+                return;
+            }
+
+            GalleryFilterCache::invalidateForSender($event->sender);
+        }
+    }
+
     public static function onFileAfterNewStoredFile($event)
     {
         $file = $event->sender;

@@ -11,6 +11,7 @@ class GalleryGridAsset extends AssetBundle
 
     public $depends = [
         GalleryBaseAsset::class,
+        SortableAsset::class,
     ];
 
     public $js = [

@@ -3,12 +3,14 @@
 namespace humhub\modules\gallery_plus\models;
 
 use humhub\modules\content\models\Content;
+use humhub\modules\gallery_plus\components\GalleryFilterRegistry;
 use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\space\models\Space;
 use humhub\modules\user\models\Profile;
 use humhub\modules\user\models\User;
 use DateTimeImmutable;
+use Yii;
 use yii\base\Model;
 use yii\db\Expression;
 use yii\db\Query;
@@ -22,8 +24,20 @@ class GallerySearch extends Model
     /** @var array<int, int|string> Selected visibility statuses */
     public $statuses = [];
 
-    /** @var array<int, int|string> Selected depositing member IDs */
+    /** @var array<int, int|string> Selected depositing member IDs (Photos de) */
     public $memberIds = [];
+
+    /** @var array<int, int|string|string> Selected gallery owner IDs (Galeries de) */
+    public $galleryOwnerIds = [];
+
+    /** @var bool */
+    public $hasLikes = false;
+
+    /** @var bool */
+    public $hasComments = false;
+
+    /** @var string all|photo|board */
+    public $photoType = 'all';
 
     /** @var array<int, int|string> Selected genre tag IDs */
     public $genreTagIds = [];
@@ -52,6 +66,9 @@ class GallerySearch extends Model
     /** @var string none|author|project */
     public $group = 'none';
 
+    /** @var array<string, mixed> Optional filters contributed by other modules */
+    public $filters = [];
+
     public function rules()
     {
         return [
@@ -59,6 +76,9 @@ class GallerySearch extends Model
             [['dateFrom', 'dateTo'], 'safe'],
             [['statuses'], 'safe'],
             [['memberIds'], 'safe'],
+            [['galleryOwnerIds'], 'safe'],
+            [['hasLikes', 'hasComments'], 'boolean'],
+            [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
             [['genreTagIds'], 'safe'],
             [['keywordTagIds'], 'safe'],
             [['projectIds'], 'safe'],
@@ -66,6 +86,7 @@ class GallerySearch extends Model
             [['colorMode'], 'in', 'range' => ['all', 'color', 'bw']],
             [['formats'], 'safe'],
             [['mine'], 'boolean'],
+            [['filters'], 'safe'],
             [['sort'], 'in', 'range' => ['activity', 'created_desc', 'created_asc', 'title_asc', 'title_desc', 'author_asc']],
             [['group'], 'in', 'range' => ['none', 'author', 'project']],
         ];
@@ -78,12 +99,17 @@ class GallerySearch extends Model
             || $this->dateTo !== null && $this->dateTo !== ''
             || !empty($this->normalizedStatuses())
             || !empty($this->normalizedMemberIds())
+            || !empty($this->normalizedGalleryOwnerIds())
+            || $this->hasLikes
+            || $this->hasComments
+            || $this->photoType !== 'all'
             || !empty($this->normalizedGenreTagIds())
             || !empty($this->normalizedKeywordTagIds())
             || !empty($this->normalizedProjectIds())
             || $this->colorMode !== 'all'
             || !empty($this->normalizedFormats())
-            || (bool)$this->mine;
+            || (bool)$this->mine
+            || GalleryFilterRegistry::hasActive('gallery', (array)$this->filters);
     }
 
     public function buildQuery(Space $space, ?User $user = null, bool $applyMemberFilter = true)
@@ -122,29 +148,81 @@ class GallerySearch extends Model
             $query->andWhere(['gallery_plus_gallery.created_by' => $user->id]);
         }
 
+        $galleryOwnerIds = $this->normalizedGalleryOwnerIds($user);
+
+        if (!empty($galleryOwnerIds)) {
+            $query->andWhere(['gallery_plus_gallery.created_by' => $galleryOwnerIds]);
+        }
+
         $projectIds = $this->normalizedProjectIds();
         if (!empty($projectIds)) {
             $query->andWhere(['gallery_plus_gallery.project_id' => $projectIds]);
         }
 
-        if ($this->keyword !== null && trim($this->keyword) !== '') {
-            $keyword = trim($this->keyword);
-            $tagQuery = (new Query())
+        if ($this->photoType === 'board' || $this->photoType === 'photo') {
+            $typeImageQuery = (new Query())
                 ->select('gi.id')
                 ->from(['gi' => 'gallery_plus_image'])
-                ->innerJoin(['c' => 'content'], 'c.object_id = gi.id')
-                ->innerJoin(['ctr' => 'content_tag_relation'], 'ctr.content_id = c.id')
-                ->innerJoin(['ct' => 'content_tag'], 'ct.id = ctr.tag_id')
                 ->where('gi.gallery_id = gallery_plus_gallery.id')
-                ->andWhere(['c.object_model' => GalleryImage::class])
-                ->andWhere(['ct.module_id' => 'gallery_plus', 'ct.type' => GalleryImageTag::class])
-                ->andWhere(['like', 'ct.name', $keyword]);
+                ->andWhere(['gi.is_board_export' => $this->photoType === 'board' ? 1 : 0]);
+
+            $query->andWhere(['exists', $typeImageQuery]);
+        }
+
+        if ($this->hasLikes || $this->hasComments) {
+            $interactionQuery = (new Query())
+                ->select('ii.id')
+                ->from(['ii' => 'gallery_plus_image'])
+                ->innerJoin(
+                    ['ic' => 'content'],
+                    'ic.object_id = ii.id AND ic.object_model = :gp_image_model',
+                    [':gp_image_model' => GalleryImage::class],
+                )
+                ->where('ii.gallery_id = gallery_plus_gallery.id');
+
+            if ($this->hasLikes) {
+                $interactionQuery->andWhere([
+                    'exists',
+                    (new Query())
+                        ->select('rel_like.id')
+                        ->from(['rel_like' => 'like'])
+                        ->where('rel_like.content_id = ic.id'),
+                ]);
+            }
+
+            if ($this->hasComments) {
+                $interactionQuery->andWhere([
+                    'exists',
+                    (new Query())
+                        ->select('rel_comment.id')
+                        ->from(['rel_comment' => 'comment'])
+                        ->where('rel_comment.content_id = ic.id'),
+                ]);
+            }
+
+            $query->andWhere(['exists', $interactionQuery]);
+        }
+
+        if ($this->keyword !== null && trim($this->keyword) !== '') {
+            $keyword = trim($this->keyword);
+            $imageSearchQuery = (new Query())
+                ->select('gi.id')
+                ->from(['gi' => 'gallery_plus_image'])
+                ->leftJoin(['gf' => 'file'], 'gf.id = gi.file_id')
+                ->where('gi.gallery_id = gallery_plus_gallery.id')
+                ->andWhere([
+                    'or',
+                    ['like', 'gi.title', $keyword],
+                    ['like', 'gi.description', $keyword],
+                    ['like', 'gf.file_name', $keyword],
+                    ['exists', $this->tagKeywordExistsQuery($keyword, 'gi.id')],
+                ]);
 
             $query->andWhere([
                 'or',
                 ['like', 'gallery_plus_gallery.title', $keyword],
                 ['like', 'gallery_plus_gallery.description', $keyword],
-                ['exists', $tagQuery],
+                ['exists', $imageSearchQuery],
             ]);
         }
 
@@ -206,6 +284,8 @@ class GallerySearch extends Model
 
             $query->andWhere(['exists', $imageQuery]);
         }
+
+        GalleryFilterRegistry::apply('gallery', (array)$this->filters, $query, $this);
 
         $order = [];
         $authorJoined = false;
@@ -306,7 +386,7 @@ class GallerySearch extends Model
     /**
      * @return int[]
      */
-    private function normalizedStatuses(): array
+    public function normalizedStatuses(): array
     {
         $allowed = array_map('intval', array_keys(Gallery::getVisibilityOptions()));
         $statuses = array_map('intval', (array)$this->statuses);
@@ -325,6 +405,39 @@ class GallerySearch extends Model
         });
 
         return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedGalleryOwnerIds(?User $user = null): array
+    {
+        $currentUser = $user ?? Yii::$app->user->identity;
+        $values = is_array($this->galleryOwnerIds)
+            ? $this->galleryOwnerIds
+            : ($this->galleryOwnerIds !== null && $this->galleryOwnerIds !== '' ? [$this->galleryOwnerIds] : []);
+        $ids = [];
+
+        foreach ($values as $value) {
+            if (in_array((string)$value, ['me', 'mine', 'mes'], true)) {
+                if ($currentUser !== null) {
+                    $ids[] = (int)$currentUser->id;
+                }
+                continue;
+            }
+
+            $id = (int)$value;
+
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        if ($this->mine && $currentUser !== null) {
+            $ids[] = (int)$currentUser->id;
+        }
+
+        return array_values(array_unique(array_filter($ids)));
     }
 
     /**
@@ -412,6 +525,41 @@ class GallerySearch extends Model
             ->andWhere(['ct.id' => $tagIds])
             ->andWhere(['tag_addition.category' => $category])
             ->andWhere(['ct.module_id' => 'gallery_plus', 'ct.type' => GalleryImageTag::class]);
+    }
+
+    private function tagKeywordExistsQuery(string $keyword, string $imageIdColumn): Query
+    {
+        return (new Query())
+            ->select('ctr.id')
+            ->from(['ctr' => 'content_tag_relation'])
+            ->innerJoin(['tc' => 'content'], 'tc.id = ctr.content_id')
+            ->innerJoin(['ct' => 'content_tag'], 'ct.id = ctr.tag_id')
+            ->where('tc.object_id = ' . $imageIdColumn)
+            ->andWhere(['tc.object_model' => GalleryImage::class])
+            ->andWhere(['ct.module_id' => 'gallery_plus', 'ct.type' => GalleryImageTag::class])
+            ->andWhere(['like', 'ct.name', $keyword]);
+    }
+
+    /**
+     * Members owning at least one gallery matching the current filters
+     * (except the gallery owner filter itself).
+     *
+     * @return array<int, string> member ID => display name
+     */
+    public function getGalleryCreatorOptions(Space $space, ?User $user = null): array
+    {
+        $clone = clone $this;
+        $clone->galleryOwnerIds = [];
+        $clone->mine = false;
+        $query = $clone->buildQuery($space, $user, true);
+        $ids = (clone $query)
+            ->orderBy(null)
+            ->select('gallery_plus_gallery.created_by')
+            ->andWhere(['not', ['gallery_plus_gallery.created_by' => null]])
+            ->distinct()
+            ->column();
+
+        return self::getMemberOptions($ids);
     }
 
     /**

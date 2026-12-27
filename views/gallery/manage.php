@@ -7,7 +7,6 @@ use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
 use humhub\modules\gallery_plus\assets\GalleryFullscreenAsset;
 use humhub\modules\gallery_plus\assets\GalleryGridAsset;
 use humhub\modules\gallery_plus\assets\GalleryManageAsset;
-use humhub\modules\gallery_plus\assets\GalleryPublicationAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\gallery_plus\models\GalleryImage;
@@ -32,11 +31,12 @@ use humhub\widgets\bootstrap\Button;
 GalleryBaseAsset::register($this);
 GalleryFullscreenAsset::register($this);
 
-if ($tab === 'photos') {
+if (in_array($tab, ['photos', 'informations', 'publication'], true)) {
     GalleryManageAsset::register($this);
+}
+
+if ($tab === 'photos') {
     DropZoneAsset::register($this);
-} elseif ($tab === 'publication') {
-    GalleryPublicationAsset::register($this);
 } elseif ($tab === 'contributors' || $tab === 'danger') {
     GalleryGridAsset::register($this);
 }
@@ -92,6 +92,10 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
     data-gp-gallery-fullscreen-root="1"
     data-gp-gallery-fullscreen-mode="manage"
     data-gp-gallery-fullscreen-active="<?= $isFullscreen ? '1' : '0' ?>"
+    data-gp-autosave-root="1"
+    data-gp-msg-saving="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Enregistrement…')) ?>"
+    data-gp-msg-saved="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Enregistré')) ?>"
+    data-gp-msg-error="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Échec de l’enregistrement')) ?>"
 >
     <div class="gp-manage__header">
         <div class="gp-manage__top">
@@ -164,6 +168,14 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
                     <?= Html::encode($gallery->getVisibilityLabel()) ?>
                 </span>
             <?php endif; ?>
+
+            <span
+                class="gp-manage__autosave gp-autosave-indicator"
+                data-gp-autosave-indicator
+                role="status"
+                aria-live="polite"
+                hidden
+            ></span>
         </div>
     </div>
 

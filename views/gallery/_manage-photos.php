@@ -34,32 +34,33 @@ foreach ($images as $image) {
     }
 }
 
-$dropMenu = [];
-
-if ($canOperate) {
-    $dropMenu[] = [
-        'label' => Yii::t('GalleryPlusModule.base', 'Définir comme couverture'),
-        'icon' => 'gp-cover-icon',
-        'action' => 'cover',
-    ];
-    $dropMenu[] = [
-        'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
-        'icon' => 'fa-trash',
-        'action' => 'remove',
-        'danger' => true,
-    ];
-}
+$dropMenu = GalleryImageItems::manageActionMenu($gallery);
 
 $uploadLimit = $canContribute ? $maxImages : 1;
+$coverImage = $gallery->getDisplayedCoverImage();
+$coverImageId = $coverImage !== null ? (int)$coverImage->id : 0;
+$uploadUrl = $space->createUrl('/gallery_plus/gallery/upload-photos', ['id' => $gallery->id]);
+$setCoverUrl = $space->createUrl('/gallery_plus/gallery/set-cover', ['id' => $gallery->id]);
+$removeImagesUrl = $space->createUrl('/gallery_plus/gallery/remove-images', ['id' => $gallery->id]);
+$reorderImagesUrl = $space->createUrl('/gallery_plus/gallery/reorder-images', ['id' => $gallery->id]);
 ?>
 
 <div
     class="gp-manage-photos gp-manage-photos--dropzone"
     data-gp-selection-root="1"
-    data-gp-leave-title="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Modifications non enregistrées')) ?>"
-    data-gp-leave-message="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Vous avez des modifications non enregistrées. Voulez-vous vraiment quitter sans les enregistrer ?')) ?>"
-    data-gp-leave-confirm="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Abandonner les modifications')) ?>"
-    data-gp-leave-cancel="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Continuer l’édition')) ?>"
+    data-gp-autosave="photos"
+    data-gp-csrf="<?= Html::encode($csrf) ?>"
+    data-gp-csrf-name="<?= Html::encode($csrfParam) ?>"
+    data-gp-upload-url="<?= Html::encode($uploadUrl) ?>"
+    data-gp-cover-url="<?= Html::encode($setCoverUrl) ?>"
+    data-gp-remove-url="<?= Html::encode($removeImagesUrl) ?>"
+    data-gp-order-url="<?= Html::encode($reorderImagesUrl) ?>"
+    data-gp-cover-id="<?= $coverImageId ?>"
+    data-gp-msg-error="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Impossible d’enregistrer les modifications.')) ?>"
+    data-gp-msg-remove-title="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Retirer la photo')) ?>"
+    data-gp-msg-remove-body="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Retirer cette photo de la galerie ? Cette action est définitive.')) ?>"
+    data-gp-msg-remove-confirm="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Retirer')) ?>"
+    data-gp-msg-remove-cancel="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Annuler')) ?>"
 >
     <?php if (!$isOwner && !$canOperate && $canContribute): ?>
         <div class="alert alert-light border gp-manage__notice">
@@ -79,7 +80,6 @@ $uploadLimit = $canContribute ? $maxImages : 1;
     <?php if ($hasEditableImages): ?>
         <?php $bulkTagsFormUrl = $space->createUrl('/gallery_plus/gallery/bulk-image-tags-form', [
             'id' => $gallery->id,
-            'mode' => 'manage',
         ]); ?>
     <?php endif; ?>
 
@@ -87,7 +87,6 @@ $uploadLimit = $canContribute ? $maxImages : 1;
         'action' => $space->createUrl('/gallery_plus/gallery/update-photos', ['id' => $gallery->id]),
         'options' => [
             'enctype' => 'multipart/form-data',
-            'data-gallery-submit-once' => '1',
             'data-gp-manage-photos-form' => '1',
             'data-gp-gallery-fullscreen-form' => '1',
         ],
@@ -96,21 +95,6 @@ $uploadLimit = $canContribute ? $maxImages : 1;
     <?= $navigation->hiddenInputs() ?>
 
     <div class="gp-manage__topbar">
-        <div class="form-group gp-manage__save">
-            <?= Html::submitButton(
-                Yii::t('GalleryPlusModule.base', 'Appliquer les changements'),
-                [
-                    'class' => 'btn btn-primary btn-sm',
-                    'disabled' => true,
-                    'data-loading-label' => Yii::t('GalleryPlusModule.base', 'Application…'),
-                ],
-            ) ?>
-
-            <span class="gp-manage__unsaved" data-gp-manage-unsaved hidden>
-                <?= Yii::t('GalleryPlusModule.base', 'Modifications non enregistrées') ?>
-            </span>
-        </div>
-
         <?php if ($hasEditableImages): ?>
             <?= $this->render('_selection-controls', [
                 'selectedOne' => Yii::t('GalleryPlusModule.base', '1 image sélectionnée'),
@@ -125,8 +109,6 @@ $uploadLimit = $canContribute ? $maxImages : 1;
             ]) ?>
         <?php endif; ?>
     </div>
-
-    <?= Html::hiddenInput('Gallery[draftState]', '', ['data-gp-manage-draft' => '1']) ?>
 
     <?= ImageDropZone::widget([
         'name' => 'Gallery[imageUploads][]',

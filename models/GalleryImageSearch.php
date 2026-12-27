@@ -5,6 +5,7 @@ namespace humhub\modules\gallery_plus\models;
 use humhub\modules\comment\models\Comment;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
+use humhub\modules\gallery_plus\components\GalleryFilterRegistry;
 use humhub\modules\gallery_plus\components\ImageFormat;
 use humhub\modules\post\models\Post;
 use humhub\modules\space\models\Space;
@@ -30,8 +31,14 @@ class GalleryImageSearch extends Model
     /** @var array<int, string> Selected formats */
     public $formats = [];
 
-    /** @var array<int, int|string> Selected depositing member IDs */
+    /** @var array<int, int|string> Selected depositing member IDs (Photos de) */
     public $memberIds = [];
+
+    /** @var array<int, int|string> Selected gallery owner IDs (Galeries de) */
+    public $galleryOwnerIds = [];
+
+    /** @var array<int, int|string> Selected visibility statuses */
+    public $statuses = [];
 
     /** @var array<int, int|string> Selected genre tag IDs */
     public $genreTagIds = [];
@@ -57,6 +64,9 @@ class GalleryImageSearch extends Model
     /** @var string none|author|gallery|project */
     public $group = 'none';
 
+    /** @var array<string, mixed> Optional filters contributed by other modules */
+    public $filters = [];
+
     public function rules()
     {
         return [
@@ -64,6 +74,8 @@ class GalleryImageSearch extends Model
             [['dateFrom', 'dateTo'], 'safe'],
             [['hasLikes', 'hasComments'], 'boolean'],
             [['memberIds'], 'safe'],
+            [['galleryOwnerIds'], 'safe'],
+            [['statuses'], 'safe'],
             [['genreTagIds'], 'safe'],
             [['keywordTagIds'], 'safe'],
             [['projectIds'], 'safe'],
@@ -74,26 +86,28 @@ class GalleryImageSearch extends Model
             [['photoType'], 'in', 'range' => ['all', 'photo', 'board']],
             [['sort'], 'in', 'range' => ['created_desc', 'created_asc', 'title_asc', 'title_desc', 'sort_order']],
             [['group'], 'in', 'range' => ['none', 'author', 'gallery', 'project']],
+            [['filters'], 'safe'],
         ];
     }
 
     public function hasFilters(): bool
     {
-        $feedOnly = $this->source === 'feed';
-
         return ($this->keyword !== null && trim($this->keyword) !== '')
             || ($this->dateFrom !== null && $this->dateFrom !== '')
             || ($this->dateTo !== null && $this->dateTo !== '')
             || $this->hasLikes
             || $this->hasComments
             || $this->source !== 'all'
-            || (!$feedOnly && $this->photoType !== 'all')
+            || $this->photoType !== 'all'
             || $this->colorMode !== 'all'
             || !empty($this->normalizedFormats())
             || !empty($this->normalizedMemberIds())
-            || (!$feedOnly && !empty($this->normalizedGenreTagIds()))
-            || (!$feedOnly && !empty($this->normalizedKeywordTagIds()))
-            || (!$feedOnly && !empty($this->normalizedProjectIds()));
+            || !empty($this->normalizedGalleryOwnerIds())
+            || !empty($this->normalizedStatuses())
+            || !empty($this->normalizedGenreTagIds())
+            || !empty($this->normalizedKeywordTagIds())
+            || !empty($this->normalizedProjectIds())
+            || GalleryFilterRegistry::hasActive('image', (array)$this->filters);
     }
 
     public function buildQuery(Gallery $gallery, bool $applyMemberFilter = true)
@@ -164,7 +178,7 @@ class GalleryImageSearch extends Model
     public function fetchAllPhotosPage(Space $space, array $galleryIds, int $offset, int $limit): array
     {
         $queries = [];
-        $boardsOnly = $this->photoType === 'board' && $this->source !== 'feed';
+        $boardsOnly = $this->photoType === 'board';
 
         if ($this->source !== 'feed') {
             $galleryRows = $this->buildGalleryPhotoRowsQuery($galleryIds);
@@ -173,7 +187,8 @@ class GalleryImageSearch extends Model
             }
         }
 
-        if ($this->source !== 'gallery' && !$boardsOnly) {
+        if ($this->source !== 'gallery' && !$boardsOnly
+            && !GalleryFilterRegistry::shouldExcludeNonGalleryPhotos((array)$this->filters)) {
             $streamRows = $this->buildStreamPhotoRowsQuery($space);
             if ($streamRows !== null) {
                 $queries[] = $streamRows;
@@ -260,13 +275,13 @@ class GalleryImageSearch extends Model
 
     private function buildStreamPhotoRowsQuery(Space $space): ?Query
     {
-        // Stream photos have no gallery tags. Color and format are resolved
-        // from the file index. In feed-only mode gallery-only filters do not
-        // apply at all.
-        if ($this->source !== 'feed'
-            && (!empty($this->normalizedGenreTagIds())
-                || !empty($this->normalizedKeywordTagIds())
-                || !empty($this->normalizedProjectIds()))) {
+        // Stream photos have no gallery tags or gallery metadata. These
+        // gallery-only filters therefore exclude non-gallery photos.
+        if (!empty($this->normalizedGenreTagIds())
+            || !empty($this->normalizedKeywordTagIds())
+            || !empty($this->normalizedProjectIds())
+            || !empty($this->normalizedStatuses())
+            || !empty($this->normalizedGalleryOwnerIds())) {
             return null;
         }
 
@@ -362,10 +377,11 @@ class GalleryImageSearch extends Model
      */
     private function buildCommentPhotoRowsQuery(Space $space, array $galleryIds): ?Query
     {
-        if ($this->source !== 'feed'
-            && (!empty($this->normalizedGenreTagIds())
-                || !empty($this->normalizedKeywordTagIds())
-                || !empty($this->normalizedProjectIds()))) {
+        if (!empty($this->normalizedGenreTagIds())
+            || !empty($this->normalizedKeywordTagIds())
+            || !empty($this->normalizedProjectIds())
+            || !empty($this->normalizedStatuses())
+            || !empty($this->normalizedGalleryOwnerIds())) {
             return null;
         }
 
@@ -622,6 +638,42 @@ class GalleryImageSearch extends Model
                 ['like', 'gallery_plus_image.title', $keyword],
                 ['like', 'gallery_plus_image.description', $keyword],
                 ['exists', $this->tagKeywordExistsQuery($keyword)],
+                [
+                    'exists',
+                    (new Query())
+                        ->select('gg.id')
+                        ->from(['gg' => Gallery::tableName()])
+                        ->where('gg.id = gallery_plus_image.gallery_id')
+                        ->andWhere([
+                            'or',
+                            ['like', 'gg.title', $keyword],
+                            ['like', 'gg.description', $keyword],
+                        ]),
+                ],
+            ]);
+        }
+
+        $statuses = $this->normalizedStatuses();
+        if (!empty($statuses)) {
+            $query->andWhere([
+                'exists',
+                (new Query())
+                    ->select('gstat.id')
+                    ->from(['gstat' => Gallery::tableName()])
+                    ->where('gstat.id = gallery_plus_image.gallery_id')
+                    ->andWhere(['gstat.visibility' => $statuses]),
+            ]);
+        }
+
+        $galleryOwnerIds = $this->normalizedGalleryOwnerIds();
+        if (!empty($galleryOwnerIds)) {
+            $query->andWhere([
+                'exists',
+                (new Query())
+                    ->select('gown.id')
+                    ->from(['gown' => Gallery::tableName()])
+                    ->where('gown.id = gallery_plus_image.gallery_id')
+                    ->andWhere(['gown.created_by' => $galleryOwnerIds]),
             ]);
         }
 
@@ -684,6 +736,8 @@ class GalleryImageSearch extends Model
             }
         }
 
+        GalleryFilterRegistry::apply('image', (array)$this->filters, $query, $this);
+
         return $query;
     }
 
@@ -698,6 +752,45 @@ class GalleryImageSearch extends Model
         });
 
         return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedGalleryOwnerIds(): array
+    {
+        $currentUser = Yii::$app->user->identity;
+        $values = $this->galleryOwnerIds;
+        $values = is_array($values) ? $values : ($values !== null && $values !== '' ? [$values] : []);
+        $ids = [];
+
+        foreach ($values as $value) {
+            if (in_array((string)$value, ['me', 'mine', 'mes'], true)) {
+                if ($currentUser !== null) {
+                    $ids[] = (int)$currentUser->id;
+                }
+                continue;
+            }
+
+            $id = (int)$value;
+
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @return int[]
+     */
+    public function normalizedStatuses(): array
+    {
+        $allowed = array_map('intval', array_keys(Gallery::getVisibilityOptions()));
+        $statuses = array_map('intval', (array)$this->statuses);
+
+        return array_values(array_intersect($statuses, $allowed));
     }
 
     /**

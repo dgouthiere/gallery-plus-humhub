@@ -27,6 +27,9 @@ use yii\db\Query;
  * @property int $is_black_white
  * @property string|null $format
  * @property int $is_board_export
+ * @property int $is_vitrine
+ * @property string|null $vitrine_tagged_at
+ * @property int|null $vitrine_tagged_by
  * @property string|null $created_at
  * @property int|null $created_by
  * @property-read Gallery $gallery
@@ -53,8 +56,9 @@ class GalleryImage extends ContentActiveRecord
     {
         return [
             [['gallery_id'], 'required'],
-            [['gallery_id', 'file_id', 'width', 'height', 'sort_order', 'stream_batch_size', 'created_by'], 'integer'],
-            [['is_black_white', 'is_board_export'], 'boolean'],
+            [['gallery_id', 'file_id', 'width', 'height', 'sort_order', 'stream_batch_size', 'created_by', 'vitrine_tagged_by'], 'integer'],
+            [['is_black_white', 'is_board_export', 'is_vitrine'], 'boolean'],
+            [['vitrine_tagged_at'], 'safe'],
             [['title'], 'string', 'max' => 255],
             [['title'], 'trim'],
             [['description'], 'string'],
@@ -254,6 +258,12 @@ class GalleryImage extends ContentActiveRecord
     public function getInfoBadgesHtml(): string
     {
         $html = '<div class="gp-grid__meta-extra" data-gp-image-extra="' . (int)$this->id . '">';
+
+        if ((int)$this->is_vitrine === 1 && $this->canEditImage()) {
+            $html .= '<span class="gp-grid__tag gp-grid__tag--vitrine">'
+                . Yii::t('GalleryPlusModule.base', 'Photo Vitrine')
+                . '</span>';
+        }
 
         if ($this->is_black_white) {
             $html .= '<span class="gp-grid__tag gp-grid__tag--nb">'

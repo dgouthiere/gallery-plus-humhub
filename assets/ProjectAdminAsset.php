@@ -20,6 +20,7 @@ class ProjectAdminAsset extends AssetBundle
 
     public $depends = [
         JuiAsset::class,
+        GalleryConfirmAsset::class,
     ];
 
     public $jsOptions = [

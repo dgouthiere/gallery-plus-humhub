@@ -30,7 +30,7 @@ $targetOptions = Gallery::getPublicationVisibilityOptions();
         action="<?= Html::encode($updateUrl) ?>"
         class="gp-manage-publish-form"
         data-gp-publication-form="1"
-        data-gallery-submit-once="1"
+        data-gp-autosave-form="publication"
         data-gp-gallery-fullscreen-form="1"
     >
         <?= Html::hiddenInput($csrfParam, $csrf) ?>
@@ -143,19 +143,10 @@ $targetOptions = Gallery::getPublicationVisibilityOptions();
             </label>
         </fieldset>
 
-        <div class="d-flex flex-wrap align-items-center gap-3">
-            <button
-                type="submit"
-                class="btn btn-primary"
-                data-loading-label="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Enregistrement…')) ?>"
-                disabled
-            >
-                <?= Yii::t('GalleryPlusModule.base', 'Enregistrer') ?>
-            </button>
-
-            <span class="gp-manage__unsaved" data-gp-publication-unsaved hidden>
-                <?= Yii::t('GalleryPlusModule.base', 'Modifications non enregistrées') ?>
-            </span>
+        <div class="form-text">
+            <?= Yii::t('GalleryPlusModule.base', 'Les modifications sont enregistrées automatiquement.') ?>
         </div>
+
+        <div class="gp-autosave-error text-danger small mt-2" data-gp-autosave-error hidden></div>
     </form>
 </div>

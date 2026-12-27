@@ -84,7 +84,7 @@ class ImageRotation
      * @param resource|\GdImage $image
      * @return resource|\GdImage
      */
-    private static function applyExifOrientation($image, int $orientation)
+    public static function applyExifOrientation($image, int $orientation)
     {
         if ($orientation < 2 || $orientation > 8) {
             return $image;

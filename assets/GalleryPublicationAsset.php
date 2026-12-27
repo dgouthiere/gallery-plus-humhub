@@ -13,9 +13,7 @@ class GalleryPublicationAsset extends AssetBundle
         GalleryBaseAsset::class,
     ];
 
-    public $js = [
-        'js/gallery-publication.js',
-    ];
+    public $js = [];
 
     public $jsOptions = [
         'position' => View::POS_END,

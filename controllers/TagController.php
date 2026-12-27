@@ -4,6 +4,7 @@ namespace humhub\modules\gallery_plus\controllers;
 
 use humhub\modules\content\components\ContentContainerController;
 use humhub\modules\content\models\ContentTagRelation;
+use humhub\modules\gallery_plus\components\GalleryFilterCache;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
 use humhub\modules\gallery_plus\models\GalleryImageTagAddition;
 use humhub\modules\space\models\Space;
@@ -42,6 +43,7 @@ class TagController extends ContentContainerController
             $addModel->addition->description = (string)$addModel->description;
 
             if ($addModel->validate() && $addModel->save()) {
+                GalleryFilterCache::invalidateSpace($space);
                 $this->view->saved();
 
                 return $this->redirect($space->createUrl('/gallery_plus/tag', [
@@ -143,6 +145,8 @@ class TagController extends ContentContainerController
             $position++;
         }
 
+        GalleryFilterCache::invalidateSpace($space);
+
         return ['success' => true];
     }
 
@@ -158,6 +162,7 @@ class TagController extends ContentContainerController
             $model->addition->description = (string)$model->description;
 
             if ($model->validate() && $model->save()) {
+                GalleryFilterCache::invalidateSpace($space);
                 return ModalClose::widget([
                     'saved' => true,
                     'script' => 'window.location.reload();',
@@ -263,6 +268,7 @@ class TagController extends ContentContainerController
                     GalleryImageTagAddition::deleteAll(['tag_id' => $source->id]);
                     $source->delete();
                     $transaction->commit();
+                    GalleryFilterCache::invalidateSpace($space);
 
                     $message = Yii::t(
                         'GalleryPlusModule.base',
@@ -301,6 +307,7 @@ class TagController extends ContentContainerController
         $this->forcePostRequest();
         $space = $this->requireSpaceAdmin();
         $this->findTag((int)$id, $space)->delete();
+        GalleryFilterCache::invalidateSpace($space);
 
         if (Yii::$app->request->isAjax) {
             return $this->asJson([

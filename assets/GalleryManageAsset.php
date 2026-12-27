@@ -15,6 +15,7 @@ class GalleryManageAsset extends AssetBundle
 
     public $js = [
         'js/gallery-manage.js',
+        'js/gallery-autosave.js',
     ];
 
     public $jsOptions = [

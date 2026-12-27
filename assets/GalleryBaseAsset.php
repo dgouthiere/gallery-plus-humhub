@@ -11,6 +11,7 @@ class GalleryBaseAsset extends AssetBundle
 
     public $depends = [
         GalleryStyleAsset::class,
+        GalleryConfirmAsset::class,
     ];
 
     public $js = [

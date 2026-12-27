@@ -150,7 +150,12 @@ class GalleryNavigationContext
     private function currentQueryWithoutFullscreen(): array
     {
         $query = Yii::$app->request->get();
-        unset($query[self::PARAM_FULLSCREEN]);
+        unset(
+            $query[self::PARAM_FULLSCREEN],
+            $query['gpResetFilters'],
+            $query['_pjax'],
+            $query['_'],
+        );
 
         return $query;
     }

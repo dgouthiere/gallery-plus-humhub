@@ -21,6 +21,7 @@ class TagAdminAsset extends AssetBundle
 
     public $depends = [
         JuiAsset::class,
+        GalleryConfirmAsset::class,
     ];
 
     public $jsOptions = [

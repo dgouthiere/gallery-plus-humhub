@@ -3,6 +3,7 @@
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\GalleryFiltersAsset;
 use humhub\modules\gallery_plus\assets\GalleryViewAsset;
+use humhub\modules\gallery_plus\widgets\GalleryFilterPanel;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $space \humhub\modules\space\models\Space */
@@ -12,6 +13,7 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 /* @var $lastGroupValue int */
 /* @var $lastAuthorId int */
 /* @var $memberOptions array<int, string> */
+/* @var $galleryOwnerOptions array<int, string> */
 /* @var $genreTagOptions array<int, string> */
 /* @var $keywordTagOptions array<int, string> */
 /* @var $projectOptions array<int, string> */
@@ -54,23 +56,22 @@ $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
         <?php endif; ?>
     </div>
 
-    <?= $this->render('_image-filters', [
-        'space' => $space,
+    <?= GalleryFilterPanel::widget([
         'search' => $search,
-        'memberOptions' => $memberOptions,
-        'genreTagOptions' => $genreTagOptions,
-        'keywordTagOptions' => $keywordTagOptions,
-        'projectOptions' => $projectOptions,
-        'filtered' => $filtered,
+        'space' => $space,
+        'context' => 'all-photos',
         'actionUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),
         'resetUrl' => $space->createUrl('/gallery_plus/gallery/all-images'),
-        'galleryId' => null,
+        'filtered' => $filtered,
         'filterBodyId' => 'gallery-plus-all-images-filter-body',
-        'csrf' => $csrf,
-        'csrfParam' => $csrfParam,
         'headerExtra' => !empty($imageItems)
             ? $this->render('_selection-hint', ['hintClass' => 'gallery-plus-selection__hint--filters'])
             : '',
+        'memberOptions' => $memberOptions,
+        'galleryOwnerOptions' => $galleryOwnerOptions ?? [],
+        'projectOptions' => $projectOptions,
+        'genreTagOptions' => $genreTagOptions,
+        'keywordTagOptions' => $keywordTagOptions,
     ]) ?>
 
     <div class="gallery-plus-view__images">

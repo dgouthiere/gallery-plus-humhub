@@ -75,23 +75,12 @@ class GalleryImageItems
             }
 
             $canEditImage = $image->canEditImage(null, $gallery);
-            $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', [
-                'id' => $image->id,
-                'mode' => 'manage',
-            ]);
             $exifUrl = self::exifUrl($space, $image);
             $menu = [];
 
-            if ($canEditImage) {
-                $menu[] = [
-                    'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
-                    'icon' => 'fa-pencil',
-                    'url' => $tagsUrl,
-                    'attributes' => [
-                        'data-action-click' => 'ui.modal.load',
-                        'data-action-url' => $tagsUrl,
-                    ],
-                ];
+            $editOption = self::editImageMenuOption($space, $image, $gallery);
+            if ($editOption !== null) {
+                $menu[] = $editOption;
             }
 
             $menu[] = self::exifMenuOption($exifUrl);
@@ -130,6 +119,32 @@ class GalleryImageItems
         }
 
         return $items;
+    }
+
+    /**
+     * Extra actions available on every photo of the management drop zone.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function manageActionMenu(Gallery $gallery): array
+    {
+        if (!$gallery->canOperate()) {
+            return [];
+        }
+
+        return [
+            [
+                'label' => Yii::t('GalleryPlusModule.base', 'Définir comme couverture'),
+                'icon' => 'gp-cover-icon',
+                'action' => 'cover',
+            ],
+            [
+                'label' => Yii::t('GalleryPlusModule.base', 'Retirer'),
+                'icon' => 'fa-trash',
+                'action' => 'remove',
+                'danger' => true,
+            ],
+        ];
     }
 
     /**
@@ -450,6 +465,36 @@ class GalleryImageItems
     }
 
     /**
+     * Shared "Edit image" menu entry used by gallery view, all photos and the
+     * gallery management screen. Visibility follows the exact same permission
+     * check as the edit endpoint itself.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function editImageMenuOption(Space $space, GalleryImage $image, ?Gallery $gallery = null): ?array
+    {
+        $gallery = $gallery ?? $image->gallery;
+
+        if ($gallery === null || !$image->canEditImage(null, $gallery)) {
+            return null;
+        }
+
+        $tagsUrl = $space->createUrl('/gallery_plus/gallery/image-tags', [
+            'id' => $image->id,
+        ]);
+
+        return [
+            'label' => Yii::t('GalleryPlusModule.base', 'Modifier l’image'),
+            'icon' => 'fa-pencil',
+            'url' => $tagsUrl,
+            'attributes' => [
+                'data-action-click' => 'ui.modal.load',
+                'data-action-url' => $tagsUrl,
+            ],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function exifMenuOption(string $exifUrl): array
@@ -519,6 +564,11 @@ class GalleryImageItems
                     'return' => 'photos',
                 ]),
             ];
+        }
+
+        $editOption = self::editImageMenuOption($space, $image, $gallery);
+        if ($editOption !== null) {
+            $menu[] = $editOption;
         }
 
         $exifUrl = self::exifUrl($space, $image);
