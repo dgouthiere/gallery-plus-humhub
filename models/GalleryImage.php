@@ -7,7 +7,6 @@ use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
 use humhub\modules\gallery_plus\components\ImageVariant;
-use humhub\modules\gallery_plus\permissions\ManageAllGalleries;
 use humhub\modules\gallery_plus\widgets\GalleryImageWallEntry;
 use humhub\modules\user\helpers\UserHelper;
 use humhub\modules\user\models\User;
