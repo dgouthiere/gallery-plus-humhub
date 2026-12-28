@@ -1,7 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
-use humhub\modules\gallery_plus\assets\GalleryFiltersAsset;
+use humhub\modules\gallery_plus\assets\GalleryListAsset;
 use humhub\modules\gallery_plus\widgets\GalleryFilterPanel;
 use humhub\modules\gallery_plus\widgets\GalleryGrid;
 
@@ -18,7 +18,7 @@ use humhub\modules\gallery_plus\widgets\GalleryGrid;
 /* @var $keywordTagOptions array<int, string> */
 /* @var $projectOptions array<int, string> */
 
-GalleryFiltersAsset::register($this);
+GalleryListAsset::register($this);
 
 $lastGroupValue = isset($lastGroupValue) ? (int)$lastGroupValue : 0;
 $gridHtml = isset($gridHtml) ? (string)$gridHtml : null;

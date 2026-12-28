@@ -14,6 +14,11 @@ class GalleryGridAsset extends AssetBundle
         SortableAsset::class,
     ];
 
+    public $css = [
+        'css/gallery-layout.css',
+        'css/gallery-grid.css',
+    ];
+
     public $js = [
         'js/image-grid.js',
     ];

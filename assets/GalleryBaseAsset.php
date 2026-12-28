@@ -14,6 +14,12 @@ class GalleryBaseAsset extends AssetBundle
         GalleryConfirmAsset::class,
     ];
 
+    public $css = [
+        'css/gallery-forms.css',
+        'css/gallery-confirm-image.css',
+        'css/gallery-manage.css',
+    ];
+
     public $js = [
         'js/gallery-core.js',
     ];

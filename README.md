@@ -20,6 +20,7 @@ Module HumHub 1.19 de galeries d’images pour espaces, avec intégration Vitrin
 - `models/` : galeries, images, contributeurs, projets, tags, formats, recherche, réglages d’espace.
 - `widgets/` : grilles, wall entries, dropzone, filtres, panneau de filtres, entrées d’images.
 - `resources/js/` : scripts ciblés par écran (`gallery-core`, `gallery-autosave`, `gallery-filters`, `gallery-manage`, `image-grid`, `image-dropzone`, `image-viewer`, `gallery-fullscreen`, `board-editor`, `board-overlay`, `sortable`, `gallery-confirm`, etc.).
+- `resources/css/` : feuilles découpées par usage (`gallery-layout`, `list`, `grid`, `dropzone`, `forms`, `view`, `viewer`, `confirm-image`, `manage`, `fullscreen`, `board`, `wall`, `tag-admin`).
 - `assets/` : bundles Yii2 par usage ; chargement ciblé et compatible Pjax.
 - `migrations/` : schéma galeries/images/tags/projets/formats/publication/Vitrine.
 

@@ -13,6 +13,10 @@ class DropZoneAsset extends AssetBundle
         GalleryViewAsset::class,
     ];
 
+    public $css = [
+        'css/gallery-dropzone.css',
+    ];
+
     public $js = [
         'js/image-dropzone.js',
     ];

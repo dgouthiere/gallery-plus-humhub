@@ -14,6 +14,7 @@ class GalleryViewAsset extends AssetBundle
     ];
 
     public $css = [
+        'css/gallery-view.css',
         'css/gallery-viewer.css',
     ];
 

@@ -1,0 +1,127 @@
+/* -------------------------------------------------------------------------
+ * Forms and submit feedback
+ * ---------------------------------------------------------------------- */
+
+.gallery-plus-form {
+    max-width: none;
+    background: #fff;
+    padding: 20px;
+}
+
+.gallery-plus-form__top {
+    margin-bottom: 16px;
+}
+
+.gallery-plus-compact-field {
+    height: 34px;
+    min-height: 34px;
+    padding: 4px 8px;
+}
+
+.gp-gallery-title-field {
+    max-width: 600px;
+}
+
+.gp-gallery-author-field {
+    max-width: 280px;
+}
+
+.gp-gallery-project-field {
+    max-width: 280px;
+}
+
+.gallery-plus-compact-field ~ .select2-container .select2-selection--single {
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+}
+
+.gallery-plus-compact-field ~ .select2-container .select2-selection--single .select2-selection__rendered {
+    height: 32px;
+    padding: 0 8px;
+    line-height: 32px;
+}
+
+.gallery-plus-compact-field ~ .select2-container .select2-selection--single .select2-selection__arrow {
+    top: 0;
+    height: 32px;
+}
+
+.gallery-plus-help-small {
+    font-size: 10px;
+    line-height: 1.25;
+}
+
+.gp-exif-table {
+    margin-bottom: 12px;
+    font-size: 12px;
+}
+
+.gp-exif-table th {
+    width: 42%;
+    color: #6c757d;
+    font-weight: 500;
+    vertical-align: top;
+}
+
+.gp-exif-table td {
+    color: #212529;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+}
+
+.gp-exif-table .gp-exif-group th {
+    padding-top: 10px;
+    border-bottom: 1px solid var(--hh-background3, #e4e4e4);
+    color: #212529;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.gallery-plus-visibility-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.gallery-plus-visibility-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--hh-text-color-default, #4b4b4b);
+    font-size: 12px;
+    line-height: 1.3;
+    cursor: pointer;
+}
+
+.gallery-plus-visibility-option input {
+    margin: 0;
+    accent-color: var(--bs-primary, #435f6f);
+}
+
+.gallery-plus-submit-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.62);
+}
+
+.gallery-plus-submit-overlay__box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #dee2e6;
+    background: #fff;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+    color: #495057;
+    font-weight: 600;
+}
+

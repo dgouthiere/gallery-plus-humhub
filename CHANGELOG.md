@@ -4,6 +4,10 @@ Toutes les évolutions notables du module GalleryPlus sont consignées dans ce f
 
 ## [Non publié]
 
+### Organisation des CSS
+- Découpage de `resources/css/gallery.css` (2 759 lignes) en 9 feuilles par usage : `gallery-layout`, `gallery-list`, `gallery-grid`, `gallery-dropzone`, `gallery-forms`, `gallery-view`, `gallery-confirm-image`, `gallery-manage`, `gallery-fullscreen` (concaténation exacte, aucune règle modifiée).
+- Répartition dans les bundles : `GalleryStyleAsset` = en-tête seul ; `GalleryBaseAsset` = formulaires/confirmation/image + gestion ; `GalleryGridAsset` = layout + grille ; `GalleryListAsset` (nouveau) = liste des galeries ; `DropZoneAsset`, `GalleryViewAsset`, `GalleryFullscreenAsset` pour leurs usages respectifs.
+
 ### Performances front
 - `GalleryViewAsset` ne dépend plus de `GalleryManageAsset` : les scripts `gallery-manage.js` / `gallery-autosave.js` ne sont chargés sur la vue galerie que pour les utilisateurs pouvant gérer ou contribuer, et sur « Toutes les photos » que pour les utilisateurs connectés (les invités n’ont pas la modale d’édition).
 - Ajout de `decoding="async"` sur les images de la grille, des entrées de flux, de l’en-tête de galerie, du board et de la modale d’édition ; `loading="lazy"` ajouté sur les vignettes du board.

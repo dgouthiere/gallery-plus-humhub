@@ -1,0 +1,184 @@
+/* -------------------------------------------------------------------------
+ * Image drop zone
+ * ---------------------------------------------------------------------- */
+
+.gp-dropzone {
+    position: relative;
+}
+
+.gp-dropzone__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.gp-dropzone__zone {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    min-height: 180px;
+    padding: 16px;
+    border: 1px solid var(--bs-border-color, #ced4da);
+    border-radius: var(--bs-border-radius, 6px);
+    background: #fafafa;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.gp-dropzone__zone:hover,
+.gp-dropzone__zone:focus,
+.gp-dropzone__zone.is-dragover {
+    border-color: #8a8a8a;
+    background: #f1f1f1;
+    outline: none;
+}
+
+.gp-dropzone__zone.has-items {
+    justify-content: flex-start;
+    background: #fafafa;
+}
+
+.gp-dropzone__placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: #6c757d;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.gp-dropzone__placeholder[hidden],
+.gp-dropzone__zone:not(.has-items) .gp-grid {
+    display: none;
+}
+
+.gp-dropzone__zone .gp-grid__item {
+    cursor: pointer;
+}
+
+.gp-dropzone__zone .gp-grid__item--draggable {
+    cursor: grab;
+}
+
+.gp-dropzone__add {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: var(--gp-card-h);
+    height: var(--gp-card-h);
+    padding: 0;
+    border: 1px solid var(--bs-border-color, #ced4da);
+    border-radius: var(--bs-border-radius, 6px);
+    background: #fff;
+    color: #6c757d;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.gp-dropzone__add:hover,
+.gp-dropzone__add:focus {
+    border-color: #8a8a8a;
+    background: #f1f1f1;
+    outline: none;
+}
+
+.gp-dropzone__add .fa {
+    font-size: 1.4rem;
+}
+
+.gp-dropzone__add-hint {
+    color: #8a8a8a;
+    font-size: 0.75rem;
+    line-height: 1.2;
+}
+
+.gp-dropzone__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+    color: #6c757d;
+    font-size: 0.85rem;
+}
+
+.gp-dropzone__footer-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.gp-dropzone__meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.gp-dropzone__count {
+    flex: 0 0 auto;
+}
+
+.gp-dropzone__error {
+    min-width: 0;
+    margin: 0;
+    color: #dc3545;
+    font-size: 0.85rem;
+    line-height: 1.3;
+}
+
+.gp-dropzone__error-title {
+    margin-bottom: 2px;
+    font-weight: 600;
+}
+
+.gp-dropzone__error div + div {
+    margin-top: 1px;
+}
+
+.gp-duplicate-list {
+    max-height: 240px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.gp-duplicate-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 3px 0;
+}
+
+.gp-duplicate-thumb {
+    display: block;
+    flex: 0 0 auto;
+    width: auto;
+    height: auto;
+    max-width: 80px;
+    max-height: 40px;
+    border-radius: 4px;
+    background: var(--hh-background3, #e4e4e4);
+    object-fit: contain;
+}
+
+.gp-duplicate-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+

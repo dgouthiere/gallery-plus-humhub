@@ -5,8 +5,8 @@ namespace humhub\modules\gallery_plus\assets;
 use humhub\components\assets\AssetBundle;
 
 /**
- * Shared gallery styles, also used by stream wall entries without loading the
- * interactive gallery scripts.
+ * Shared gallery heading styles only, without pulling every gallery screen
+ * stylesheet or interactive scripts.
  */
 class GalleryStyleAsset extends AssetBundle
 {
@@ -14,7 +14,6 @@ class GalleryStyleAsset extends AssetBundle
 
     public $css = [
         'css/gallery-heading.css',
-        'css/gallery.css',
     ];
 
     public $js = [];

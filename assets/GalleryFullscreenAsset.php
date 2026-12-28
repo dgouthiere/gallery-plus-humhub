@@ -13,6 +13,10 @@ class GalleryFullscreenAsset extends AssetBundle
         GalleryBaseAsset::class,
     ];
 
+    public $css = [
+        'css/gallery-fullscreen.css',
+    ];
+
     public $js = [
         'js/gallery-fullscreen.js',
     ];
