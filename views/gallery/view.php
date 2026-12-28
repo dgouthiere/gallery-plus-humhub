@@ -5,6 +5,7 @@ use humhub\modules\comment\widgets\CommentLink;
 use humhub\modules\content\widgets\ContentObjectLinks;
 use humhub\modules\gallery_plus\assets\GalleryFiltersAsset;
 use humhub\modules\gallery_plus\assets\GalleryFullscreenAsset;
+use humhub\modules\gallery_plus\assets\GalleryManageAsset;
 use humhub\modules\gallery_plus\assets\GalleryViewAsset;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\GalleryImage;
@@ -35,6 +36,11 @@ GalleryFullscreenAsset::register($this);
 $canManageContent = $gallery->canManageContent();
 $canOperate = $gallery->canOperate();
 $canContribute = $gallery->canContribute();
+
+if ($canManageContent || $canOperate || $canContribute) {
+    GalleryManageAsset::register($this);
+}
+
 $manageLabel = ($canManageContent || $canOperate)
     ? Yii::t('GalleryPlusModule.base', 'Modifier la galerie et/ou ses images')
     : ($canContribute ? Yii::t('GalleryPlusModule.base', 'Contribuer') : null);

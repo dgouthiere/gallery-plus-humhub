@@ -25,7 +25,7 @@ $thumbnailUrl = $image->getThumbUrl(ImageVariant::WIDTH_THUMB);
 $title = '<span>' . Html::encode(Yii::t('GalleryPlusModule.base', 'Modifier l’image')) . '</span>';
 
 if ($thumbnailUrl !== '') {
-    $title .= '<img class="gp-image-edit-thumb" src="' . Html::encode($thumbnailUrl) . '" alt="">';
+    $title .= '<img class="gp-image-edit-thumb" src="' . Html::encode($thumbnailUrl) . '" alt="" decoding="async">';
 }
 
 $formOptions = [
@@ -55,6 +55,7 @@ $form = Modal::beginFormDialog([
             <img
                 src="<?= Html::encode($rotationPreviewUrl) ?>"
                 alt=""
+                decoding="async"
                 data-gp-rotation-preview
             >
         </div>

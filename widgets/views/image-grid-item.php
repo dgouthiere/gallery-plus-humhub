@@ -103,7 +103,7 @@ $imageTitle = $viewer && $hasImage
                     src="<?= Html::encode((string)$item['imageUrl']) ?>"
                     alt="<?= Html::encode($alt) ?>"
                     <?= $imageTitle !== '' ? 'title="' . Html::encode($imageTitle) . '"' : '' ?>
-                    <?= $item['template'] ? 'draggable="false"' : 'loading="lazy" draggable="false"' ?>
+                    <?= $item['template'] ? 'draggable="false"' : 'loading="lazy" decoding="async" draggable="false"' ?>
                 >
             </a>
         <?php else: ?>
@@ -113,7 +113,7 @@ $imageTitle = $viewer && $hasImage
                     src="<?= Html::encode((string)$item['imageUrl']) ?>"
                     alt="<?= Html::encode($alt) ?>"
                     <?= $imageTitle !== '' ? 'title="' . Html::encode($imageTitle) . '"' : '' ?>
-                    <?= $item['template'] ? 'draggable="false"' : 'loading="lazy" draggable="false"' ?>
+                    <?= $item['template'] ? 'draggable="false"' : 'loading="lazy" decoding="async" draggable="false"' ?>
                 >
             </span>
         <?php endif; ?>

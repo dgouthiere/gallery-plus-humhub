@@ -189,7 +189,7 @@ $formatPresets = [
                         data-gp-board-image-id="<?= (int)$image['id'] ?>"
                         title="<?= Html::encode($image['title']) ?>"
                     >
-                        <img src="<?= Html::encode($image['thumb']) ?>" alt="">
+                        <img src="<?= Html::encode($image['thumb']) ?>" alt="" loading="lazy" decoding="async">
                         <span><?= Html::encode($image['title']) ?></span>
                     </button>
                 <?php endforeach; ?>

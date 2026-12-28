@@ -4,6 +4,10 @@ Toutes les évolutions notables du module GalleryPlus sont consignées dans ce f
 
 ## [Non publié]
 
+### Performances front
+- `GalleryViewAsset` ne dépend plus de `GalleryManageAsset` : les scripts `gallery-manage.js` / `gallery-autosave.js` ne sont chargés sur la vue galerie que pour les utilisateurs pouvant gérer ou contribuer, et sur « Toutes les photos » que pour les utilisateurs connectés (les invités n’ont pas la modale d’édition).
+- Ajout de `decoding="async"` sur les images de la grille, des entrées de flux, de l’en-tête de galerie, du board et de la modale d’édition ; `loading="lazy"` ajouté sur les vignettes du board.
+
 ### Qualité — Lot 2 (tests automatisés)
 - Ajout d’un harnais PHPUnit exécutable dans l’environnement HumHub (`tests/`).
 - Lot T1 : tests unitaires sans base — filtres extensibles (`GalleryFilterRegistry`), état de filtres (`GalleryFilterState`), formats d’image (`ImageFormat`), largeurs/variantes (`ImageVariant`), détection noir & blanc, rotation d’image, contexte de navigation.

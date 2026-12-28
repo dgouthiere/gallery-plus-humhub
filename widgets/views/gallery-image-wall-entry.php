@@ -27,6 +27,7 @@ $moreLabel = $extraImages > 1
                 src="<?= Html::encode($cover->getThumbUrl(ImageVariant::WIDTH_THUMB)) ?>"
                 alt=""
                 loading="lazy"
+                decoding="async"
             >
         <?php endif; ?>
 
@@ -50,6 +51,7 @@ $moreLabel = $extraImages > 1
             src="<?= Html::encode($image->getThumbUrl(ImageVariant::WIDTH_WALL)) ?>"
             alt="<?= Html::encode($alt) ?>"
             loading="lazy"
+            decoding="async"
         >
     </a>
 

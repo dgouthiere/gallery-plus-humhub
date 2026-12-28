@@ -30,6 +30,7 @@ $url = $gallery->getUrl();
                 src="<?= Html::encode($cover->getThumbUrl(ImageVariant::WIDTH_WALL)) ?>"
                 alt="<?= Html::encode($gallery->title) ?>"
                 loading="lazy"
+                decoding="async"
             >
         </a>
     <?php endif; ?>

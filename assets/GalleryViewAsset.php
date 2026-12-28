@@ -11,7 +11,6 @@ class GalleryViewAsset extends AssetBundle
 
     public $depends = [
         GalleryGridAsset::class,
-        GalleryManageAsset::class,
     ];
 
     public $css = [

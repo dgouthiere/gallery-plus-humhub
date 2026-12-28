@@ -39,6 +39,7 @@ $authorName = $creator !== null ? trim((string)$creator->displayName) : '';
                 <img
                     src="<?= Html::encode($cover->getThumbUrl(ImageVariant::WIDTH_STRIP, $gallery)) ?>"
                     alt="<?= Html::encode($gallery->title) ?>"
+                    decoding="async"
                 >
             </span>
         <?php endif; ?>

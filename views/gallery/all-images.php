@@ -2,6 +2,7 @@
 
 use humhub\helpers\Html;
 use humhub\modules\gallery_plus\assets\GalleryFiltersAsset;
+use humhub\modules\gallery_plus\assets\GalleryManageAsset;
 use humhub\modules\gallery_plus\assets\GalleryViewAsset;
 use humhub\modules\gallery_plus\widgets\GalleryFilterPanel;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
@@ -25,6 +26,10 @@ use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 GalleryFiltersAsset::register($this);
 GalleryViewAsset::register($this);
+
+if (!Yii::$app->user->isGuest) {
+    GalleryManageAsset::register($this);
+}
 
 $listUrl = $space->createUrl('/gallery_plus/gallery/all-images-page');
 $lastGroupValue = $lastGroupValue ?? $lastAuthorId ?? 0;
