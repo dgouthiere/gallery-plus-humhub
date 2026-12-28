@@ -8,7 +8,7 @@ Les tests PHPUnit s’exécutent dans l’environnement HumHub (le dossier `prot
 docker exec humhub-dev-app-1 sh -c 'cd /var/www/html/protected/modules/gallery_plus && /var/www/html/protected/vendor/bin/phpunit -c tests/phpunit.unit.xml'
 ```
 
-Couverts : `GalleryFilterRegistry`, `GalleryFilterState`, `ImageFormat`, `ImageVariant`, `ImageBlackWhiteDetector`, `ImageRotation`, `GalleryNavigationContext`, découpage des assets JS et CSS par usage (`AssetSplitTest`).
+Couverts : `GalleryFilterRegistry`, `GalleryFilterState`, `ImageFormat`, `ImageVariant`, `ImageBlackWhiteDetector`, `ImageRotation`, `GalleryNavigationContext`, découpage des assets JS et CSS par usage (`AssetSplitTest`) et tri alphabétique des membres dans les filtres (`GalleryMemberSortTest`).
 
 ## Tests d’intégration (base dédiée `humhub_test`)
 

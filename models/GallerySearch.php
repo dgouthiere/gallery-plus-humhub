@@ -610,7 +610,76 @@ class GallerySearch extends Model
             $options[(int)$user->id] = $user->displayName;
         }
 
-        return $options;
+        return self::sortMemberOptions($options);
+    }
+
+    /**
+     * Sort member filter options alphabetically by displayed name while keeping
+     * the member ID keys intact.
+     *
+     * @param array<int|string, string> $options
+     * @return array<int|string, string>
+     */
+    public static function sortMemberOptions(array $options): array
+    {
+        if (count($options) < 2) {
+            return $options;
+        }
+
+        $collator = null;
+
+        if (class_exists(\Collator::class)) {
+            try {
+                $collator = new \Collator('fr_FR');
+            } catch (\Throwable $e) {
+                $collator = null;
+            }
+        }
+
+        $keys = array_keys($options);
+        usort($keys, static function ($keyA, $keyB) use ($options, $collator): int {
+            $labelA = (string)$options[$keyA];
+            $labelB = (string)$options[$keyB];
+
+            if ($collator !== null) {
+                $comparison = $collator->compare($labelA, $labelB);
+            } else {
+                $comparison = strnatcasecmp(self::foldForSort($labelA), self::foldForSort($labelB));
+            }
+
+            if ($comparison !== 0) {
+                return $comparison;
+            }
+
+            if (is_numeric($keyA) && is_numeric($keyB)) {
+                return (int)$keyA <=> (int)$keyB;
+            }
+
+            return strcmp((string)$keyA, (string)$keyB);
+        });
+
+        $sorted = [];
+
+        foreach ($keys as $key) {
+            $sorted[$key] = $options[$key];
+        }
+
+        return $sorted;
+    }
+
+    private static function foldForSort(string $value): string
+    {
+        $value = mb_strtolower($value, 'UTF-8');
+
+        if (class_exists(\Normalizer::class)) {
+            $normalized = \Normalizer::normalize($value, \Normalizer::FORM_D);
+
+            if (is_string($normalized)) {
+                $value = preg_replace('/\p{Mn}+/u', '', $normalized) ?? $value;
+            }
+        }
+
+        return $value;
     }
 
     private function parseDate(?string $value, bool $endOfDay): ?DateTimeImmutable

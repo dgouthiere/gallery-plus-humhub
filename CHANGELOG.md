@@ -4,6 +4,9 @@ Toutes les évolutions notables du module GalleryPlus sont consignées dans ce f
 
 ## [Non publié]
 
+### Filtres
+- Listes « Galeries de » et « Photos de » : membres triés par nom affiché (alphabétique, insensible à la casse et aux accents) au lieu du nom d’utilisateur ; « Mes galeries » / « Mes photos » restent en première position pour un utilisateur connecté.
+
 ### Organisation des CSS
 - Découpage de `resources/css/gallery.css` (2 759 lignes) en 9 feuilles par usage : `gallery-layout`, `gallery-list`, `gallery-grid`, `gallery-dropzone`, `gallery-forms`, `gallery-view`, `gallery-confirm-image`, `gallery-manage`, `gallery-fullscreen` (concaténation exacte, aucune règle modifiée).
 - Répartition dans les bundles : `GalleryStyleAsset` = en-tête seul ; `GalleryBaseAsset` = formulaires/confirmation/image + gestion ; `GalleryGridAsset` = layout + grille ; `GalleryListAsset` (nouveau) = liste des galeries ; `DropZoneAsset`, `GalleryViewAsset`, `GalleryFullscreenAsset` pour leurs usages respectifs.
