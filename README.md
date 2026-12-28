@@ -43,7 +43,7 @@ php yii cache/flush-all
 - Branche stable : `main`.
 - Vérifier la syntaxe PHP et JS avant commit (voir `.github/workflows/ci.yml`).
 - Après modification de `resources/js` ou `resources/css`, vider les assets compilés et le cache HumHub.
-- Les tests sont actuellement manuels ; une base de tests automatisés est prévue au Lot 2 du plan qualité.
+- Tests automatisés PHPUnit (unitaires et intégration sur base dédiée `humhub_test`) : voir `tests/README.md`. La recette navigateur complète reste manuelle pour l’instant.
 
 ## Points de vigilance
 
