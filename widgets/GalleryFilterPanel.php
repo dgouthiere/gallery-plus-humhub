@@ -330,6 +330,7 @@ class GalleryFilterPanel extends Widget
                     'board' => Yii::t('GalleryPlusModule.base', 'Planches'),
                 ],
                 'label' => Yii::t('GalleryPlusModule.base', 'Toutes'),
+                'icon' => 'fa-object-group',
                 'showSelected' => true,
                 'id' => 'gallery-filter-photo-type',
             ]),

@@ -6,6 +6,7 @@ Toutes les évolutions notables du module GalleryPlus sont consignées dans ce f
 
 ### Filtres
 - Listes « Galeries de » et « Photos de » : membres triés par nom affiché (alphabétique, insensible à la casse et aux accents) au lieu du nom d’utilisateur ; « Mes galeries » / « Mes photos » restent en première position pour un utilisateur connecté.
+- Filtre « Planche » : icône dédiée `fa-object-group` (même icône que les actions Planche), distincte de « Couleur ».
 
 ### Organisation des CSS
 - Découpage de `resources/css/gallery.css` (2 759 lignes) en 9 feuilles par usage : `gallery-layout`, `gallery-list`, `gallery-grid`, `gallery-dropzone`, `gallery-forms`, `gallery-view`, `gallery-confirm-image`, `gallery-manage`, `gallery-fullscreen` (concaténation exacte, aucune règle modifiée).
