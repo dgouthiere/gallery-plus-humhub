@@ -1,4 +1,4 @@
-(function (window, document) {
+humhub.module('gallery_plus', function (module, require, $) {
     'use strict';
 
     var GalleryPlus = window.GalleryPlus = window.GalleryPlus || {};
@@ -82,7 +82,7 @@
         removeSubmitOverlays();
     }
 
-    GalleryPlus.SubmitLock = {
+    var SubmitLock = {
         lock: function (form, disableButtons) {
             if (form) {
                 lockSubmitForm(form, disableButtons !== false);
@@ -136,73 +136,36 @@
     }
 
     function bindSubmitCleanupEvents() {
-        if (window.galleryPlusSubmitCleanupBound === true) {
-            return;
-        }
+        $(window)
+            .off('pageshow.gallery_plusSubmit')
+            .on('pageshow.gallery_plusSubmit', function () {
+                resetGallerySubmitForms();
+            });
 
-        window.galleryPlusSubmitCleanupBound = true;
-
-        window.addEventListener('pageshow', function () {
-            resetGallerySubmitForms();
-        });
-
-        if (window.jQuery) {
-            window.jQuery(document).on(
-                'pjax:error.galleryPlusSubmit pjax:timeout.galleryPlusSubmit',
-                function () {
-                    resetGallerySubmitForms();
-                }
-            );
-        }
+        $(document)
+            .off('pjax:error.gallery_plusSubmit pjax:timeout.gallery_plusSubmit')
+            .on('pjax:error.gallery_plusSubmit pjax:timeout.gallery_plusSubmit', function () {
+                resetGallerySubmitForms();
+            });
     }
 
-    function initGalleryPlus() {
-        cleanupOrphanedSubmitState();
-        bindSubmitCleanupEvents();
-
-        var components = window.GalleryPlus || {};
-
-        if (components.ImageGrid) {
-            components.ImageGrid.initAll(document);
-        }
-
-        if (components.ImageSelection) {
-            components.ImageSelection.initAll(document);
-        }
-
-        if (components.ImageDropZone) {
-            components.ImageDropZone.initAll(document);
-        }
-
-        initFileDropGuard();
-        initSubmitOnce();
-
-        (GalleryPlus.initializers || []).forEach(function (initializer) {
-            initializer();
-        });
-
-        GalleryPlus.booted = true;
-    }
     function initFileDropGuard() {
-        if (window.galleryPlusFileDropGuard === true) {
-            return;
-        }
-        window.galleryPlusFileDropGuard = true;
+        $(window)
+            .off('dragover.gallery_plusFileDrop drop.gallery_plusFileDrop')
+            .on('dragover.gallery_plusFileDrop drop.gallery_plusFileDrop', function (event) {
+                var originalEvent = event.originalEvent || event;
+                var dataTransfer = originalEvent.dataTransfer;
 
-        ['dragover', 'drop'].forEach(function (eventName) {
-            window.addEventListener(eventName, function (event) {
-                if (!event.dataTransfer) {
+                if (!dataTransfer) {
                     return;
                 }
 
-                var types = Array.from(event.dataTransfer.types || []);
+                var types = Array.from(dataTransfer.types || []);
                 if (types.indexOf('Files') !== -1) {
                     event.preventDefault();
                 }
-            }, false);
-        });
+            });
     }
-
 
     function initSubmitOnce() {
         document.querySelectorAll('form[data-gallery-submit-once]').forEach(function (form) {
@@ -321,9 +284,10 @@
         });
     }
 
-
     GalleryPlus.initializers = GalleryPlus.initializers || [];
-    GalleryPlus.registerInitializer = function (initializer) {
+    GalleryPlus.SubmitLock = SubmitLock;
+
+    function registerInitializer(initializer) {
         if (typeof initializer !== 'function') {
             return;
         }
@@ -333,17 +297,42 @@
         if (GalleryPlus.booted === true) {
             initializer();
         }
-    };
-
-    if (document.readyState === 'complete') {
-        initGalleryPlus();
-    } else {
-        document.addEventListener('DOMContentLoaded', initGalleryPlus);
     }
 
-    if (window.jQuery) {
-        window.jQuery(document).on('pjax:success', function () {
-            initGalleryPlus();
+    GalleryPlus.registerInitializer = registerInitializer;
+
+    function initGalleryPlus() {
+        cleanupOrphanedSubmitState();
+        bindSubmitCleanupEvents();
+
+        var components = window.GalleryPlus || {};
+
+        if (components.ImageGrid) {
+            components.ImageGrid.initAll(document);
+        }
+
+        if (components.ImageSelection) {
+            components.ImageSelection.initAll(document);
+        }
+
+        if (components.ImageDropZone) {
+            components.ImageDropZone.initAll(document);
+        }
+
+        initFileDropGuard();
+        initSubmitOnce();
+
+        (GalleryPlus.initializers || []).forEach(function (initializer) {
+            initializer();
         });
+
+        GalleryPlus.booted = true;
     }
-}(window, document));
+
+    module.export({
+        init: initGalleryPlus,
+        initOnPjaxLoad: true,
+        SubmitLock: SubmitLock,
+        registerInitializer: registerInitializer
+    });
+});

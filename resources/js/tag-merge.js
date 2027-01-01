@@ -1,4 +1,4 @@
-(function (window, document) {
+humhub.module('gallery_plus.tagMerge', function (module, require, $) {
     'use strict';
 
     function update(root) {
@@ -15,15 +15,22 @@
         submit.disabled = select.value === '' || !(confirm && confirm.checked);
     }
 
-    document.addEventListener('change', function (event) {
-        var root = event.target.closest('[data-gp-tag-merge]');
+    function init() {
+        $(document)
+            .off('change.gallery_plusTagMerge', '[data-gp-tag-merge]')
+            .on('change.gallery_plusTagMerge', '[data-gp-tag-merge]', function (event) {
+                var root = this;
 
-        if (!root) {
-            return;
-        }
+                if (event.target.matches('[data-gp-tag-merge-select], [data-gp-tag-merge-confirm]')) {
+                    update(root);
+                }
+            });
+    }
 
-        if (event.target.matches('[data-gp-tag-merge-select], [data-gp-tag-merge-confirm]')) {
-            update(root);
-        }
+    module.export({
+        init: init,
+        initOnPjaxLoad: true
     });
-}(window, document));
+
+    init();
+});

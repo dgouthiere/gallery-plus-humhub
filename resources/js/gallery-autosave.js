@@ -1,6 +1,7 @@
-(function (window, document) {
+humhub.module('gallery_plus.autosave', function (module, require, $) {
     'use strict';
 
+    var client = require('client');
     var GalleryPlus = window.GalleryPlus = window.GalleryPlus || {};
 
     var pendingCount = 0;
@@ -102,46 +103,38 @@
     }
 
     function fetchJson(url, body, options) {
-        options = options || {};
-
-        var request = {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Accept': 'application/json'
-            },
-            body: body
+        var cfg = {
+            data: body,
+            dataType: 'json'
         };
 
-        if (options.keepalive) {
-            request.keepalive = true;
+        if (typeof FormData !== 'undefined' && body instanceof FormData) {
+            cfg.processData = false;
+            cfg.contentType = false;
         }
 
-        return fetch(url, request).then(function (response) {
-            return response.text().then(function (text) {
-                var data = null;
+        return client.post(url, cfg).then(function (response) {
+            var data = response && response.response !== undefined ? response.response : response;
 
-                try {
-                    data = text ? JSON.parse(text) : null;
-                } catch (exception) {
-                    data = null;
-                }
+            if (!data || typeof data !== 'object') {
+                var httpError = new Error(defaultError());
+                httpError.data = data || null;
+                throw httpError;
+            }
 
-                if (!response.ok || !data) {
-                    var httpError = new Error((data && data.message) || defaultError());
-                    httpError.data = data;
-                    throw httpError;
-                }
+            if (data.success === false) {
+                var logicalError = new Error(data.message || defaultError());
+                logicalError.data = data;
+                throw logicalError;
+            }
 
-                if (data.success === false) {
-                    var logicalError = new Error(data.message || defaultError());
-                    logicalError.data = data;
-                    throw logicalError;
-                }
-
-                return data;
-            });
+            return data;
+        }, function (error) {
+            var data = error && error.response !== undefined ? error.response : null;
+            var message = (data && data.message) || (error && error.message) || defaultError();
+            var requestError = new Error(message);
+            requestError.data = data;
+            throw requestError;
         });
     }
 
@@ -1391,15 +1384,24 @@
         }
     }
 
-    GalleryPlus.AutoSave = {
+    var AutoSave = {
         begin: begin,
         end: end,
         applyTiles: applyTiles,
         updateTileById: updateTileById
     };
 
+    GalleryPlus.AutoSave = AutoSave;
+    module.export({
+        AutoSave: AutoSave,
+        begin: begin,
+        end: end,
+        applyTiles: applyTiles,
+        updateTileById: updateTileById
+    });
+
     GalleryPlus.registerInitializer(function () {
         bindGlobalEvents();
         initAll();
     });
-}(window, document));
+});

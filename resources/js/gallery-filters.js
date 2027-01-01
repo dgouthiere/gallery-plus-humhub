@@ -487,6 +487,11 @@
 
             input.addEventListener('input', function () {
                 window.clearTimeout(timer);
+                if (controller) {
+                    controller.abort();
+                    controller = null;
+                }
+                hideSuggestions();
                 timer = window.setTimeout(fetchSuggestions, 180);
             });
 
@@ -544,6 +549,7 @@
             input.addEventListener('blur', function () {
                 if (controller) {
                     controller.abort();
+                    controller = null;
                 }
 
                 window.setTimeout(function () {

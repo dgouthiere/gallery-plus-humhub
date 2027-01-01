@@ -1,11 +1,15 @@
-(function (window, document, $) {
+humhub.module('gallery_plus.tagOrder', function (module, require, $) {
     'use strict';
 
-    if (!$ || !$.fn || !$.fn.sortable) {
-        return;
-    }
+    var client = require('client');
 
     function init() {
+        var sortable = window.GalleryPlus && window.GalleryPlus.Sortable;
+
+        if (!sortable || typeof sortable.init !== 'function') {
+            return;
+        }
+
         $('[data-gp-tag-order]').each(function () {
             var $wrapper = $(this);
 
@@ -30,21 +34,17 @@
 
             $wrapper.data('gpTagOrderInitialized', true);
 
-            $tbody.sortable({
-                handle: '.gp-tag-drag-handle',
-                items: '> tr.gp-tag-row',
+            sortable.init({
+                container: $tbody[0],
+                itemSelector: 'tr.gp-tag-row',
+                handleSelector: '.gp-tag-drag-handle',
                 axis: 'y',
-                cursor: 'grabbing',
-                opacity: 0.9,
-                placeholder: 'gp-tag-row-placeholder',
-                forcePlaceholderSize: true,
-                start: function () {
-                    $('body').addClass('gp-tag-sorting');
-                },
-                stop: function () {
-                    $('body').removeClass('gp-tag-sorting');
-                },
-                update: function () {
+                visual: 'clone',
+                liveReorder: true,
+                cloneClass: 'ui-sortable-helper',
+                bodyClass: 'gp-tag-sorting',
+                autoScroll: true,
+                onReorder: function () {
                     var ids = [];
 
                     $tbody.find('> tr.gp-tag-row').each(function () {
@@ -62,16 +62,15 @@
 
                     data[csrfParam] = csrf;
 
-                    $.ajax({
-                        url: url,
-                        type: 'POST',
-                        dataType: 'json',
-                        data: data
-                    }).done(function (response) {
-                        if (!response || !response.success) {
+                    client.post(url, {
+                        data: data,
+                        dataType: 'json'
+                    }).then(function (response) {
+                        var result = response && response.response !== undefined ? response.response : response;
+                        if (!result || !result.success) {
                             window.location.reload();
                         }
-                    }).fail(function () {
+                    }, function () {
                         window.location.reload();
                     });
                 }
@@ -79,11 +78,14 @@
         });
     }
 
+    module.export({
+        init: init,
+        initOnPjaxLoad: true
+    });
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
     }
-
-    $(document).on('pjax:success', init);
-}(window, document, window.jQuery));
+});

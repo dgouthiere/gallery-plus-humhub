@@ -1,6 +1,7 @@
-(function (window, document) {
+humhub.module('gallery_plus.manage', function (module, require, $) {
     'use strict';
 
+    var client = require('client');
     var GalleryPlus = window.GalleryPlus = window.GalleryPlus || {};
 
     function updateImageRotationPreview(container) {
@@ -28,9 +29,14 @@
         image.style.transform = 'rotate(' + angle + 'deg) scale(' + scale + ')';
     }
 
-    GalleryPlus.ImageRotation = {
+    var ImageRotation = {
         updatePreview: updateImageRotationPreview
     };
+
+    GalleryPlus.ImageRotation = ImageRotation;
+    module.export({
+        ImageRotation: ImageRotation
+    });
 
     function notifyImageFormChanged(element) {
         if (!element || !element.closest) {
@@ -249,17 +255,14 @@
                 autoSave.begin();
             }
 
-            fetch(form.action, {
-                method: 'POST',
-                body: body,
-                credentials: 'same-origin',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
+            client.post(form.action, {
+                data: body,
+                processData: false,
+                contentType: false,
+                dataType: 'json'
             })
                 .then(function (response) {
-                    return response.json();
+                    return response && response.response !== undefined ? response.response : response;
                 })
                 .then(function (data) {
                     if (!data || !data.success) {
@@ -307,12 +310,15 @@
                     });
                 })
                 .catch(function (exception) {
+                    var message = (exception && (exception.message
+                        || (exception.response && exception.response.message))) || genericError;
+
                     if (error) {
-                        error.textContent = exception.message || genericError;
+                        error.textContent = message;
                     }
 
                     if (autoSave) {
-                        autoSave.end(false, exception.message || genericError);
+                        autoSave.end(false, message);
                     }
 
                     buttons.forEach(function (button) {
@@ -451,16 +457,34 @@
             suggestions.innerHTML = '';
             activeIndex = -1;
 
-            var normalizedTerm = (term || '').trim().toLowerCase();
+            var trimmedTerm = (term || '').replace(/\s+/g, ' ').trim();
+            var normalizedTerm = trimmedTerm.toLowerCase();
             var visible = [];
+            var exactExists = false;
 
             results.forEach(function (result) {
                 var resultName = String(result.name || '');
+
+                if (resultName.trim().toLowerCase() === normalizedTerm) {
+                    exactExists = true;
+                }
 
                 if (!hasKeyword(resultName)) {
                     visible.push(result);
                 }
             });
+
+            // Always allow creating the typed keyword unless an exact tag
+            // already exists, even when substring matches are suggested.
+            if (normalizedTerm !== '' && !exactExists && !hasKeyword(trimmedTerm)) {
+                var create = document.createElement('button');
+                create.type = 'button';
+                create.className = 'gp-tag-suggestion gp-tag-suggestion--create';
+                create.setAttribute('data-gp-tag-create', '');
+                create.setAttribute('data-gp-tag-name', trimmedTerm);
+                create.textContent = 'Créer « ' + trimmedTerm + ' »';
+                suggestions.appendChild(create);
+            }
 
             visible.forEach(function (result) {
                 var item = document.createElement('button');
@@ -482,35 +506,18 @@
                 suggestions.appendChild(item);
             });
 
-            // Only offer creation when no existing tag matches the search,
-            // so a partial prefix such as "Lu" does not invite the user to
-            // create an incomplete keyword.
-            if (normalizedTerm !== '' && results.length === 0) {
-                var create = document.createElement('button');
-                create.type = 'button';
-                create.className = 'gp-tag-suggestion gp-tag-suggestion--create';
-                create.setAttribute('data-gp-tag-create', '');
-                create.textContent = 'Créer « ' + term.trim() + ' »';
-                suggestions.appendChild(create);
-            }
-
             suggestions.hidden = suggestions.children.length === 0;
-
-            if (!suggestions.hidden && normalizedTerm !== '') {
-                activeIndex = 0;
-                suggestions.children[0].classList.add('is-active');
-            }
         }
 
         function fetchSuggestions() {
             var term = input.value.trim();
             var currentRequest = ++requestId;
 
-            if (controller) {
+            if (controller && typeof controller.abort === 'function') {
                 controller.abort();
             }
 
-            controller = window.AbortController ? new AbortController() : null;
+            controller = null;
 
             var url = input.getAttribute('data-gp-tag-suggestions-url');
 
@@ -518,39 +525,27 @@
                 return;
             }
 
-            var separator = url.indexOf('?') === -1 ? '?' : '&';
-            var options = {
-                credentials: 'same-origin',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
+            controller = client.get(url, {
+                data: { q: term },
+                dataType: 'json'
+            });
+
+            controller.then(function (response) {
+                var data = response && response.response !== undefined ? response.response : response;
+                // Ignore out-of-date responses: the field was edited or a
+                // newer request was started while this one was in flight.
+                if (currentRequest !== requestId || input.value.trim() !== term) {
+                    return;
                 }
-            };
 
-            if (controller) {
-                options.signal = controller.signal;
-            }
+                renderSuggestions((data && data.results) || [], term);
+            }, function (error) {
+                if (error && typeof error.isAbort === 'function' && error.isAbort()) {
+                    return;
+                }
 
-            fetch(url + separator + 'q=' + encodeURIComponent(term), options)
-                .then(function (response) {
-                    return response.json();
-                })
-                .then(function (data) {
-                    // Ignore out-of-date responses: the field was edited or a
-                    // newer request was started while this one was in flight.
-                    if (currentRequest !== requestId || input.value.trim() !== term) {
-                        return;
-                    }
-
-                    renderSuggestions((data && data.results) || [], term);
-                })
-                .catch(function (error) {
-                    if (error && error.name === 'AbortError') {
-                        return;
-                    }
-
-                    hideSuggestions();
-                });
+                hideSuggestions();
+            });
         }
 
         input.gpFlushKeyword = function () {
@@ -561,6 +556,11 @@
 
         input.addEventListener('input', function () {
             window.clearTimeout(timer);
+            if (controller && typeof controller.abort === 'function') {
+                controller.abort();
+            }
+            controller = null;
+            hideSuggestions();
             timer = window.setTimeout(fetchSuggestions, 180);
         });
 
@@ -610,7 +610,11 @@
                 if (input.value.trim() !== '') {
                     event.preventDefault();
                     window.clearTimeout(timer);
-                    fetchSuggestions();
+                    if (controller && typeof controller.abort === 'function') {
+                        controller.abort();
+                    }
+                    controller = null;
+                    addKeyword(input.value);
                 }
 
                 return;
@@ -632,7 +636,7 @@
         });
 
         input.addEventListener('blur', function () {
-            if (controller) {
+            if (controller && typeof controller.abort === 'function') {
                 controller.abort();
             }
 
@@ -677,4 +681,4 @@
         initBulkTagSelection();
         initKeywordInputs();
     });
-}(window, document));
+});
