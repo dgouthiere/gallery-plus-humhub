@@ -1,5 +1,5 @@
 .gallery-plus-list {
-    background: #fff;
+    background: var(--hh-background-color-main);
 }
 
 .gallery-plus-grid .gp-grid__caption {
@@ -31,7 +31,7 @@
     min-width: 0;
     margin: 0;
     overflow: visible;
-    color: #495057;
+    color: var(--hh-text-color-default);
     font-size: 0.7rem;
     opacity: 1;
     pointer-events: auto;
@@ -50,7 +50,7 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    color: #495057;
+    color: var(--hh-text-color-default);
     font-size: 0.7rem;
     line-height: 1;
     white-space: nowrap;
@@ -73,7 +73,7 @@
 .gp-card-like:hover,
 .gp-card-comment:hover,
 .gp-card-count-link:hover {
-    color: #435f6f;
+    color: var(--bs-primary);
     text-decoration: none;
 }
 
@@ -91,7 +91,7 @@
 }
 
 .gp-card-like-toggle .fa-heart {
-    color: #d9534f;
+    color: var(--bs-danger);
 }
 
 .gp-card-count-link {
@@ -134,7 +134,7 @@
     align-items: center;
     justify-content: flex-start;
     gap: 4px 10px;
-    border-top: 1px solid #e4e4e4;
+    border-top: 1px solid var(--bs-border-color);
     border-left: 0;
 }
 
@@ -263,7 +263,7 @@
 
 .gallery-plus-list--list .gp-grid__caption-description {
     display: -webkit-box;
-    color: #666;
+    color: var(--hh-text-color-secondary);
     font-size: 0.75rem;
     line-height: 1.3;
     text-shadow: none;
@@ -290,9 +290,9 @@
     height: 120px;
     min-height: 120px;
     overflow: hidden;
-    border: 1px solid #e4e4e4;
+    border: 1px solid var(--bs-border-color);
     border-radius: 4px;
-    background: #f4f5f6;
+    background: var(--hh-background-color-secondary);
 }
 
 .gallery-plus-list--list .gp-grid__link {
@@ -301,7 +301,7 @@
     width: 140px;
     height: 120px;
     min-height: 120px;
-    background: #f4f5f6;
+    background: var(--hh-background-color-secondary);
 }
 
 .gallery-plus-list--list .gp-grid__image {
@@ -321,7 +321,7 @@
     justify-content: flex-start;
     gap: 8px;
     padding: 0 12px 8px;
-    background: #f4f5f6;
+    background: var(--hh-background-color-secondary);
     opacity: 1;
 }
 
@@ -348,7 +348,7 @@
     grid-row: 1;
     padding: 9px 150px 26px 12px;
     background: none;
-    color: #333;
+    color: var(--hh-text-color-main);
     pointer-events: auto;
     text-shadow: none;
 }
@@ -394,22 +394,22 @@
     display: block;
     flex: 0 0 auto;
     max-width: none;
-    color: #777;
+    color: var(--hh-text-color-secondary);
     font-size: 0.7rem;
     text-shadow: none;
 }
 
 .gallery-plus-list--list .gp-grid__date-changed {
-    color: #8a8a8a;
+    color: var(--hh-text-color-soft);
 }
 
 .gallery-plus-list--list .gp-grid__caption-title {
-    color: #333;
+    color: var(--hh-text-color-main);
     font-size: 0.95rem;
 }
 
 .gallery-plus-list--list .gp-grid__caption-author {
-    color: #777;
+    color: var(--hh-text-color-secondary);
     font-size: 0.78rem;
 }
 
@@ -418,7 +418,7 @@
     height: auto;
     padding: 0;
     background: transparent;
-    color: #666;
+    color: var(--hh-text-color-secondary);
 }
 
 .gallery-plus-list--list .gp-grid__item--caption .gp-grid__overlay > .gp-grid__status {
@@ -443,7 +443,7 @@
 
 .gallery-plus-list--list .gp-grid__addons {
     margin: 0;
-    color: #666;
+    color: var(--hh-text-color-secondary);
     font-size: 0.75rem;
     opacity: 1;
     pointer-events: auto;
@@ -451,7 +451,7 @@
 }
 
 .gallery-plus-list--list .gp-grid__addons a {
-    color: #666;
+    color: var(--hh-text-color-secondary);
 }
 
 

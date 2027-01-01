@@ -19,7 +19,7 @@
 
 .gp-gallery-heading__author {
     margin-top: 2px;
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     font-size: 0.8rem;
     line-height: 1.3;
 }
@@ -31,7 +31,7 @@
     contain: size;
     border-radius: 4px;
     overflow: hidden;
-    background: #f4f4f4;
+    background: var(--hh-background-color-secondary);
 }
 
 .gp-gallery-heading__cover img {
@@ -43,7 +43,7 @@
 
 .gp-gallery-heading__description {
     margin-top: 8px;
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     white-space: pre-line;
 }
 

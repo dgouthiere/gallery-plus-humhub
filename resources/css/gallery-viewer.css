@@ -45,7 +45,7 @@ body.gp-viewer-open {
     padding: 0;
     overflow: hidden;
     border: 0;
-    background: #111;
+    background: var(--bs-border-color);
     opacity: 0.65;
     box-shadow: 0 0 0 2px transparent;
     cursor: pointer;

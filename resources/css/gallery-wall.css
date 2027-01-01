@@ -11,7 +11,7 @@
 }
 
 .gallery-plus-activity__description {
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     font-size: 0.9rem;
     white-space: pre-line;
 }
@@ -19,7 +19,7 @@
 .gallery-plus-activity__media {
     display: block;
     margin-top: 10px;
-    background: #f4f4f4;
+    background: var(--hh-background-color-secondary);
     border-radius: 4px;
     overflow: hidden;
 }
@@ -53,14 +53,14 @@
 }
 
 .gallery-plus-activity__update-kicker {
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     font-size: 0.8rem;
 }
 
 .gallery-plus-activity__more {
     margin-top: 6px;
     font-size: 0.85rem;
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
 }
 
 .gallery-plus-activity__more a {

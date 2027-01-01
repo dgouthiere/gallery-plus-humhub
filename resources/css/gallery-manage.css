@@ -1,6 +1,6 @@
 /* Gallery management page */
 .gallery-plus-manage {
-    background: #fff;
+    background: var(--hh-background-color-main);
     padding: 20px;
 }
 
@@ -52,16 +52,16 @@
 }
 
 .gp-manage__status {
-    border-color: var(--bs-primary, #435f6f);
-    border-color: color-mix(in srgb, var(--bs-primary, #435f6f) 35%, #fff);
-    background: var(--hh-background-color-highlight-soft, #f2f9fb);
-    color: var(--bs-primary, #435f6f);
+    border-color: var(--bs-primary);
+    border-color: color-mix(in srgb, var(--bs-primary) 35%, var(--hh-background-color-main));
+    background: var(--hh-background-color-highlight-soft);
+    color: var(--bs-primary);
 }
 
 .gp-manage__role {
-    border-color: var(--hh-ct-panel-border-color, #dee2e6);
-    background: var(--hh-background-color-secondary, #f7f7f7);
-    color: var(--hh-text-color-soft, #495057);
+    border-color: var(--bs-border-color);
+    background: var(--hh-background-color-secondary);
+    color: var(--hh-text-color-soft);
 }
 
 .gp-manage__tabs {
@@ -89,19 +89,19 @@
     display: flex;
     align-items: baseline;
     gap: 8px;
-    color: #495057;
+    color: var(--hh-text-color-default);
 }
 
 .gp-manage-checklist li.is-ok i {
-    color: #198754;
+    color: var(--bs-success);
 }
 
 .gp-manage-checklist li.is-missing i {
-    color: #dc3545;
+    color: var(--bs-danger);
 }
 
 .gp-manage-checklist li.is-recommended i {
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
 }
 
 .gp-manage-publication__status {
@@ -128,7 +128,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     font-size: 0.78rem;
     font-weight: 500;
     line-height: 1.3;
@@ -145,11 +145,11 @@
 }
 
 .gp-autosave-indicator[data-gp-autosave-state="saved"] {
-    color: #198754;
+    color: var(--bs-success);
 }
 
 .gp-autosave-indicator[data-gp-autosave-state="error"] {
-    color: #dc3545;
+    color: var(--bs-danger);
 }
 
 .gp-manage__autosave {

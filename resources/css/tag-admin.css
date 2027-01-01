@@ -17,14 +17,14 @@
     width: 28px;
     height: 28px;
     border-radius: 4px;
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     cursor: grab;
     user-select: none;
 }
 
 .gp-tag-drag-handle:hover {
-    background: #f1f3f5;
-    color: #495057;
+    background: var(--hh-background-color-secondary);
+    color: var(--hh-text-color-default);
 }
 
 .gp-tag-drag-handle:active {
@@ -32,7 +32,7 @@
 }
 
 .gp-tag-row-placeholder {
-    background: #eef4fb;
+    background: var(--hh-background-color-highlight-soft);
 }
 
 .gp-tag-row-placeholder > td {
@@ -42,7 +42,7 @@
 .gp-tag-row.ui-sortable-helper {
     display: table;
     width: 100%;
-    background: #fff;
+    background: var(--hh-background-color-main);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
 }
 
@@ -53,11 +53,11 @@
 .gp-tag-order-hint {
     margin-bottom: 0;
     padding: 8px 10px;
-    background: #f8f9fa;
-    border: 1px solid #e9ecef;
+    background: var(--hh-background-color-secondary);
+    border: 1px solid var(--bs-border-color);
     border-bottom: 0;
     border-radius: 4px 4px 0 0;
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     font-size: 0.875rem;
 }
 
@@ -66,7 +66,7 @@
 }
 
 .gp-tag-list-block .grid-view {
-    border: 1px solid #e9ecef;
+    border: 1px solid var(--bs-border-color);
     border-top: 0;
     border-radius: 0 0 4px 4px;
 }

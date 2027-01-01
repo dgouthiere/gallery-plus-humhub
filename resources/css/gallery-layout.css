@@ -3,9 +3,9 @@
  * ---------------------------------------------------------------------- */
 
 .gallery-plus {
-    background: var(--hh-background-color-main, #fff);
+    background: var(--hh-background-color-main);
     border-radius: 4px;
-    box-shadow: 0 0 3px var(--hh-background3, rgba(0, 0, 0, 0.08));
+    box-shadow: 0 0 3px var(--bs-border-color);
     margin-bottom: 15px;
     padding: 20px;
 }
@@ -23,22 +23,22 @@
 }
 
 .gallery-plus__subtitle {
-    color: #6c757d;
+    color: var(--hh-text-color-secondary);
     font-size: 0.9rem;
 }
 
 .gallery-plus__filters {
-    --gp-filter-bg: var(--hh-background-color-main, #fff);
-    --gp-filter-surface: var(--hh-background-color-secondary, #f7f7f7);
-    --gp-filter-text: var(--bs-body-color, var(--hh-text-color-default, #4b4b4b));
-    --gp-filter-heading: var(--hh-text-color-main, #31414a);
-    --gp-filter-muted: var(--hh-text-color-soft, #555555);
-    --gp-filter-border: var(--hh-ct-panel-border-color, var(--bs-border-color, #dee2e6));
-    --gp-filter-accent: var(--bs-primary, #435f6f);
-    --gp-filter-link: var(--bs-link-color, #1a7db2);
-    --gp-filter-hover: var(--hh-background-color-highlight-soft, #f2f9fb);
-    --gp-filter-radius: var(--hh-ct-panel-border-radius, var(--bs-border-radius, 0.375rem));
-    --gp-filter-shadow: var(--hh-ct-panel-box-shadow, 0 1px 10px rgba(0, 0, 0, 0.1));
+    --gp-filter-bg: var(--hh-background-color-main);
+    --gp-filter-surface: var(--hh-background-color-secondary);
+    --gp-filter-text: var(--hh-text-color-default);
+    --gp-filter-heading: var(--hh-text-color-highlight);
+    --gp-filter-muted: var(--hh-text-color-soft);
+    --gp-filter-border: var(--bs-border-color);
+    --gp-filter-accent: var(--bs-primary);
+    --gp-filter-link: var(--bs-link-color);
+    --gp-filter-hover: var(--hh-background-color-highlight-soft);
+    --gp-filter-radius: var(--bs-border-radius);
+    --gp-filter-shadow: var(--bs-box-shadow-sm);
     margin-bottom: 20px;
     padding-top: 2px;
     color: var(--gp-filter-text);
@@ -89,23 +89,23 @@
     height: 30px;
     min-height: 30px;
     padding: 0;
-    border: 1px solid var(--hh-ct-panel-border-color, var(--bs-border-color, #dee2e6));
-    background: var(--hh-background-color-main, #fff);
-    color: var(--hh-text-color-soft, #555555);
+    border: 1px solid var(--bs-border-color);
+    background: var(--hh-background-color-main);
+    color: var(--hh-text-color-soft);
     font-size: 12px;
 }
 
 .gallery-plus-view-toggle .btn:hover,
 .gallery-plus-view-toggle .btn:focus-visible {
-    border-color: var(--bs-primary, #435f6f);
-    background: var(--hh-background-color-highlight-soft, #f2f9fb);
-    color: var(--bs-primary, #435f6f);
+    border-color: var(--bs-primary);
+    background: var(--hh-background-color-highlight-soft);
+    color: var(--bs-primary);
 }
 
 .gallery-plus-view-toggle .btn.is-active {
-    border-color: var(--bs-primary, #435f6f);
-    background: var(--bs-primary, #435f6f);
-    color: var(--hh-primary-contrast, #fff);
+    border-color: var(--bs-primary);
+    background: var(--bs-primary);
+    color: var(--hh-primary-contrast);
 }
 
 .gallery-plus__filters .wall-stream-filter-root {
@@ -271,7 +271,7 @@
 .gallery-plus__filters .filter-root .form-control:focus,
 .gallery-plus__filters .filter-root .form-select:focus {
     border-color: var(--gp-filter-accent);
-    box-shadow: 0 0 0 0.15rem var(--bs-focus-ring-color, rgba(67, 95, 111, 0.25));
+    box-shadow: 0 0 0 0.15rem var(--bs-focus-ring-color);
 }
 
 .gallery-plus__filters .filter-block .filterInput {
@@ -481,7 +481,7 @@
 
 .gallery-plus__filters .gp-filter-tag .gp-tag-input:focus-within {
     border-color: var(--gp-filter-accent);
-    box-shadow: 0 0 0 0.15rem var(--bs-focus-ring-color, rgba(67, 95, 111, 0.25));
+    box-shadow: 0 0 0 0.15rem var(--bs-focus-ring-color);
 }
 
 .gallery-plus__filters .gp-filter-tag .gp-tag-input .gp-tag-input__field {
@@ -516,7 +516,7 @@
 }
 
 .gallery-plus__filters .gp-filter-tag .gp-tag-chip__remove:hover {
-    color: var(--bs-danger, #dc3545);
+    color: var(--bs-danger);
 }
 
 .gallery-plus__filters .gp-filter-tag .gp-tag-suggestions {
