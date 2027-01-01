@@ -2,6 +2,7 @@
 
 namespace humhub\modules\gallery_plus\assets;
 
+use humhub\assets\CoreBundleAsset;
 use humhub\components\assets\AssetBundle;
 use yii\jui\JuiAsset;
 use yii\web\View;
@@ -19,6 +20,7 @@ class ProjectAdminAsset extends AssetBundle
     ];
 
     public $depends = [
+        CoreBundleAsset::class,
         JuiAsset::class,
         GalleryConfirmAsset::class,
     ];
