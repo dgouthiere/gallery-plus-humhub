@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\assets\ProjectAdminAsset;
 use humhub\modules\gallery_plus\models\GalleryProject;
 use humhub\widgets\bootstrap\Button;
@@ -75,7 +76,7 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
         <?php if ($dataProvider->getTotalCount() > 0): ?>
             <div class="gp-tag-list-block">
                 <div class="gp-tag-order-hint">
-                    <i class="fa fa-arrows-v" aria-hidden="true"></i>
+                    <?= Icon::get('arrows-v') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Glissez les lignes par la poignée pour modifier l’ordre.') ?>
                 </div>
 
@@ -106,7 +107,7 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
                             'value' => static function (): string {
                                 return '<span class="gp-tag-drag-handle" title="'
                                     . Html::encode(Yii::t('GalleryPlusModule.base', 'Glisser pour réordonner'))
-                                    . '"><i class="fa fa-arrows-v" aria-hidden="true"></i></span>';
+                                    . '">' . Icon::get('arrows-v') . '</span>';
                             },
                             'contentOptions' => ['class' => 'gp-tag-drag-cell'],
                             'headerOptions' => ['class' => 'gp-tag-drag-cell'],
@@ -166,7 +167,7 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
                                     )
                                         . Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken)
                                         . Html::submitButton(
-                                            '<i class="fa fa-trash" aria-hidden="true"></i>',
+                                            Icon::get('trash'),
                                             [
                                                 'class' => 'btn btn-danger btn-sm',
                                                 'encode' => false,
@@ -189,7 +190,7 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
         <?php if (!empty($deletedProjects)): ?>
             <div class="gp-tag-list-block">
                 <div class="gp-tag-order-hint">
-                    <i class="fa fa-archive" aria-hidden="true"></i>
+                    <?= Icon::get('archive') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Projets supprimés') ?>
                 </div>
 
@@ -216,7 +217,7 @@ $projectUrl = static function (string $action, array $params = []) use ($space):
                                     >
                                         <?= Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken) ?>
                                         <button type="submit" class="btn btn-light btn-sm">
-                                            <i class="fa fa-undo me-1" aria-hidden="true"></i>
+                                            <?= Icon::get('undo')->class('me-1') ?>
                                             <?= Yii::t('GalleryPlusModule.base', 'Restaurer') ?>
                                         </button>
                                     </form>

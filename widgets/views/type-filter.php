@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $name string */
 /* @var $value string */
@@ -29,7 +30,7 @@ $buttonLabel = !empty($showSelected) && $selectedLabel !== '' ? $selectedLabel :
         title="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
     >
         <?php if (!empty($icon)): ?>
-            <i class="fa <?= Html::encode($icon) ?>" aria-hidden="true"></i>
+            <?= Icon::get((string)$icon) ?>
         <?php else: ?>
             <span class="gp-type-icon" aria-hidden="true"></span>
         <?php endif; ?>

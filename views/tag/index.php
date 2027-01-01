@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\assets\TagAdminAsset;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
 use humhub\widgets\bootstrap\Button;
@@ -91,7 +92,7 @@ $tagUrl = static function (string $action = '', array $params = []) use ($space)
 
         <div class="gp-tag-list-block">
             <div class="gp-tag-order-hint">
-                <i class="fa fa-arrows-v" aria-hidden="true"></i>
+                <?= Icon::get('arrows-v') ?>
                 <?= Yii::t(
                     'GalleryPlusModule.base',
                     'Glissez les lignes par la poignée pour modifier l’ordre.',
@@ -126,7 +127,7 @@ $tagUrl = static function (string $action = '', array $params = []) use ($space)
                         'value' => static function (): string {
                             return '<span class="gp-tag-drag-handle" title="'
                                 . Html::encode(Yii::t('GalleryPlusModule.base', 'Glisser pour réordonner'))
-                                . '"><i class="fa fa-arrows-v" aria-hidden="true"></i></span>';
+                                . '">' . Icon::get('arrows-v') . '</span>';
                         },
                         'contentOptions' => ['class' => 'gp-tag-drag-cell'],
                         'headerOptions' => ['class' => 'gp-tag-drag-cell'],
@@ -185,7 +186,7 @@ $tagUrl = static function (string $action = '', array $params = []) use ($space)
                             )
                                 . Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken)
                                 . Html::submitButton(
-                                    '<i class="fa fa-trash" aria-hidden="true"></i>',
+                                    Icon::get('trash'),
                                     [
                                         'class' => 'btn btn-danger btn-sm',
                                         'encode' => false,

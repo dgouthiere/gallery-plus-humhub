@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\assets\GalleryListAsset;
 use humhub\modules\gallery_plus\widgets\GalleryFilterPanel;
 use humhub\modules\gallery_plus\widgets\GalleryGrid;
@@ -32,7 +33,7 @@ $nextOffset = isset($nextOffset) ? (int)$nextOffset : count($galleries ?? []);
         </div>
         <?php if ($canCreate): ?>
             <a class="btn btn-primary gallery-plus__new" href="<?= $space->createUrl('/gallery_plus/gallery/create') ?>">
-                <i class="fa fa-picture-o me-1" aria-hidden="true"></i>
+                <?= Icon::get('picture-o')->class('me-1') ?>
                 <?= Yii::t('GalleryPlusModule.base', 'Nouvelle Galerie') ?>
             </a>
         <?php endif; ?>

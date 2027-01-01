@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\comment\widgets\CommentLink;
 use humhub\modules\content\widgets\ContentObjectLinks;
 use humhub\modules\gallery_plus\assets\GalleryFiltersAsset;
@@ -83,7 +84,7 @@ if (!isset($imageItems) || !is_array($imageItems)) {
             </span>
 
             <?= Html::a(
-                '<i class="fa fa-compress me-1" aria-hidden="true"></i>'
+                Icon::get('compress')->class('me-1')
                 . Html::encode(Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran')),
                 $exitFullscreenUrl,
                 [
@@ -99,7 +100,7 @@ if (!isset($imageItems) || !is_array($imageItems)) {
         <div class="gallery-plus-view__top-actions">
             <?php if (!empty($imageItems)): ?>
                 <?= Html::a(
-                    '<i class="fa fa-expand me-1" aria-hidden="true"></i>'
+                    Icon::get('expand')->class('me-1')
                     . Html::encode(Yii::t('GalleryPlusModule.base', 'Plein écran')),
                     $fullscreenUrl,
                     [
@@ -114,7 +115,7 @@ if (!isset($imageItems) || !is_array($imageItems)) {
 
             <?php if ($manageLabel !== null): ?>
                 <?= Html::a(
-                    '<i class="fa fa-cog me-1" aria-hidden="true"></i>' . Html::encode($manageLabel),
+                    Icon::get('cog')->class('me-1') . Html::encode($manageLabel),
                     $manageUrl,
                     [
                         'class' => 'btn btn-light btn-sm',

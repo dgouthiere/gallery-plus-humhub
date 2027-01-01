@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\assets\BoardAsset;
 use humhub\modules\gallery_plus\models\Gallery;
 use humhub\modules\space\models\Space;
@@ -109,7 +110,7 @@ $formatPresets = [
             <div class="gp-board__heading">
                 <?php if (!$overlay): ?>
                     <?= Html::a(
-                        '<i class="fa fa-arrow-left me-1" aria-hidden="true"></i>'
+                        Icon::get('arrow-left')->class('me-1')
                         . Html::encode(Yii::t('GalleryPlusModule.base', 'Retour à la galerie')),
                         $galleryUrl,
                         $backLinkOptions,
@@ -130,7 +131,7 @@ $formatPresets = [
         <div class="gp-board__header-actions">
             <?php if ($embedded && $fullBoardUrl !== '' && $overlayUrl !== ''): ?>
                 <?= Html::a(
-                    '<i class="fa fa-expand me-1" aria-hidden="true"></i>'
+                    Icon::get('expand')->class('me-1')
                     . Html::encode(Yii::t('GalleryPlusModule.base', 'Plein écran')),
                     $fullBoardUrl,
                     [
@@ -146,27 +147,27 @@ $formatPresets = [
                 <button type="button" class="btn btn-light btn-sm" data-gp-board-overlay-dismiss
                         title="<?= Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran') ?>"
                         aria-label="<?= Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran') ?>">
-                    <i class="fa fa-compress me-1" aria-hidden="true"></i>
+                    <?= Icon::get('compress')->class('me-1') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran') ?>
                 </button>
             <?php endif; ?>
 
             <?php if (!empty($boardLayout)): ?>
                 <button type="button" class="btn btn-light btn-sm" data-gp-board-new>
-                    <i class="fa fa-refresh me-1" aria-hidden="true"></i>
+                    <?= Icon::get('refresh')->class('me-1') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Réinitialiser la planche') ?>
                 </button>
             <?php endif; ?>
             <button type="button" class="btn btn-light btn-sm" data-gp-board-save disabled>
                 <span class="spinner-border spinner-border-sm me-1 d-none" data-gp-board-save-spinner
                       role="status" aria-hidden="true"></span>
-                <i class="fa fa-floppy-o me-1" aria-hidden="true"></i>
+                <?= Icon::get('floppy-o')->class('me-1') ?>
                 <?= Yii::t('GalleryPlusModule.base', 'Enregistrer la planche') ?>
             </button>
             <button type="button" class="btn btn-primary btn-sm" data-gp-board-export disabled>
                 <span class="spinner-border spinner-border-sm me-1 d-none" data-gp-board-export-spinner
                       role="status" aria-hidden="true"></span>
-                <i class="fa fa-upload me-1" aria-hidden="true"></i>
+                <?= Icon::get('upload')->class('me-1') ?>
                 <?= Yii::t('GalleryPlusModule.base', 'Exporter vers la galerie') ?>
             </button>
         </div>
@@ -225,27 +226,27 @@ $formatPresets = [
 
                 <div class="gp-board__toolbar">
                     <button type="button" class="btn btn-light btn-sm" data-gp-board-undo disabled>
-                        <i class="fa fa-undo me-1" aria-hidden="true"></i>
+                        <?= Icon::get('undo')->class('me-1') ?>
                         <?= Yii::t('GalleryPlusModule.base', 'Annuler') ?>
                     </button>
                     <button type="button" class="btn btn-light btn-sm" data-gp-board-redo disabled>
-                        <i class="fa fa-repeat me-1" aria-hidden="true"></i>
+                        <?= Icon::get('repeat')->class('me-1') ?>
                         <?= Yii::t('GalleryPlusModule.base', 'Rétablir') ?>
                     </button>
                     <button type="button" class="btn btn-light btn-sm" data-gp-board-add-text>
-                        <i class="fa fa-font me-1" aria-hidden="true"></i>
+                        <?= Icon::get('font')->class('me-1') ?>
                         <?= Yii::t('GalleryPlusModule.base', 'Ajouter un texte') ?>
                     </button>
                     <button type="button" class="btn btn-light btn-sm" data-gp-board-grid
                             title="<?= Yii::t('GalleryPlusModule.base', 'Afficher la grille') ?>"
                             aria-pressed="false">
-                        <i class="fa fa-th me-1" aria-hidden="true"></i>
+                        <?= Icon::get('th')->class('me-1') ?>
                         <?= Yii::t('GalleryPlusModule.base', 'Grille') ?>
                     </button>
                     <button type="button" class="btn btn-light btn-sm is-active" data-gp-board-snap-toggle
                             title="<?= Yii::t('GalleryPlusModule.base', 'Désactiver l’alignement automatique') ?>"
                             aria-pressed="true">
-                        <i class="fa fa-magnet me-1" aria-hidden="true"></i>
+                        <?= Icon::get('magnet')->class('me-1') ?>
                         <?= Yii::t('GalleryPlusModule.base', 'Alignement auto') ?>
                     </button>
                 </div>
@@ -303,17 +304,17 @@ $formatPresets = [
                         <button type="button" class="btn btn-light btn-sm" data-gp-board-align="left"
                                 title="<?= Yii::t('GalleryPlusModule.base', 'Aligner à gauche') ?>"
                                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Aligner à gauche') ?>">
-                            <i class="fa fa-align-left" aria-hidden="true"></i>
+                            <?= Icon::get('align-left') ?>
                         </button>
                         <button type="button" class="btn btn-light btn-sm" data-gp-board-align="center"
                                 title="<?= Yii::t('GalleryPlusModule.base', 'Centrer') ?>"
                                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Centrer') ?>">
-                            <i class="fa fa-align-center" aria-hidden="true"></i>
+                            <?= Icon::get('align-center') ?>
                         </button>
                         <button type="button" class="btn btn-light btn-sm" data-gp-board-align="right"
                                 title="<?= Yii::t('GalleryPlusModule.base', 'Aligner à droite') ?>"
                                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Aligner à droite') ?>">
-                            <i class="fa fa-align-right" aria-hidden="true"></i>
+                            <?= Icon::get('align-right') ?>
                         </button>
                     </div>
                 </div>
@@ -323,17 +324,17 @@ $formatPresets = [
                         <button type="button" class="btn btn-light btn-sm" data-gp-board-action="front"
                                 title="<?= Yii::t('GalleryPlusModule.base', 'Avancer vers l’avant-plan') ?>"
                                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Avancer vers l’avant-plan') ?>">
-                            <i class="fa fa-arrow-up" aria-hidden="true"></i>
+                            <?= Icon::get('arrow-up') ?>
                         </button>
                         <button type="button" class="btn btn-light btn-sm" data-gp-board-action="back"
                                 title="<?= Yii::t('GalleryPlusModule.base', 'Reculer vers l’arrière-plan') ?>"
                                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Reculer vers l’arrière-plan') ?>">
-                            <i class="fa fa-arrow-down" aria-hidden="true"></i>
+                            <?= Icon::get('arrow-down') ?>
                         </button>
                         <button type="button" class="btn btn-light btn-sm is-danger" data-gp-board-action="delete"
                                 title="<?= Yii::t('GalleryPlusModule.base', 'Supprimer la sélection') ?>"
                                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Supprimer la sélection') ?>">
-                            <i class="fa fa-trash" aria-hidden="true"></i>
+                            <?= Icon::get('trash') ?>
                         </button>
                     </div>
                 </div>
@@ -372,23 +373,23 @@ $formatPresets = [
             <button type="button" class="btn btn-light btn-sm" data-gp-board-action="front"
                     title="<?= Yii::t('GalleryPlusModule.base', 'Avancer vers l’avant-plan') ?>"
                     aria-label="<?= Yii::t('GalleryPlusModule.base', 'Avancer vers l’avant-plan') ?>">
-                <i class="fa fa-arrow-up" aria-hidden="true"></i>
+                <?= Icon::get('arrow-up') ?>
             </button>
             <button type="button" class="btn btn-light btn-sm" data-gp-board-action="back"
                     title="<?= Yii::t('GalleryPlusModule.base', 'Reculer vers l’arrière-plan') ?>"
                     aria-label="<?= Yii::t('GalleryPlusModule.base', 'Reculer vers l’arrière-plan') ?>">
-                <i class="fa fa-arrow-down" aria-hidden="true"></i>
+                <?= Icon::get('arrow-down') ?>
             </button>
             <button type="button" class="btn btn-light btn-sm" data-gp-board-action="crop"
                     data-gp-board-object-crop
                     title="<?= Yii::t('GalleryPlusModule.base', 'Recadrer') ?>"
                     aria-label="<?= Yii::t('GalleryPlusModule.base', 'Recadrer') ?>">
-                <i class="fa fa-crop" aria-hidden="true"></i>
+                <?= Icon::get('crop') ?>
             </button>
             <button type="button" class="btn btn-light btn-sm is-danger" data-gp-board-action="delete"
                     title="<?= Yii::t('GalleryPlusModule.base', 'Supprimer la sélection') ?>"
                     aria-label="<?= Yii::t('GalleryPlusModule.base', 'Supprimer la sélection') ?>">
-                <i class="fa fa-trash" aria-hidden="true"></i>
+                <?= Icon::get('trash') ?>
             </button>
         </div>
     </div>

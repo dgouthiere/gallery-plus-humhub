@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $items array<int, array<string, mixed>> */
@@ -54,6 +55,12 @@ if ($viewer) {
         'GalleryPlusModule.base',
         'Chargement de l’image originale…',
     );
+    $attributes['data-gp-viewer-icon-close'] = (string)Icon::get('times');
+    $attributes['data-gp-viewer-icon-prev'] = (string)Icon::get('chevron-left');
+    $attributes['data-gp-viewer-icon-next'] = (string)Icon::get('chevron-right');
+    $attributes['data-gp-viewer-icon-exif'] = (string)Icon::get('ellipsis-h');
+    $attributes['data-gp-viewer-icon-full'] = (string)Icon::get('picture-o');
+    $attributes['data-gp-viewer-icon-full-loading'] = (string)Icon::get('refresh')->class('fa-spin');
 }
 ?>
 <div<?= Html::renderTagAttributes($attributes) ?>>

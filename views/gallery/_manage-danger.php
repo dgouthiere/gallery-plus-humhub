@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $gallery \humhub\modules\gallery_plus\models\Gallery */
 /* @var $space \humhub\modules\space\models\Space */
@@ -38,7 +39,7 @@ $deleteUrl = $space->createUrl('/gallery_plus/gallery/delete', ['id' => $gallery
                 'Supprimer définitivement cette galerie et toutes ses images ?',
             )) ?>"
         >
-            <i class="fa fa-trash me-1" aria-hidden="true"></i>
+            <?= Icon::get('trash')->class('me-1') ?>
             <?= Yii::t('GalleryPlusModule.base', 'Supprimer la galerie') ?>
         </button>
     </form>

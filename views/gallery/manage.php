@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\assets\BoardAsset;
 use humhub\modules\gallery_plus\assets\DropZoneAsset;
 use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
@@ -108,7 +109,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
                 </span>
 
                 <?= Html::a(
-                    '<i class="fa fa-compress me-1" aria-hidden="true"></i>'
+                    Icon::get('compress')->class('me-1')
                     . Html::encode(Yii::t('GalleryPlusModule.base', 'Quitter le mode plein écran')),
                     $exitFullscreenUrl,
                     [
@@ -124,7 +125,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
             <div class="gp-manage__top-actions">
                 <?php if ($tab !== 'board'): ?>
                     <?= Html::a(
-                        '<i class="fa fa-expand me-1" aria-hidden="true"></i>'
+                        Icon::get('expand')->class('me-1')
                         . Html::encode(Yii::t('GalleryPlusModule.base', 'Plein écran')),
                         $fullscreenUrl,
                         [
@@ -139,7 +140,7 @@ $roleVariant = $isOwner ? 'owner' : (($canManageContent || $canOperate) ? 'admin
 
                 <?php if ($gallery->canView()): ?>
                     <?= Html::a(
-                        '<i class="fa fa-eye me-1" aria-hidden="true"></i>'
+                        Icon::get('eye')->class('me-1')
                         . Html::encode(Yii::t('GalleryPlusModule.base', 'Visualiser la galerie et/ou ses images')),
                         $viewUrl,
                         [

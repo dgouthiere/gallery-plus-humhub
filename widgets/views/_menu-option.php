@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $option array<string, mixed> */
 
@@ -10,7 +11,7 @@ if (!empty($option['html'])) {
 }
 
 $icon = $option['icon'] !== null && $option['icon'] !== ''
-    ? '<i class="fa ' . Html::encode($option['icon']) . ' me-1" aria-hidden="true"></i>'
+    ? Icon::get((string)$option['icon'])->class('me-1')
     : '';
 $label = $icon . Html::encode($option['label']);
 $class = 'dropdown-item' . ($option['danger'] ? ' text-danger' : '');

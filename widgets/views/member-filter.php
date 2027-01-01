@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $name string */
 /* @var $options array<int|string, string> */
@@ -21,7 +22,7 @@ use humhub\helpers\Html;
         data-bs-auto-close="outside"
         aria-expanded="false"
     >
-        <i class="fa <?= Html::encode($icon) ?> me-1" aria-hidden="true"></i>
+        <?= Icon::get((string)$icon)->class('me-1') ?>
         <span data-gp-member-filter-label>
             <?= Html::encode($label) ?><?= $selectedCount > 0 ? ' (' . $selectedCount . ')' : '' ?>
         </span>

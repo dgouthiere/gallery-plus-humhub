@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\assets\BoardAsset;
 use humhub\modules\gallery_plus\assets\GalleryBaseAsset;
 use humhub\modules\gallery_plus\Module;
@@ -30,7 +31,7 @@ if ($boardEnabled && $model->canEdit()) {
 
         <?php if ($boardEnabled && $model->canEdit()): ?>
             <?= Html::a(
-                '<i class="fa fa-object-group me-1" aria-hidden="true"></i>'
+                Icon::get('object-group')->class('me-1')
                 . Html::encode(!empty($model->board_layout)
                     ? Yii::t('GalleryPlusModule.base', 'Reprendre la planche')
                     : Yii::t('GalleryPlusModule.base', 'Créer une planche')),

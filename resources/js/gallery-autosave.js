@@ -25,6 +25,39 @@
         });
     }
 
+    function getStatusModule() {
+        try {
+            if (window.humhub && typeof window.humhub.require === 'function') {
+                var status = window.humhub.require('ui.status');
+                if (status && typeof status.success === 'function' && typeof status.error === 'function') {
+                    return status;
+                }
+            }
+        } catch (exception) {
+            return null;
+        }
+
+        return null;
+    }
+
+    function notifyStatus(kind, message) {
+        var status = getStatusModule();
+
+        if (!status) {
+            return;
+        }
+
+        try {
+            if (kind === 'error') {
+                status.error(message || rootLabels().error);
+            } else {
+                status.success(message || rootLabels().saved);
+            }
+        } catch (exception) {
+            // The inline autosave indicator remains the primary feedback.
+        }
+    }
+
     function begin() {
         if (pendingCount === 0) {
             lastError = '';
@@ -41,6 +74,7 @@
         if (!success) {
             lastError = message || rootLabels().error;
             renderIndicators('error', lastError);
+            notifyStatus('error', lastError);
             return;
         }
 
@@ -54,6 +88,7 @@
         }
 
         renderIndicators('saved', rootLabels().saved);
+        notifyStatus('success', rootLabels().saved);
         window.clearTimeout(savedTimer);
         savedTimer = window.setTimeout(function () {
             if (pendingCount === 0 && lastError === '') {

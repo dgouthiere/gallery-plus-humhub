@@ -1007,7 +1007,7 @@
                     addTile.type = 'button';
                     addTile.className = 'gp-dropzone__add';
                     addTile.setAttribute('data-gp-dropzone-add', '1');
-                    addTile.innerHTML = '<i class="fa fa-plus" aria-hidden="true"></i>'
+                    addTile.innerHTML = (zone.getAttribute('data-gp-icon-add') || '')
                         + '<span class="gp-dropzone__add-label"></span>';
                     addTile.querySelector('.gp-dropzone__add-label').textContent = addLabel;
 

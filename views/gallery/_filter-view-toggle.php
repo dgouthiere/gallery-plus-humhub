@@ -1,3 +1,7 @@
+<?php
+
+use humhub\modules\ui\icon\widgets\Icon;
+?>
 <div
     class="gallery-plus-view-toggle"
     role="group"
@@ -10,7 +14,7 @@
         title="<?= Yii::t('GalleryPlusModule.base', 'Grille') ?>"
         aria-label="<?= Yii::t('GalleryPlusModule.base', 'Grille') ?>"
     >
-        <i class="fa fa-th-large" aria-hidden="true"></i>
+        <?= Icon::get('th-large') ?>
     </button>
     <button
         type="button"
@@ -19,6 +23,6 @@
         title="<?= Yii::t('GalleryPlusModule.base', 'Liste') ?>"
         aria-label="<?= Yii::t('GalleryPlusModule.base', 'Liste') ?>"
     >
-        <i class="fa fa-list" aria-hidden="true"></i>
+        <?= Icon::get('list') ?>
     </button>
 </div>

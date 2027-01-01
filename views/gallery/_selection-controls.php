@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $selectedOne string */
 /* @var $selectedMany string */
@@ -41,7 +42,7 @@ $showHint = $showHint ?? true;
             disabled
         >
             <?php if ($actionIcon !== null && $actionIcon !== ''): ?>
-                <i class="fa <?= Html::encode($actionIcon) ?> me-1" aria-hidden="true"></i>
+                <?= Icon::get((string)$actionIcon)->class('me-1') ?>
             <?php endif; ?>
             <?= Html::encode($actionLabel) ?>
         </button>

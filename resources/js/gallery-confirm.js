@@ -3,30 +3,107 @@
 
     var GalleryPlus = window.GalleryPlus = window.GalleryPlus || {};
 
-    function askConfirm(message, options) {
+    function escapeHtml(value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function getHumhubModal() {
+        try {
+            if (window.humhub && typeof window.humhub.require === 'function') {
+                var modal = window.humhub.require('ui.modal');
+                if (modal && typeof modal.confirm === 'function') {
+                    return modal;
+                }
+            }
+        } catch (exception) {
+            return null;
+        }
+
+        return null;
+    }
+
+    function configureGlobalCancel(singleButton) {
+        var modal = document.getElementById('globalModalConfirm');
+
+        if (!modal) {
+            return;
+        }
+
+        var cancel = modal.querySelector('[data-modal-cancel]');
+
+        if (!cancel) {
+            return;
+        }
+
+        cancel.hidden = !!singleButton;
+
+        if (singleButton) {
+            var restore = function () {
+                cancel.hidden = false;
+                modal.removeEventListener('hidden.bs.modal', restore);
+            };
+            modal.addEventListener('hidden.bs.modal', restore);
+        }
+    }
+
+    function modalConfirm(modal, message, options) {
+        options = options || {};
+
+        return new Promise(function (resolve) {
+            configureGlobalCancel(!!options.singleButton);
+
+            var config = {
+                header: escapeHtml(options.title || 'Confirmation'),
+                body: '<p class="mb-0">' + escapeHtml(String(message || 'Confirmer cette action ?')) + '</p>',
+                confirmText: options.confirmText || options.okText || 'Confirmer',
+                cancelText: options.cancelText || 'Annuler'
+            };
+
+            try {
+                modal.confirm(config).then(function (confirmed) {
+                    resolve(!!confirmed);
+                }, function () {
+                    resolve(false);
+                });
+            } catch (exception) {
+                resolve(false);
+            }
+        });
+    }
+
+    function fallbackConfirm(message, options) {
         options = options || {};
 
         return new Promise(function (resolve) {
             var dialog = document.createElement('dialog');
-            dialog.className = 'gp-confirm-dialog';
-            dialog.setAttribute('aria-labelledby', 'gp-confirm-dialog-title');
+            dialog.className = 'gp-confirm-fallback';
+            dialog.setAttribute('aria-labelledby', 'gp-confirm-fallback-title');
+            dialog.style.cssText = 'width:min(460px,calc(100% - 32px));max-width:none;padding:0;border:0;border-radius:8px;'
+                + 'background:var(--hh-background-color-main,#fff);color:var(--hh-text-color-main,#212529);'
+                + 'box-shadow:var(--bs-box-shadow-lg,0 20px 60px rgba(0,0,0,.3));';
 
             var content = document.createElement('div');
-            content.className = 'gp-confirm-dialog__content';
+            content.style.padding = '22px';
 
             var title = document.createElement('h2');
-            title.className = 'gp-confirm-dialog__title';
-            title.id = 'gp-confirm-dialog-title';
+            title.id = 'gp-confirm-fallback-title';
             title.textContent = options.title || 'Confirmation';
+            title.style.cssText = 'margin:0 0 10px;font-size:1.1rem;font-weight:600;'
+                + 'color:var(--hh-text-color-highlight,#212529);';
             content.appendChild(title);
 
             var text = document.createElement('p');
-            text.className = 'gp-confirm-dialog__message';
             text.textContent = String(message || 'Confirmer cette action ?');
+            text.style.cssText = 'margin:0 0 18px;line-height:1.5;color:var(--hh-text-color-default,#495057);';
             content.appendChild(text);
 
             var actions = document.createElement('div');
-            actions.className = 'gp-confirm-dialog__actions';
+            actions.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;';
 
             var cancel = null;
             if (!options.singleButton) {
@@ -40,7 +117,7 @@
             var ok = document.createElement('button');
             ok.type = 'button';
             ok.className = 'btn btn-primary';
-            ok.textContent = options.confirmText || 'Confirmer';
+            ok.textContent = options.confirmText || options.okText || 'Confirmer';
             actions.appendChild(ok);
 
             content.appendChild(actions);
@@ -98,7 +175,17 @@
         });
     }
 
-    GalleryPlus.confirm = askConfirm;
+    GalleryPlus.confirm = function (message, options) {
+        options = options || {};
+        var modal = getHumhubModal();
+
+        if (modal) {
+            return modalConfirm(modal, message, options);
+        }
+
+        return fallbackConfirm(message, options);
+    };
+
     GalleryPlus.alert = function (message, options) {
         var alertOptions = Object.assign({}, options || {}, {
             singleButton: true,
@@ -106,7 +193,7 @@
             confirmText: (options && options.confirmText) || 'OK'
         });
 
-        return askConfirm(message, alertOptions);
+        return GalleryPlus.confirm(message, alertOptions);
     };
 
     function bindForms(root) {
@@ -128,7 +215,7 @@
 
                 event.preventDefault();
 
-                askConfirm(form.getAttribute('data-gp-confirm-form') || 'Confirmer cette action ?', {
+                GalleryPlus.confirm(form.getAttribute('data-gp-confirm-form') || 'Confirmer cette action ?', {
                     title: form.getAttribute('data-gp-confirm-title') || 'Confirmer l’action',
                     confirmText: form.getAttribute('data-gp-confirm-confirm') || 'Confirmer',
                     cancelText: form.getAttribute('data-gp-confirm-cancel') || 'Annuler'

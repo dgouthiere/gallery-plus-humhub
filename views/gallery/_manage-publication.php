@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\Gallery;
 
@@ -72,20 +73,20 @@ $targetOptions = Gallery::getPublicationVisibilityOptions();
 
             <ul class="gp-manage-checklist">
                 <li class="<?= trim((string)$gallery->title) !== '' ? 'is-ok' : 'is-missing' ?>">
-                    <i class="fa <?= trim((string)$gallery->title) !== '' ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
+                    <?= Icon::get(trim((string)$gallery->title) !== '' ? 'check' : 'times') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Un titre') ?>
                 </li>
                 <li class="<?= $imageCount > 0 ? 'is-ok' : 'is-missing' ?>">
-                    <i class="fa <?= $imageCount > 0 ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
+                    <?= Icon::get($imageCount > 0 ? 'check' : 'times') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Au moins une image') ?>
                     <span class="text-body-secondary">(<?= (int)$imageCount ?>)</span>
                 </li>
                 <li class="<?= $hasCover ? 'is-ok' : 'is-missing' ?>">
-                    <i class="fa <?= $hasCover ? 'fa-check' : 'fa-times' ?>" aria-hidden="true"></i>
+                    <?= Icon::get($hasCover ? 'check' : 'times') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Une couverture') ?>
                 </li>
                 <li class="<?= trim((string)$gallery->description) !== '' ? 'is-ok' : 'is-recommended' ?>">
-                    <i class="fa <?= trim((string)$gallery->description) !== '' ? 'fa-check' : 'fa-circle-o' ?>" aria-hidden="true"></i>
+                    <?= Icon::get(trim((string)$gallery->description) !== '' ? 'check' : 'circle-o') ?>
                     <?= Yii::t('GalleryPlusModule.base', 'Une description (recommandée)') ?>
                 </li>
             </ul>

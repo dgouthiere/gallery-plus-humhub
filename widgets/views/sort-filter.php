@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $name string */
 /* @var $value string */
@@ -25,7 +26,7 @@ $buttonLabel = $selectedLabel !== '' ? $selectedLabel : $label;
         aria-label="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
         title="<?= Html::encode($label . ($selectedLabel !== '' ? ' : ' . $selectedLabel : '')) ?>"
     >
-        <i class="fa fa-sort" aria-hidden="true"></i>
+        <?= Icon::get('sort') ?>
         <span class="gp-sort-filter__label"><?= Html::encode($buttonLabel) ?></span>
     </button>
 

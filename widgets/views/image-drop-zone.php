@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $inputId string */
@@ -60,6 +61,7 @@ $attributes = array_merge([
     'data-gp-draggable' => $draggable ? '1' : '0',
     'data-gp-viewer' => $viewer ? '1' : '0',
     'data-gp-add-label' => Yii::t('GalleryPlusModule.base', 'Ajouter des images'),
+    'data-gp-icon-add' => (string)Icon::get('plus'),
     'data-gp-msg-invalid' => Yii::t('GalleryPlusModule.base', 'Le fichier sélectionné n’est pas une image.'),
     'data-gp-msg-rejected-one' => Yii::t('GalleryPlusModule.base', '1 fichier n’a pas été ajouté :'),
     'data-gp-msg-rejected-many' => Yii::t('GalleryPlusModule.base', '{count} fichiers n’ont pas été ajoutés :'),
@@ -148,7 +150,7 @@ if ($multiple) {
 
     <div class="gp-dropzone__zone<?= $hasItems ? ' has-items' : '' ?>" data-gp-dropzone-zone tabindex="0">
         <div class="gp-dropzone__placeholder" data-gp-dropzone-placeholder>
-            <i class="fa fa-picture-o" aria-hidden="true"></i>
+            <?= Icon::get('picture-o') ?>
             <span><?= Html::encode($placeholderText) ?></span>
         </div>
 

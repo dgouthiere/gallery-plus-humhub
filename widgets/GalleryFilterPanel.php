@@ -348,6 +348,7 @@ class GalleryFilterPanel extends Widget
                         'gallery' => Yii::t('GalleryPlusModule.base', 'Galeries'),
                     ],
                     'label' => Yii::t('GalleryPlusModule.base', 'Toutes les photos'),
+                    'icon' => 'fa-inbox',
                     'showSelected' => true,
                     'id' => 'gallery-filter-source',
                 ]),

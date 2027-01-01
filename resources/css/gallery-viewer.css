@@ -177,6 +177,11 @@ body.gp-viewer-open .modal-backdrop {
     display: none;
 }
 
+.gp-viewer__full-icon {
+    display: inline-flex;
+    align-items: center;
+}
+
 .gp-viewer__full:hover,
 .gp-viewer__full:focus-visible {
     background: rgba(255, 255, 255, 0.28);

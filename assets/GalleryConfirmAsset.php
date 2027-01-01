@@ -9,10 +9,6 @@ class GalleryConfirmAsset extends AssetBundle
 {
     public $sourcePath = '@gallery_plus/resources';
 
-    public $css = [
-        'css/confirm.css',
-    ];
-
     public $js = [
         'js/gallery-confirm.js',
     ];

@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\components\ImageVariant;
 use humhub\modules\gallery_plus\models\GalleryImage;
 use humhub\modules\gallery_plus\models\GalleryImageTag;
@@ -69,7 +70,7 @@ $form = Modal::beginFormDialog([
                 data-gp-rotation="270"
                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Pivoter à gauche (90°)') ?>"
             >
-                <i class="fa fa-undo me-1" aria-hidden="true"></i>
+                <?= Icon::get('undo')->class('me-1') ?>
                 <?= Yii::t('GalleryPlusModule.base', 'Gauche 90°') ?>
             </button>
 
@@ -79,7 +80,7 @@ $form = Modal::beginFormDialog([
                 data-gp-rotation="180"
                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Pivoter à 180°') ?>"
             >
-                <i class="fa fa-refresh me-1" aria-hidden="true"></i>
+                <?= Icon::get('refresh')->class('me-1') ?>
                 <?= Yii::t('GalleryPlusModule.base', '180°') ?>
             </button>
 
@@ -89,7 +90,7 @@ $form = Modal::beginFormDialog([
                 data-gp-rotation="90"
                 aria-label="<?= Yii::t('GalleryPlusModule.base', 'Pivoter à droite (90°)') ?>"
             >
-                <i class="fa fa-repeat me-1" aria-hidden="true"></i>
+                <?= Icon::get('repeat')->class('me-1') ?>
                 <?= Yii::t('GalleryPlusModule.base', 'Droite 90°') ?>
             </button>
         </div>

@@ -18,6 +18,7 @@
         preloading: {},
         preloaders: {},
         labels: {},
+        icons: { full: '', fullLoading: '' },
         fullLoading: false
     };
 
@@ -25,6 +26,32 @@
 
     function clamp(value, min, max) {
         return Math.min(max, Math.max(min, value));
+    }
+
+    function gridIcon(grid, key) {
+        return grid ? (grid.getAttribute('data-gp-viewer-icon-' + key) || '') : '';
+    }
+
+    function setFullIcon(kind) {
+        if (!el || !el.fullIcon) {
+            return;
+        }
+
+        el.fullIcon.innerHTML = kind === 'loading'
+            ? (state.icons.fullLoading || '')
+            : (state.icons.full || '');
+    }
+
+    function applyViewerIcons(grid) {
+        if (!el) {
+            return;
+        }
+
+        el.close.innerHTML = gridIcon(grid, 'close');
+        el.prev.innerHTML = gridIcon(grid, 'prev');
+        el.next.innerHTML = gridIcon(grid, 'next');
+        el.exif.innerHTML = gridIcon(grid, 'exif');
+        setFullIcon('full');
     }
 
     function build() {
@@ -40,17 +67,14 @@
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'gp-viewer__close';
-        close.innerHTML = '<i class="fa fa-times" aria-hidden="true"></i>';
 
         var prev = document.createElement('button');
         prev.type = 'button';
         prev.className = 'gp-viewer__nav gp-viewer__nav--prev';
-        prev.innerHTML = '<i class="fa fa-chevron-left" aria-hidden="true"></i>';
 
         var next = document.createElement('button');
         next.type = 'button';
         next.className = 'gp-viewer__nav gp-viewer__nav--next';
-        next.innerHTML = '<i class="fa fa-chevron-right" aria-hidden="true"></i>';
 
         var stage = document.createElement('div');
         stage.className = 'gp-viewer__stage';
@@ -78,8 +102,8 @@
         full.className = 'gp-viewer__full';
         full.hidden = true;
 
-        var fullIcon = document.createElement('i');
-        fullIcon.className = 'fa fa-picture-o';
+        var fullIcon = document.createElement('span');
+        fullIcon.className = 'gp-viewer__full-icon';
         fullIcon.setAttribute('aria-hidden', 'true');
 
         var fullLabel = document.createElement('span');
@@ -92,7 +116,6 @@
         var exif = document.createElement('a');
         exif.className = 'gp-viewer__exif';
         exif.href = '#';
-        exif.innerHTML = '<i class="fa fa-ellipsis-h" aria-hidden="true"></i>';
         exif.setAttribute('data-action-click', 'ui.modal.load');
 
         corner.appendChild(exif);
@@ -263,6 +286,12 @@
             fullLoading: grid.getAttribute('data-gp-viewer-full-loading') || 'Chargement de l’image originale…'
         };
 
+        state.icons = {
+            full: gridIcon(grid, 'full'),
+            fullLoading: gridIcon(grid, 'full-loading')
+        };
+        applyViewerIcons(grid);
+
         el.viewer.setAttribute('aria-label', state.labels.dialog);
         el.close.title = state.labels.close;
         el.close.setAttribute('aria-label', state.labels.close);
@@ -431,7 +460,7 @@
 
         el.full.hidden = true;
         el.full.disabled = false;
-        el.fullIcon.className = 'fa fa-picture-o';
+        setFullIcon('full');
         el.fullLabel.textContent = state.labels.fullLabel || 'Original';
     }
 
@@ -447,7 +476,7 @@
         state.fullLoading = false;
         el.full.hidden = !canLoad;
         el.full.disabled = false;
-        el.fullIcon.className = 'fa fa-picture-o';
+        setFullIcon('full');
         el.fullLabel.textContent = state.labels.fullLabel || 'Original';
         el.full.title = state.labels.fullTitle || '';
         el.full.setAttribute('aria-label', state.labels.fullTitle || state.labels.fullLabel || '');
@@ -473,7 +502,7 @@
         var token = state.loadToken;
         state.fullLoading = true;
         el.full.disabled = true;
-        el.fullIcon.className = 'fa fa-refresh fa-spin';
+        setFullIcon('loading');
         el.fullLabel.textContent = state.labels.fullLoading || '';
         el.full.title = state.labels.fullLoading || '';
         el.full.setAttribute('aria-label', state.labels.fullLoading || '');
@@ -489,7 +518,7 @@
             el.image.src = full;
             el.full.hidden = true;
             el.full.disabled = false;
-            el.fullIcon.className = 'fa fa-picture-o';
+            setFullIcon('full');
             el.fullLabel.textContent = state.labels.fullLabel || 'Original';
         };
 
@@ -500,7 +529,7 @@
 
             state.fullLoading = false;
             el.full.disabled = false;
-            el.fullIcon.className = 'fa fa-picture-o';
+            setFullIcon('full');
             el.fullLabel.textContent = state.labels.fullLabel || 'Original';
             el.full.title = state.labels.fullTitle || '';
             el.full.setAttribute('aria-label', state.labels.fullTitle || state.labels.fullLabel || '');

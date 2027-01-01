@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\widgets\ImageGrid;
 
 /* @var $item array<string, mixed> */
@@ -163,7 +164,7 @@ $imageTitle = $viewer && $hasImage
                             ? Yii::t('GalleryPlusModule.base', 'Informations et options')
                             : Yii::t('GalleryPlusModule.base', 'Informations') ?>"
                     >
-                        <i class="fa fa-ellipsis-h" aria-hidden="true"></i>
+                        <?= Icon::get('ellipsis-h') ?>
                     </button>
 
                     <div class="dropdown-menu dropdown-menu-end gp-grid__menu">

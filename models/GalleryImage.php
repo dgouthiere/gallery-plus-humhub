@@ -3,6 +3,7 @@
 namespace humhub\modules\gallery_plus\models;
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\content\components\ContentActiveRecord;
 use humhub\modules\content\models\Content;
 use humhub\modules\file\models\File;
@@ -429,7 +430,7 @@ class GalleryImage extends ContentActiveRecord
 
         if ($project !== null && $project->isActive()) {
             $html .= '<div class="gp-grid__meta-project">'
-                . '<i class="fa fa-folder-o me-1" aria-hidden="true"></i>'
+                . Icon::get('folder-o')->class('me-1')
                 . '<span class="gp-grid__meta-project-label">'
                 . Yii::t('GalleryPlusModule.base', 'Projet :')
                 . '</span> '

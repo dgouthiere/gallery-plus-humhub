@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 use humhub\modules\gallery_plus\components\GalleryNavigationContext;
 use humhub\modules\gallery_plus\models\GalleryContributor;
 
@@ -124,7 +125,7 @@ $removeUrl = $space->createUrl('/gallery_plus/gallery/remove-contributor', ['id'
                                     )) ?>"
                                     data-loading-label="<?= Html::encode(Yii::t('GalleryPlusModule.base', 'Retrait…')) ?>"
                                 >
-                                    <i class="fa fa-user-times me-1" aria-hidden="true"></i>
+                                    <?= Icon::get('user-times')->class('me-1') ?>
                                     <?= Yii::t('GalleryPlusModule.base', 'Retirer') ?>
                                 </button>
                             </form>

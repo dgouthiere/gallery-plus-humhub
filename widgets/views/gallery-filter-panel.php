@@ -1,6 +1,7 @@
 <?php
 
 use humhub\helpers\Html;
+use humhub\modules\ui\icon\widgets\Icon;
 
 /* @var $formId string */
 /* @var $actionUrl string */
@@ -61,7 +62,7 @@ $resetActionUrl = $resetUrl . (strpos($resetUrl, '?') === false ? '?' : '&') . '
                 aria-expanded="<?= $filterOpen ? 'true' : 'false' ?>"
                 aria-controls="<?= Html::encode($filterBodyId) ?>"
             >
-                <i class="fa fa-filter" aria-hidden="true"></i>
+                <?= Icon::get('filter') ?>
                 <?= Yii::t('GalleryPlusModule.base', 'Filtrer') ?>
             </a>
         </div>
