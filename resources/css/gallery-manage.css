@@ -52,10 +52,9 @@
 }
 
 .gp-manage__status {
-    border-color: var(--bs-primary);
-    border-color: color-mix(in srgb, var(--bs-primary) 35%, var(--hh-background-color-main));
+    border-color: color-mix(in srgb, var(--bs-link-color) 45%, var(--hh-background-color-main));
     background: var(--hh-background-color-highlight-soft);
-    color: var(--bs-primary);
+    color: var(--bs-link-color);
 }
 
 .gp-manage__role {

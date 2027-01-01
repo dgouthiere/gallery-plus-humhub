@@ -431,7 +431,7 @@ html:has(.gallery-plus-manage) {
 
 .gp-grid__meta-filename {
     color: var(--hh-text-color-default);
-    font-family: var(--bs-body-font-family);
+    font-family: var(--bs-font-monospace);
     font-size: 0.95em;
 }
 
@@ -486,7 +486,7 @@ html:has(.gallery-plus-manage) {
 .gp-grid__tag--genre {
     border-color: var(--hh-text-color-default);
     background: var(--hh-text-color-default);
-    color: #fff;
+    color: var(--hh-background-color-main);
 }
 
 .gp-grid__tag--keyword {

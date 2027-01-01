@@ -34,9 +34,9 @@
     --gp-filter-heading: var(--hh-text-color-highlight);
     --gp-filter-muted: var(--hh-text-color-soft);
     --gp-filter-border: var(--bs-border-color);
-    --gp-filter-accent: var(--bs-primary);
+    --gp-filter-accent: var(--bs-link-color);
     --gp-filter-link: var(--bs-link-color);
-    --gp-filter-hover: var(--hh-background-color-highlight-soft);
+    --gp-filter-hover: var(--hh-background-color-highlight);
     --gp-filter-radius: var(--bs-border-radius);
     --gp-filter-shadow: var(--bs-box-shadow-sm);
     margin-bottom: 20px;
@@ -345,6 +345,7 @@
 .gallery-plus__filters .filter-block .dropdown-toggle:hover,
 .gallery-plus__filters .filter-block .dropdown-toggle:focus-visible,
 .gallery-plus__filters .filter-block .dropdown-toggle:active,
+.gallery-plus__filters .filter-block .dropdown-toggle[aria-expanded="true"],
 .gallery-plus__filters .filter-block .dropdown.show > .dropdown-toggle {
     border-color: var(--gp-filter-accent);
     background: var(--gp-filter-hover);
@@ -360,6 +361,7 @@
 
 .gallery-plus__filters .filter-block .dropdown-toggle:hover > .fa,
 .gallery-plus__filters .filter-block .dropdown-toggle:focus-visible > .fa,
+.gallery-plus__filters .filter-block .dropdown-toggle[aria-expanded="true"] > .fa,
 .gallery-plus__filters .filter-block .dropdown.show > .dropdown-toggle > .fa {
     color: inherit;
 }

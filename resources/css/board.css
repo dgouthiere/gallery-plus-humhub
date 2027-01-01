@@ -390,9 +390,10 @@
 }
 
 .gp-board__text-tools .btn.is-active {
-    border-color: var(--bs-primary);
-    background: var(--bs-primary);
-    color: #fff;
+    border-color: var(--bs-link-color);
+    background: var(--bs-link-color);
+    color: var(--bs-body-bg);
+    font-weight: 600;
 }
 
 .gp-board__text-style,
@@ -466,8 +467,8 @@
 
 .gp-board__sheet.is-grid {
     background-image:
-        linear-gradient(to right, color-mix(in srgb, var(--bs-primary) 18%, transparent) 1px, transparent 1px),
-        linear-gradient(to bottom, color-mix(in srgb, var(--bs-primary) 18%, transparent) 1px, transparent 1px);
+        linear-gradient(to right, color-mix(in srgb, var(--bs-link-color) 35%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--bs-link-color) 35%, transparent) 1px, transparent 1px);
     background-size: 40px 40px;
 }
 
@@ -488,9 +489,10 @@
 }
 
 .gp-board__toolbar .btn.is-active {
-    border-color: var(--bs-primary);
-    background: var(--bs-primary);
-    color: #fff;
+    border-color: var(--bs-link-color);
+    background: var(--bs-link-color);
+    color: var(--bs-body-bg);
+    font-weight: 600;
 }
 
 .gp-board-crop-overlay {
